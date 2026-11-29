@@ -266,6 +266,22 @@ export interface CellStyle {
   background?: string;
   fontSize?: number;
 }
+/** A conditional formatting rule on a report column (CWBA-95); compiled to engine style formulas. */
+export interface CondRule {
+  id: string;
+  kind: 'value' | 'rank' | 'scale' | 'icons';
+  /** value: comparison with values[0] (BETWEEN: values[0]..values[1]). */
+  op?: 'GT' | 'GTE' | 'LT' | 'LTE' | 'EQ' | 'NEQ' | 'BETWEEN';
+  values?: number[];
+  /** rank: top/bottom N rows, or N percent of the rows, per group. */
+  rank?: { dir: 'top' | 'bottom'; n: number; percent: boolean };
+  /** scale: background from low (group minimum) to high (group maximum). */
+  scale?: { low: string; high: string };
+  /** icons: arrows by position between the group's minimum and maximum. */
+  icons?: 'arrows';
+  /** value and rank rules: the style to apply. */
+  style?: { color?: string; background?: string; bold?: boolean; italic?: boolean };
+}
 export interface ReportColumn {
   id: string;
   column: string;
@@ -278,6 +294,8 @@ export interface ReportColumn {
   format?: NumberFormat & { date?: 'iso' | 'short' | 'long' };
   style?: CellStyle;
   width?: number;
+  /** Conditional formatting (numeric columns). */
+  rules?: CondRule[];
 }
 export interface ReportGroup {
   id: string;
