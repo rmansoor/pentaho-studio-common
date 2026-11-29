@@ -26,9 +26,9 @@ public final class TableRenderer {
   private static final Color HEAD_BG = new Color( 0xE8, 0xEC, 0xFF );
   private static final Color GROUP_BG = new Color( 0xF2, 0xF4, 0xFA );
   private static final Color TOTAL_BG = new Color( 0xE1, 0xE4, 0xEF );
-  static final Color LINE = new Color( 0xDD, 0xE2, 0xEA );
-  static final Color INK = new Color( 0x1A, 0x1D, 0x3A );
-  static final Color SOFT = new Color( 0x5B, 0x60, 0x79 );
+  public static final Color LINE = new Color( 0xDD, 0xE2, 0xEA );
+  public static final Color INK = new Color( 0x1A, 0x1D, 0x3A );
+  public static final Color SOFT = new Color( 0x5B, 0x60, 0x79 );
 
   private TableRenderer() {
   }
@@ -63,7 +63,7 @@ public final class TableRenderer {
   }
 
   /** The data table as a PDF element; rows past {@code maxRows} are summarized in a final line. */
-  static PdfPTable table( TableData t, int maxRows, float size ) {
+  public static PdfPTable table( TableData t, int maxRows, float size ) {
     int n = Math.max( 1, t.headers.size() );
     Font head = FontFactory.getFont( FontFactory.HELVETICA_BOLD, size, Font.NORMAL, INK );
     Font body = FontFactory.getFont( FontFactory.HELVETICA, size, Font.NORMAL, INK );
@@ -117,7 +117,7 @@ public final class TableRenderer {
     return i < t.numeric.size() && Boolean.TRUE.equals( t.numeric.get( i ) );
   }
 
-  static PdfPCell cell( String text, Font f, Color bg ) {
+  public static PdfPCell cell( String text, Font f, Color bg ) {
     PdfPCell c = new PdfPCell( new Phrase( text, f ) );
     c.setPadding( 3.5f );
     c.setBorder( Rectangle.BOTTOM );

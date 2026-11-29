@@ -62,4 +62,21 @@ public final class Json {
       super( msg );
     }
   }
+
+  /** A JDBC / result-set value as a JSON-friendly value: decimals as doubles, dates as ISO local date-time. */
+  public static Object value( Object v ) {
+    if ( v == null ) {
+      return null;
+    }
+    if ( v instanceof java.math.BigDecimal ) {
+      return ( (java.math.BigDecimal) v ).doubleValue();
+    }
+    if ( v instanceof Number || v instanceof Boolean ) {
+      return v;
+    }
+    if ( v instanceof java.util.Date ) {
+      return new java.text.SimpleDateFormat( "yyyy-MM-dd'T'HH:mm:ss" ).format( (java.util.Date) v );
+    }
+    return String.valueOf( v );
+  }
 }

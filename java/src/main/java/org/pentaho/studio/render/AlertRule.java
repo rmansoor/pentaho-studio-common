@@ -196,7 +196,7 @@ public final class AlertRule {
     }
   }
 
-  static String fmt( double d ) {
+  public static String fmt( double d ) {
     return new DecimalFormat( d == Math.rint( d ) ? "#,##0" : "#,##0.##", DecimalFormatSymbols.getInstance( Locale.US ) ).format( d );
   }
 }

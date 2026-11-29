@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+/* Consumers import Tailwind first (@import 'tailwindcss';) and then this file. */
 
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/jetbrains-mono';
