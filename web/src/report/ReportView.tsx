@@ -1,9 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useMemo, type MouseEvent } from 'react';
+import { Fragment, useMemo, type MouseEvent } from 'react';
 import { metaApi, pluginApi, postJson } from '../lib/api';
 import { formatValue } from '../lib/format';
-import type { ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
+import type { ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
+import { Chart } from '../components/Chart';
+import { chartOption, groupSpans } from './reportCharts';
 import { cx } from '../components/ui';
 import { displaySpec, layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
 import { evaluateRules } from './rules';
@@ -96,8 +98,30 @@ export function ReportTable({
   const shown = pages[Math.min(page, pages.length - 1)] ?? [];
   const blanks = useMemo(() => repeatedCells(view, shown), [view, shown]);
   const n = view.columns.length + (spec.options.showRowNumbers ? 1 : 0);
+  // charts (CWBA-98): drawn where the engine puts them, from the same rows
+  const charts = spec.charts ?? [];
+  const spans = useMemo(() => (charts.some((c) => c.group >= 0) ? groupSpans(lines) : []), [charts, lines]);
+  const chartBlock = (c: ReportChart, rows: ReportLine[]) => (
+    <div key={c.id} data-testid="report-chart" style={{ height: Math.round((c.height ?? 200) * 1.33) }}>
+      <Chart option={chartOption(c, view, rows)} className="h-full w-full" />
+    </div>
+  );
+  const chartRow = (key: string, cs: ReportChart[], rows: ReportLine[]) =>
+    cs.length ? (
+      <tr key={key} className="chart-row">
+        <td colSpan={n}>{cs.map((c) => chartBlock(c, rows))}</td>
+      </tr>
+    ) : null;
+  const groupCharts = (l: ReportLine, band: 'header' | 'footer') => {
+    const gi = lineIndex.get(l)!;
+    return spans
+      .filter((sp) => (band === 'header' ? sp.start === gi : sp.end === gi))
+      .map((sp) => chartRow(`${band}-${gi}-${sp.depth}`, charts.filter((c) => c.group === sp.depth && c.band === band), lines.slice(sp.start, sp.end + 1)));
+  };
+  const lastPage = page >= pages.length - 1;
   return (
     <div className={cx('rpt', `rpt-${spec.options.template}`, compact && 'rpt-compact')}>
+      {page === 0 && charts.filter((c) => c.group < 0 && c.band === 'header').map((c) => chartBlock(c, lines))}
       <table>
         <thead>
           <tr>
@@ -125,16 +149,20 @@ export function ReportTable({
         </thead>
         <tbody>
           {shown.map((l, i) => {
-            if (l.kind === 'group-head' && l.hidden) return null;
+            if (l.kind === 'group-head' && l.hidden) return <Fragment key={i}>{groupCharts(l, 'header')}</Fragment>;
             if (l.kind === 'group-head')
               return (
-                <tr key={i} className="group-head">
-                  <td colSpan={n} style={{ paddingLeft: 10 + l.depth * 16 }}>{l.label}</td>
-                </tr>
+                <Fragment key={i}>
+                  <tr className="group-head">
+                    <td colSpan={n} style={{ paddingLeft: 10 + l.depth * 16 }}>{l.label}</td>
+                  </tr>
+                  {groupCharts(l, 'header')}
+                </Fragment>
               );
             const cls = l.kind === 'data' ? 'data' : l.kind === 'grand' ? 'grand' : 'group-foot';
             return (
-              <tr key={i} className={cls}>
+              <Fragment key={i}>
+              <tr className={cls}>
                 {spec.options.showRowNumbers && <td className="text-ink-faint">{l.kind === 'data' ? l.rowNumber : ''}</td>}
                 {view.columns.map((c, ci) => {
                   const v = l.values[ci];
@@ -154,10 +182,13 @@ export function ReportTable({
                   );
                 })}
               </tr>
+              {spans.length > 0 && groupCharts(l, 'footer')}
+              </Fragment>
             );
           })}
         </tbody>
       </table>
+      {lastPage && charts.filter((c) => c.group < 0 && c.band === 'footer').map((c) => chartBlock(c, lines))}
     </div>
   );
 }
