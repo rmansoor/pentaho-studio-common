@@ -38,7 +38,7 @@ export async function readJsonFile<T>(path: string): Promise<T> {
   try {
     return JSON.parse(t) as T;
   } catch {
-    throw new Error(`${path} is not a valid Analytics Studio file`);
+    throw new Error(`${path} is not a valid Studio file`);
   }
 }
 

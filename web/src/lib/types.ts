@@ -5,6 +5,8 @@ export const KIND_BY_EXT: Record<string, FileKind> = { xview: 'analysis', xtable
 /** Each document type is served by its own Pentaho plugin. */
 export const PLUGIN: Record<FileKind, string> = { analysis: 'analytics-studio', report: 'studio-reporting', dashboard: 'studio-dashboards' };
 /** Per-plugin content generator that opens a new, unsaved document: {ctx}/api/repos/<plugin>/<bean>?type=<kind>. */
+/** Product name of each plugin (browser tab titles). */
+export const PRODUCT: Record<FileKind, string> = { analysis: 'Analytics Studio', report: 'Studio Reporting', dashboard: 'Studio Dashboards' };
 export const NEW_BEAN: Record<FileKind, string> = { analysis: 'studio.new', report: 'reporting.new', dashboard: 'dashboards.new' };
 
 export interface NumberFormat {

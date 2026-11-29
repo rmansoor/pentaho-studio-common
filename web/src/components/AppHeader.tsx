@@ -1,7 +1,7 @@
 import { CalendarClock, FileBarChart, FilePlus2, FileSpreadsheet, FolderOpen, LayoutDashboard, Pencil, Save, SaveAll, Eye } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { studioUrl } from '../lib/route';
-import type { FileKind } from '../lib/types';
+import { PRODUCT, type FileKind } from '../lib/types';
 import { Divider, IconButton, Menu, cx } from './ui';
 
 export const KIND_META: Record<FileKind, { label: string; icon: ReactNode }> = {
@@ -52,8 +52,8 @@ export function AppHeader({
     else setDraft(title);
   };
   useEffect(() => {
-    document.title = `${dirty ? '• ' : ''}${title} – Analytics Studio`;
-  }, [title, dirty]);
+    document.title = `${dirty ? '• ' : ''}${title} – ${PRODUCT[kind]}`;
+  }, [title, dirty, kind]);
 
   return (
     <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
