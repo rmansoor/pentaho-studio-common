@@ -1,5 +1,4 @@
 node_modules/
-frontend/dist/
-backend/target/
-dist/
+java/target/
 .DS_Store
+*.tsbuildinfo
