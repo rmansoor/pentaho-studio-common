@@ -1,4 +1,4 @@
-import type { MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
+import type { CalcError, MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
 
 export function newReport(domain: string, model: string, modelName: string): ReportSpec {
   return {
@@ -16,24 +16,35 @@ export function newReport(domain: string, model: string, modelName: string): Rep
 }
 
 export const isNumeric = (dt: string) => dt === 'NUMERIC';
+export const isCalc = (c: ReportColumn) => !!c.calc;
 
 export function defaultSummary(c: MetaColumn): SummaryType {
   return isNumeric(c.dataType) && c.defaultAggregation !== 'NONE' ? 'SUM' : 'NONE';
 }
 
-/** Body for POST /meta/query. Group fields come first, then columns. */
+/**
+ * Body for POST /meta/query. Group fields come first, then the queried columns, then fields that calculated
+ * columns use but the report does not show. Calculated columns are not queried (CWBA-96).
+ */
 export function queryBody(spec: ReportSpec, promptValues?: Record<string, string[]>) {
   const cols = [
     ...spec.groups.map((g) => ({ column: g.column, aggregation: 'NONE' })),
-    ...spec.columns.map((c) => ({ column: c.column, aggregation: c.aggregation })),
+    ...spec.columns.filter((c) => !isCalc(c)).map((c) => ({ column: c.column, aggregation: c.aggregation })),
   ];
+  for (const r of spec.columns.flatMap((c) => c.calc?.refs ?? [])) {
+    if (!cols.some((c) => c.column === r.column)) cols.push({ column: r.column, aggregation: r.aggregation });
+  }
   const filters = spec.filters
     .map((f) => ({ ...f, values: promptValues?.[f.id] ?? f.values }))
     .filter((f) => f.op === 'IS_NULL' || f.op === 'NOT_NULL' || f.values.length > 0)
     .map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND' }));
+  // A rank column orders the rows by its source within the innermost group (the server does the same).
+  const rank = spec.columns.find((c) => c.calc?.kind === 'rank' && c.calc.source)?.calc;
+  const rankSrc = rank ? spec.columns.find((c) => !isCalc(c) && c.column === rank.source) : undefined;
   const sorts = [
     ...spec.groups.map((g) => ({ column: g.column, aggregation: 'NONE', dir: g.sort })),
-    ...spec.columns.filter((c) => c.sort).map((c) => ({ column: c.column, aggregation: c.aggregation, dir: c.sort })),
+    ...(rank && rankSrc ? [{ column: rankSrc.column, aggregation: rankSrc.aggregation, dir: rank.dir === 'asc' ? 'ASC' : 'DESC' }] : []),
+    ...spec.columns.filter((c) => c.sort && !isCalc(c) && c.column !== rankSrc?.column).map((c) => ({ column: c.column, aggregation: c.aggregation, dir: c.sort })),
   ];
   return { domain: spec.domain, model: spec.model, distinct: spec.options.distinct, limit: spec.options.rowLimit, columns: cols, filters, sorts };
 }
@@ -100,9 +111,26 @@ export function summarize(values: Cell[], t: SummaryType): number | null {
   return null;
 }
 
+/** Calculated values from the server (POST /formula/calc), one row per query row. */
+export interface CalcResult {
+  columns: string[];
+  values: Cell[][];
+  errors: Record<string, CalcError>;
+}
+
+/** Where each report column's value is in a query row (index), or a calculated column (-1). */
+export function columnSources(spec: ReportSpec): number[] {
+  let next = spec.groups.length;
+  return spec.columns.map((c) => (isCalc(c) ? -1 : next++));
+}
+
 /** Turns the flat result into group headers, data rows, group footers and a grand total. */
-export function layoutReport(spec: ReportSpec, res: MetaQueryResult): ReportLine[] {
+export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: CalcResult | null): ReportLine[] {
   const g = spec.groups.length;
+  const src = columnSources(spec);
+  const calcIdx = spec.columns.map((c) => (calc && isCalc(c) ? calc.columns.indexOf(c.column) : -1));
+  const valuesOf = (row: MetaQueryResult['rows'][number], ri: number): Cell[] =>
+    spec.columns.map((_, i) => (src[i] >= 0 ? ((row[src[i]] ?? null) as Cell) : calcIdx[i] >= 0 ? (calc!.values[ri]?.[calcIdx[i]] ?? null) : null));
   const out: ReportLine[] = [];
   const open: { key: string; start: number }[] = [];
   const dataSince = (start: number) => out.slice(start).filter((l) => l.kind === 'data');
@@ -126,7 +154,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult): ReportLine
       out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [] });
       open.push({ key: keys[d], start: out.length });
     }
-    out.push({ kind: 'data', depth: g, values: row.slice(g) as Cell[], rowNumber: ++n, rawIndex: ri });
+    out.push({ kind: 'data', depth: g, values: valuesOf(row, ri), rowNumber: ++n, rawIndex: ri });
   });
   closeTo(0);
   if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE') && res.rows.length) {

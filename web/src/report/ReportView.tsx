@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useMemo, type MouseEvent } from 'react';
-import { metaApi } from '../lib/api';
+import { metaApi, pluginApi, postJson } from '../lib/api';
 import { formatValue } from '../lib/format';
 import type { ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
 import { cx } from '../components/ui';
-import { layoutReport, paginate, queryBody, type ReportLine } from './reportModel';
+import { layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
 import { evaluateRules } from './rules';
 
 export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[]) {
@@ -19,8 +19,23 @@ export function useReportResult(spec: ReportSpec | null | undefined, promptValue
     retry: false,
     staleTime: 60_000,
   });
-  const lines = useMemo(() => (q.data && effective ? layoutReport(effective, q.data) : []), [q.data, effective]);
-  return { body, data: q.data, lines, loading: q.isFetching, error: q.error as Error | null, refetch: q.refetch, effective };
+  // Calculated columns (CWBA-96): computed by the server with the engine's semantics, from the rows we have.
+  const calcCols = useMemo(() => effective?.columns.filter((c) => c.calc) ?? [], [effective]);
+  const calcKey = useMemo(() => JSON.stringify([calcCols.map((c) => [c.column, c.calc]), effective?.groups.map((g) => g.column)]), [calcCols, effective]);
+  const calc = useQuery({
+    queryKey: ['report-calc', calcKey, body, q.dataUpdatedAt],
+    queryFn: ({ signal }) =>
+      postJson<CalcResult>(`${pluginApi('report')}/formula/calc`, { file: { groups: effective!.groups, columns: calcCols }, fields: body!.columns.map((c) => c.column), rows: q.data!.rows }, signal),
+    enabled: !!q.data && !!body && calcCols.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const calcData = calcCols.length ? calc.data ?? null : null;
+  const lines = useMemo(() => (q.data && effective ? layoutReport(effective, q.data, calcData) : []), [q.data, effective, calcData]);
+  return {
+    body, data: q.data, lines, loading: q.isFetching || calc.isFetching, error: (q.error ?? calc.error) as Error | null, refetch: q.refetch, effective,
+    calcErrors: calcData?.errors ?? {},
+  };
 }
 
 const cellStyle = (c: ReportColumn) => ({
