@@ -323,6 +323,30 @@ export interface ReportPage {
   unit: 'mm' | 'in';
   margins: { top: number; right: number; bottom: number; left: number };
 }
+/** What a page header/footer slot shows (CWBA-94). */
+export type BandToken = 'none' | 'text' | 'title' | 'page' | 'date' | 'datetime' | 'user' | 'filters';
+export interface BandSlot {
+  token: BandToken;
+  /** Free text, for token 'text'. */
+  text?: string;
+}
+/** Which pages a header/footer prints on. */
+export type BandPages = 'all' | 'first' | 'last' | 'notFirst' | 'notLast';
+export interface PageBand {
+  left: BandSlot;
+  center: BandSlot;
+  right: BandSlot;
+  pages: BandPages;
+}
+/** Report title band and page header/footer (CWBA-94). Absent: none of them. */
+export interface ReportBands {
+  /** Title band (title, subtitle, logo) at the top of page 1. */
+  title: boolean;
+  /** Repository path of a PNG, JPEG or GIF logo for the title band. */
+  logo?: string;
+  header?: PageBand;
+  footer?: PageBand;
+}
 export interface ReportOptions {
   distinct: boolean;
   rowLimit: number;
@@ -334,6 +358,7 @@ export interface ReportOptions {
   scheduleFormat?: ScheduleFormat;
   /** Absent: the engine's default page (Letter, portrait). */
   page?: ReportPage;
+  bands?: ReportBands;
 }
 export interface ReportSpec {
   version: 1;
