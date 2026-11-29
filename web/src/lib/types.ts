@@ -315,6 +315,14 @@ export interface ReportFilter {
   combine?: 'AND' | 'OR';
   prompt?: { label: string; multi: boolean };
 }
+/** Page setup for the engine's paginated output (PDF, print layout, .prpt); CWBA-93. */
+export interface ReportPage {
+  size: 'A4' | 'LETTER' | 'LEGAL';
+  orientation: 'portrait' | 'landscape';
+  /** Unit the margins are entered and stored in. */
+  unit: 'mm' | 'in';
+  margins: { top: number; right: number; bottom: number; left: number };
+}
 export interface ReportOptions {
   distinct: boolean;
   rowLimit: number;
@@ -324,6 +332,8 @@ export interface ReportOptions {
   showRowNumbers: boolean;
   subtitle?: string;
   scheduleFormat?: ScheduleFormat;
+  /** Absent: the engine's default page (Letter, portrait). */
+  page?: ReportPage;
 }
 export interface ReportSpec {
   version: 1;
