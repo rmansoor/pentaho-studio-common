@@ -90,6 +90,8 @@ export interface ReportLine {
   values: Cell[]; // aligned with spec.columns
   rowNumber?: number;
   rawIndex?: number;
+  /** A group start that is not shown (group laid out as a column): still a page/repeat boundary. */
+  hidden?: boolean;
 }
 
 export function summarize(values: Cell[], t: SummaryType): number | null {
@@ -121,8 +123,24 @@ export interface CalcResult {
 /** Where each report column's value is in a query row (index), or a calculated column (-1). */
 export function columnSources(spec: ReportSpec): number[] {
   let next = spec.groups.length;
-  return spec.columns.map((c) => (isCalc(c) ? -1 : next++));
+  return spec.columns.map((c) => (c.groupIndex !== undefined ? c.groupIndex : isCalc(c) ? -1 : next++));
 }
+
+/**
+ * The report as displayed (CWBA-97): groups laid out as columns lead the columns (their value shows only when it
+ * changes, by default). Use for layout and the table, not for the query.
+ */
+export function displaySpec(spec: ReportSpec): ReportSpec {
+  const lead: ReportColumn[] = spec.groups.flatMap((g, i) =>
+    g.layout === 'column'
+      ? [{ id: `group-${g.id}`, column: g.column, category: g.category, caption: g.caption, dataType: g.dataType, aggregation: 'NONE', summary: 'NONE', hideRepeated: g.hideRepeated ?? true, groupIndex: i }]
+      : [],
+  );
+  return lead.length ? { ...spec, columns: [...lead, ...spec.columns] } : spec;
+}
+
+/** A group footer's label: the group's footerLabel with {value}, else "<value> total". */
+export const footerText = (g: ReportGroup | undefined, value: string) => (g?.footerLabel?.trim() || '{value} total').split('{value}').join(value);
 
 /** Turns the flat result into group headers, data rows, group footers and a grand total. */
 export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: CalcResult | null): ReportLine[] {
@@ -140,7 +158,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
       const depth = open.length;
       const rows = dataSince(grp.start);
       if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE')) {
-        out.push({ kind: 'group-foot', depth, label: `${grp.key} total`, values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
+        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
       }
     }
   };
@@ -151,7 +169,8 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
     while (level < open.length && open[level].key === keys[level]) level++;
     closeTo(level);
     for (let d = level; d < g; d++) {
-      out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [] });
+      if (spec.groups[d].layout !== 'column') out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [] });
+      else out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [], hidden: true });
       open.push({ key: keys[d], start: out.length });
     }
     out.push({ kind: 'data', depth: g, values: valuesOf(row, ri), rowNumber: ++n, rawIndex: ri });
@@ -164,14 +183,23 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
   return out;
 }
 
-/** Pages hold `pageSize` data rows; headers/footers travel with their rows. */
-export function paginate(lines: ReportLine[], pageSize: number): ReportLine[][] {
-  if (pageSize <= 0) return [lines];
+/**
+ * Pages hold `pageSize` data rows; headers/footers travel with their rows. Groups with pageBreakBefore start a new
+ * page (CWBA-97), as in the engine's output.
+ */
+export function paginate(lines: ReportLine[], pageSize: number, groups: ReportGroup[] = []): ReportLine[][] {
+  const breakAt = new Set(groups.map((g, i) => (g.pageBreakBefore ? i : -1)).filter((i) => i >= 0));
+  if (pageSize <= 0 && !breakAt.size) return [lines];
   const pages: ReportLine[][] = [];
   let cur: ReportLine[] = [];
   let count = 0;
   for (const l of lines) {
-    if (l.kind === 'data' && count >= pageSize) {
+    if (l.kind === 'group-head' && breakAt.has(l.depth) && cur.some((x) => x.kind === 'data')) {
+      pages.push(cur);
+      cur = [];
+      count = 0;
+    }
+    if (pageSize > 0 && l.kind === 'data' && count >= pageSize) {
       pages.push(cur);
       cur = [];
       count = 0;
