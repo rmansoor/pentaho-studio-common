@@ -1,4 +1,6 @@
 // ---------- shared ----------
+/** Output formats a schedule can produce (reports offer all of them; analyses PDF and CSV). */
+export type ScheduleFormat = 'pdf' | 'csv' | 'xlsx' | 'rtf' | 'html';
 export type FileKind = 'analysis' | 'report' | 'dashboard';
 export const EXT: Record<FileKind, string> = { analysis: 'xview', report: 'xtable', dashboard: 'xboard' };
 export const KIND_BY_EXT: Record<string, FileKind> = { xview: 'analysis', xtable: 'report', xboard: 'dashboard' };
@@ -191,7 +193,7 @@ export interface AnalysisOptions {
   palette: string;
   emptyCellText: string;
   autoRefresh: boolean;
-  scheduleFormat?: 'pdf' | 'csv';
+  scheduleFormat?: ScheduleFormat;
 }
 
 export interface AnalysisSpec {
@@ -321,7 +323,7 @@ export interface ReportOptions {
   showGrandTotal: boolean;
   showRowNumbers: boolean;
   subtitle?: string;
-  scheduleFormat?: 'pdf' | 'csv';
+  scheduleFormat?: ScheduleFormat;
 }
 export interface ReportSpec {
   version: 1;

@@ -16,7 +16,7 @@ import {
   type ScheduleForm,
   type ScheduleParamDef,
 } from '../lib/schedule';
-import type { ParamValue } from '../lib/types';
+import type { ParamValue, ScheduleFormat } from '../lib/types';
 import { Button, Field, Modal, Select, Spinner, Toggle, cx, inputCls, toast } from './ui';
 
 const DAYS = [
@@ -51,6 +51,7 @@ export function ScheduleDialog({
   title,
   format,
   onFormat,
+  formats = [{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }],
   params = [],
   alertFields,
 }: {
@@ -59,8 +60,10 @@ export function ScheduleDialog({
   path: string | null;
   title: string;
   /** Omitted for dashboards, which are always PDF. */
-  format?: 'pdf' | 'csv';
-  onFormat?: (f: 'pdf' | 'csv') => void;
+  format?: ScheduleFormat;
+  onFormat?: (f: ScheduleFormat) => void;
+  /** Formats to offer (default PDF and CSV). */
+  formats?: { value: ScheduleFormat; label: string }[];
   params?: ScheduleParamDef[];
   /** Measures / numeric columns an alert may test; omitted when alerts are not available. */
   alertFields?: AlertField[];
@@ -156,7 +159,7 @@ export function ScheduleDialog({
       {f.repeat === 'monthly' && <Field label="Day of month"><input className={cx(inputCls, 'w-24')} inputMode="numeric" value={f.dayOfMonth} onChange={(e) => set({ dayOfMonth: Number(e.target.value) || 0 })} /></Field>}
       <div className={cx('grid gap-2', format && onFormat ? 'grid-cols-[1fr_140px]' : 'grid-cols-1')}>
         <Field label="Save output to folder"><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
-        {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={[{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }]} /></Field>}
+        {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={formats} /></Field>}
       </div>
 
       {params.length > 0 && (
