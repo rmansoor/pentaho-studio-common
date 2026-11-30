@@ -288,6 +288,17 @@ export interface CalcError {
   column?: number;
 }
 
+/**
+ * A drill link (CWBA-101): open a Studio document (its viewer applies the parameters as filters), a .prpt (Pentaho
+ * report viewer) or a URL, with parameters from the row: name = what the target expects, field = a report field.
+ */
+export interface DrillLink {
+  type: 'studio' | 'prpt' | 'url';
+  /** Repository path, or the URL. */
+  target: string;
+  params?: { name: string; field: string }[];
+}
+
 /** A conditional formatting rule on a report column (CWBA-95); compiled to engine style formulas. */
 export interface CondRule {
   id: string;
@@ -327,6 +338,8 @@ export interface ReportColumn {
   /** Total rows show a small chart of the group's detail values instead of a number (CWBA-99). */
   /** by: consecutive rows with the same value of this field add up to one point (e.g. a month column). */
   sparkline?: { type: 'bar' | 'line'; by?: string };
+  /** Clicking a value opens this (CWBA-101). */
+  link?: DrillLink;
 }
 export interface ReportGroup {
   id: string;
@@ -348,6 +361,8 @@ export interface ReportGroup {
   layout?: 'header' | 'column';
   /** With layout "column": show the value only when it changes (default true). */
   hideRepeated?: boolean;
+  /** Clicking the group value opens this (CWBA-101). */
+  link?: DrillLink;
 }
 export type MetaOp =
   | 'EQUAL'
