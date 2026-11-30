@@ -87,6 +87,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: studio-common-${{ github.sha }}
-          path: pentaho-studio-common/java/target/studio-common-*.jar
+          path: pentaho-studio-common/java/target/studio-common*.jar
           retention-days: 14
           if-no-files-found: error
