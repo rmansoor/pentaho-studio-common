@@ -5,7 +5,8 @@ import { metaApi, pluginApi, postJson } from '../lib/api';
 import { formatValue } from '../lib/format';
 import type { ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
 import { Chart } from '../components/Chart';
-import { chartOption, groupSpans } from './reportCharts';
+import { chartColors, chartOption, groupSpans } from './reportCharts';
+import { Sparkline } from '../components/Sparkline';
 import { cx } from '../components/ui';
 import { displaySpec, layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
 import { evaluateRules } from './rules';
@@ -38,6 +39,20 @@ export function useReportResult(spec: ReportSpec | null | undefined, promptValue
     body, data: q.data, lines, loading: q.isFetching || calc.isFetching, error: (q.error ?? calc.error) as Error | null, refetch: q.refetch, effective,
     calcErrors: calcData?.errors ?? {},
   };
+}
+
+/** Sparkline points from data lines: one per row, or per run of rows with the same bucket column value (CWBA-99). */
+export function sparkPoints(rows: ReportLine[], ci: number, bucketCol = -1): number[] {
+  const out: number[] = [];
+  let prev: unknown = Symbol('none');
+  for (const r of rows) {
+    const v = typeof r.values[ci] === 'number' ? (r.values[ci] as number) : 0;
+    const b = bucketCol >= 0 ? r.values[bucketCol] : Symbol('row');
+    if (bucketCol >= 0 && out.length && b === prev) out[out.length - 1] += v;
+    else out.push(v);
+    prev = b;
+  }
+  return out;
 }
 
 /**
@@ -119,6 +134,16 @@ export function ReportTable({
       .map((sp) => chartRow(`${band}-${gi}-${sp.depth}`, charts.filter((c) => c.group === sp.depth && c.band === band), lines.slice(sp.start, sp.end + 1)));
   };
   const lastPage = page >= pages.length - 1;
+  // sparkline columns (CWBA-99): a total row shows its group's detail values; the grand total all of them
+  const sparkSpans = useMemo(() => (view.columns.some((c) => c.sparkline) ? groupSpans(lines) : []), [view, lines]);
+  const sparkValues = (l: ReportLine, ci: number): number[] => {
+    const gi = lineIndex.get(l)!;
+    const span = l.kind === 'grand' ? { start: 0, end: gi } : sparkSpans.find((sp) => sp.end === gi && sp.depth === l.depth);
+    if (!span) return [];
+    const by = view.columns[ci].sparkline?.by;
+    const bi = by ? view.columns.findIndex((c) => c.column === by && c.groupIndex === undefined) : -1;
+    return sparkPoints(lines.slice(span.start, span.end + 1).filter((x) => x.kind === 'data'), ci, bi);
+  };
   return (
     <div className={cx('rpt', `rpt-${spec.options.template}`, compact && 'rpt-compact')}>
       {page === 0 && charts.filter((c) => c.group < 0 && c.band === 'header').map((c) => chartBlock(c, lines))}
@@ -159,6 +184,7 @@ export function ReportTable({
                   {groupCharts(l, 'header')}
                 </Fragment>
               );
+            if (l.kind === 'data' && spec.options.hideDetails) return null;
             const cls = l.kind === 'data' ? 'data' : l.kind === 'grand' ? 'grand' : 'group-foot';
             return (
               <Fragment key={i}>
@@ -167,6 +193,12 @@ export function ReportTable({
                 {view.columns.map((c, ci) => {
                   const v = l.values[ci];
                   if (l.kind === 'data' && blanks.has(`${i}:${ci}`)) return <td key={c.id} style={cellStyle(c)} />;
+                  if (l.kind !== 'data' && c.sparkline)
+                    return (
+                      <td key={c.id} style={cellStyle(c)}>
+                        <Sparkline values={sparkValues(l, ci)} type={c.sparkline.type} color={chartColors(spec.options.template)[0]} />
+                      </td>
+                    );
                   const label = ci === 0 && l.kind !== 'data' && (v === null || v === undefined) ? l.label : formatValue(v, l.kind === 'data' ? c.dataType : typeof v === 'number' ? 'NUMERIC' : c.dataType, c.format);
                   const fx = l.kind === 'data' ? effects.get(`${lineIndex.get(l)}:${ci}`) : undefined;
                   const base = cellStyle(c);

@@ -56,3 +56,20 @@ describe('group layout (CWBA-97)', () => {
     expect(shown.map(([l]) => l.values[1])).toEqual([1, 3, 4]); // Cars once per country
   });
 });
+
+describe('sparkline columns (CWBA-99)', () => {
+  it('a sparkline column alone gives total rows', () => {
+    const s = { ...base, columns: [base.columns[0], { ...base.columns[1], summary: 'NONE', sparkline: { type: 'bar' } }] } as ReportSpec;
+    const lines = layoutReport(s, res);
+    expect(lines.filter((l) => l.kind === 'group-foot').map((l) => l.label)).toEqual(['Australia total', 'Japan total', 'APAC total', 'France total', 'EMEA total']);
+  });
+});
+
+import { sparkPoints } from './ReportView';
+describe('sparkline points', () => {
+  const rows = [['2005-01', 5], ['2005-01', 5], ['2005-02', 7], ['2005-03', 1], ['2005-03', 2]].map((v) => ({ kind: 'data' as const, depth: 1, values: v }));
+  it('one per row, or per bucket', () => {
+    expect(sparkPoints(rows, 1)).toEqual([5, 5, 7, 1, 2]);
+    expect(sparkPoints(rows, 1, 0)).toEqual([10, 7, 3]);
+  });
+});
