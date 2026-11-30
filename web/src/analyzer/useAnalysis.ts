@@ -80,6 +80,7 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     elapsedMs: q.data?.elapsedMs,
     model,
     effective,
-    refetch: q.refetch,
+    /** Re-runs the query and, when grand totals are on, the totals query too. */
+    refetch: () => Promise.all([q.refetch(), totalsMdx ? tq.refetch() : undefined]),
   };
 }
