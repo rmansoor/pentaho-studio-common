@@ -42,7 +42,7 @@ export function queryBody(spec: ReportSpec, promptValues?: Record<string, string
   const filters = spec.filters
     .map((f) => ({ ...f, values: promptValues?.[f.id] ?? f.values }))
     .filter((f) => f.op === 'IS_NULL' || f.op === 'NOT_NULL' || f.values.length > 0)
-    .map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND' }));
+    .map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...aggOf(f) }));
   // A rank column orders the rows by its source within the innermost group (the server does the same).
   const rank = spec.columns.find((c) => c.calc?.kind === 'rank' && c.calc.source)?.calc;
   const rankSrc = rank ? spec.columns.find((c) => !isCalc(c) && c.column === rank.source) : undefined;
@@ -92,7 +92,7 @@ export function reportExec(spec: ReportSpec, bindings: ColumnBinding[] = []) {
   const bound = new Set(bindings.map((b) => b.column));
   const own = spec.filters.filter((f) => !bound.has(f.column));
   const filters = [
-    ...own.map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...(NULL_OPS.has(f.op) ? {} : { param: f.id }) })),
+    ...own.map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...aggOf(f), ...(NULL_OPS.has(f.op) ? {} : { param: f.id }) })),
     ...bindings.map((b) => ({ column: b.column, op: 'IN', values: b.values.map((v) => v.c), combine: 'AND', param: b.param })),
   ];
   const params = [
@@ -276,15 +276,46 @@ export const OP_LABEL: Record<string, string> = {
   NOT_NULL: 'is not empty',
 };
 
+/** The query's `aggregation` for a filter on a total (CWBA-175); row filters carry none. */
+function aggOf(f: ReportFilter): { aggregation?: string } {
+  return f.aggregation && f.aggregation !== 'NONE' ? { aggregation: f.aggregation } : {};
+}
+
+/** Aggregations a filter can compare: sums and averages of numbers, counts of anything, min/max of numbers and dates. */
+export function filterAggregations(dataType: string, allowed: string[]): string[] {
+  const all = dataType === 'NUMERIC' ? ['SUM', 'AVERAGE', 'COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM']
+    : dataType === 'DATE' ? ['COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM'] : ['COUNT', 'COUNT_DISTINCT'];
+  // counts are always offered; the others when the model allows them for the column (or lists none)
+  return all.filter((a) => a.startsWith('COUNT') || !allowed.length || allowed.includes(a));
+}
+
+/** The type a filter on this aggregation compares (counts, sums and averages are numbers). */
+export function filterDataType(dataType: string, aggregation?: string): string {
+  if (!aggregation || aggregation === 'NONE' || aggregation === 'MINIMUM' || aggregation === 'MAXIMUM') return dataType;
+  return 'NUMERIC';
+}
+
+/** Comparison operators only for a filter on a total (there is no list of totals to pick from). */
+export const AGG_FILTER_OPS = ['GT', 'GTE', 'LT', 'LTE', 'EQUAL', 'NOT_EQUAL', 'BETWEEN'];
+
+export const AGG_FILTER_LABEL: Record<string, string> = {
+  SUM: 'Total', AVERAGE: 'Average', COUNT: 'Count', COUNT_DISTINCT: 'Distinct count', MINIMUM: 'Minimum', MAXIMUM: 'Maximum',
+};
+
+export function filterCaption(f: ReportFilter): string {
+  return f.aggregation && f.aggregation !== 'NONE' ? `${AGG_FILTER_LABEL[f.aggregation] ?? f.aggregation} of ${f.caption}` : f.caption;
+}
+
 export function opsFor(dataType: string): string[] {
   if (dataType === 'NUMERIC' || dataType === 'DATE') return ['EQUAL', 'NOT_EQUAL', 'IN', 'NOT_IN', 'GT', 'GTE', 'LT', 'LTE', 'BETWEEN', 'IS_NULL', 'NOT_NULL'];
   return ['IN', 'NOT_IN', 'EQUAL', 'NOT_EQUAL', 'CONTAINS', 'NOT_CONTAINS', 'BEGINS_WITH', 'ENDS_WITH', 'IS_NULL', 'NOT_NULL'];
 }
 
 export function describeReportFilter(f: ReportFilter): string {
-  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return `${f.caption} ${OP_LABEL[f.op]}`;
+  const caption = filterCaption(f);
+  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return `${caption} ${OP_LABEL[f.op]}`;
   const vals = f.op === 'BETWEEN' ? `${f.values[0] ?? '…'} and ${f.values[1] ?? '…'}` : f.values.slice(0, 3).join(', ') + (f.values.length > 3 ? ` +${f.values.length - 3}` : '');
-  return `${f.caption} ${OP_LABEL[f.op]} ${vals || '(any)'}`;
+  return `${caption} ${OP_LABEL[f.op]} ${vals || '(any)'}`;
 }
 
 export type { ReportColumn, ReportGroup };

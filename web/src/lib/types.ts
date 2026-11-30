@@ -390,6 +390,8 @@ export interface ReportFilter {
   values: string[];
   combine?: 'AND' | 'OR';
   prompt?: ReportPrompt;
+  /** Filter on a total instead of row values, e.g. AVERAGE of the column >= 250 (SQL HAVING; CWBA-175). */
+  aggregation?: string;
 }
 /** Page setup for the engine's paginated output (PDF, print layout, .prpt); CWBA-93. */
 export interface ReportPage {
