@@ -424,6 +424,8 @@ export interface ReportBands {
   footer?: PageBand;
 }
 export interface ReportOptions {
+  /** Table (default) or crosstab (CWBA-100). */
+  layout?: 'table' | 'crosstab';
   /** Show only group and grand total rows (CWBA-99). */
   hideDetails?: boolean;
   distinct: boolean;
@@ -457,6 +459,15 @@ export interface ReportChart {
   height?: number;
 }
 
+/** A crosstab (CWBA-100): rows by one set of fields, columns by another, measures summed in the cells. */
+export interface ReportCrosstab {
+  rows: string[];
+  columns: string[];
+  measures: string[];
+  /** A total column per column level (the engine prints no total row for the outermost row level). */
+  totals?: boolean;
+}
+
 export interface ReportSpec {
   version: 1;
   kind: 'report';
@@ -471,6 +482,8 @@ export interface ReportSpec {
   options: ReportOptions;
   /** Charts placed in the report or group headers/footers (CWBA-98). */
   charts?: ReportChart[];
+  /** Crosstab layout: fields of the report's (non-calculated) columns (CWBA-100). */
+  crosstab?: ReportCrosstab;
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: { query: unknown; params?: { name: string; label: string; op: string; column: string; values: ParamValue[] }[] };
 }
