@@ -353,15 +353,12 @@ export interface WidgetBinding {
   parameter: string;
   target: BindingTarget;
 }
+/** A widget's content and behaviour. Where it sits is in each page's layouts (version 2). */
 export interface DashboardWidget {
   id: string;
   type: WidgetType;
   title: string;
   showTitle: boolean;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
   path?: string; // saved .xview / .xtable
   viewOverride?: ChartType | null;
   text?: string;
@@ -377,21 +374,61 @@ export interface DashboardWidget {
   linkParameter?: string | null; // clicking a member / category sets this parameter
   refreshSeconds?: number;
 }
+/** What a parameter holds: members picked from a list, a date, a date range, a number, or free text. */
+export type DashboardParamType = 'members' | 'date' | 'dateRange' | 'number' | 'text';
 export interface DashboardParameter {
   name: string;
   label: string;
+  type: DashboardParamType;
   defaults: ParamValue[];
+  /** Parameters whose values narrow this one's value list (cascading prompts). */
+  dependsOn?: string[];
 }
+/** One widget's place on a 12-column grid, in grid units. `i` is the widget id. */
+export interface DashboardLayoutItem {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export type DashboardBreakpoint = 'lg' | 'md' | 'sm';
+export interface DashboardPage {
+  id: string;
+  title: string;
+  /** `lg` is the arrangement every dashboard has; `md` (tablet) and `sm` (phone) are optional. */
+  layouts: { lg: DashboardLayoutItem[]; md?: DashboardLayoutItem[]; sm?: DashboardLayoutItem[] };
+}
+/** Built-in theme ids; `theme` also accepts an admin-defined token set id. */
+export type DashboardThemeId = 'light' | 'dark' | 'slate' | 'ocean';
 export interface DashboardSpec {
+  version: 2;
+  kind: 'dashboard';
+  title: string;
+  description?: string;
+  theme: DashboardThemeId | (string & {});
+  rowHeight: number;
+  /** Pages in display order; every widget is placed on exactly one page. */
+  pages: DashboardPage[];
+  widgets: DashboardWidget[];
+  parameters: DashboardParameter[];
+  /** One period control for every time-aware widget, optionally compared with another period. */
+  time?: { parameter: string; compare?: 'previous' | 'yearAgo' };
+  /** Whole-dashboard refresh: on a timer and/or when a named server event fires. */
+  refresh?: { seconds?: number; onEvent?: string };
+  /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
+  exec?: { widgets: Record<string, unknown> };
+}
+/** The version 1 file format, read only to migrate it (see migrateDashboard in studio-dashboards). */
+export interface DashboardSpecV1 {
   version: 1;
   kind: 'dashboard';
   title: string;
   description?: string;
-  theme: 'light' | 'dark' | 'slate' | 'ocean';
+  theme: DashboardThemeId;
   rowHeight: number;
-  widgets: DashboardWidget[];
-  parameters: DashboardParameter[];
-  /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
+  widgets: (DashboardWidget & { x: number; y: number; w: number; h: number })[];
+  parameters: { name: string; label: string; defaults: ParamValue[] }[];
   exec?: { widgets: Record<string, unknown> };
 }
 
