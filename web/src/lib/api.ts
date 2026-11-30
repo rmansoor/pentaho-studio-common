@@ -129,9 +129,10 @@ export const olapApi = {
 export const metaApi = {
   models: () => getJson<ModelRef[]>(`${META_API}/meta/models`),
   model: (domain: string, model: string) => getJson<MetaModel>(`${META_API}/meta/model?${q({ domain, model })}`),
-  values: (domain: string, model: string, column: string, search?: string, limit = 500) =>
+  /** where: other columns' chosen values (cascading prompts, CWBA-103). */
+  values: (domain: string, model: string, column: string, search?: string, limit = 500, where?: { column: string; values: string[] }[]) =>
     getJson<{ values: (string | number)[]; truncated: boolean }>(
-      `${META_API}/meta/values?${q({ domain, model, column, search, limit })}`,
+      `${META_API}/meta/values?${q({ domain, model, column, search, limit, where: where?.length ? JSON.stringify(where) : undefined })}`,
     ),
   query: (body: unknown, signal?: AbortSignal) => postJson<MetaQueryResult>(`${META_API}/meta/query`, body, signal),
 };
