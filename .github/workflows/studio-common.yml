@@ -1,0 +1,92 @@
+name: studio-common
+
+# Builds and tests the shared Studio library (CWBA-173): the studio-common jar (java/) and the
+# @studio/common web package (web/). Nothing here is deployed on its own; the plugins bundle it.
+#   pentaho-platform        helix-console/packages/ui, linked as @helix/ui
+#   a server's WEB-INF/lib  the Pentaho jars the jar compiles against, taken from the
+#                           pentaho-server-ce zip on rmansoor/pentaho-platform's helix-rebrand-latest release
+# Both are public, so no secret is needed.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      platform_ref:
+        description: pentaho-platform branch for @helix/ui
+        default: helix-rebrand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-common-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: pentaho-studio-common
+      - uses: actions/checkout@v5
+        with:
+          repository: rmansoor/pentaho-platform
+          ref: ${{ inputs.platform_ref || 'helix-rebrand' }}
+          path: pentaho-platform
+          sparse-checkout: helix-console
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: pentaho-studio-common/java/pom.xml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26.7.0'
+          cache: npm
+          cache-dependency-path: |
+            pentaho-studio-common/web/package-lock.json
+            pentaho-platform/helix-console/package-lock.json
+
+      - name: Server jars from the helix-rebrand-latest Pentaho Server CE zip
+        id: server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download helix-rebrand-latest --repo rmansoor/pentaho-platform --pattern 'pentaho-server-ce-*.zip' --dir server-zip \
+            || { echo "::error::No helix-rebrand-latest release on rmansoor/pentaho-platform yet. Run its pentaho-server-ce workflow on helix-rebrand first."; exit 1; }
+          unzip -q server-zip/*.zip '*/tomcat/webapps/pentaho/WEB-INF/lib/*' -d server
+          rm -rf server-zip
+          lib=$(dirname "$(ls server/*/tomcat/webapps/pentaho/WEB-INF/lib/pentaho-platform-core-*.jar | head -1)")
+          echo "lib=$GITHUB_WORKSPACE/$lib" >> "$GITHUB_OUTPUT"
+          echo "version=$(ls "$lib" | sed -n 's/^pentaho-platform-core-\(.*\)\.jar$/\1/p' | head -1)" >> "$GITHUB_OUTPUT"
+          echo "jackson=$(ls "$lib" | sed -n 's/^jackson-databind-\(.*\)\.jar$/\1/p' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test the jar
+        working-directory: pentaho-studio-common/java
+        run: >
+          mvn -B -ntp install
+          -Dpentaho.lib="${{ steps.server.outputs.lib }}"
+          -Dpentaho.version="${{ steps.server.outputs.version }}"
+          -Djackson.version="${{ steps.server.outputs.jackson }}"
+
+      - name: Typecheck and test the web package
+        run: |
+          (cd pentaho-platform/helix-console && npm ci --no-audit --no-fund)
+          cd pentaho-studio-common/web
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-common-${{ github.sha }}
+          path: pentaho-studio-common/java/target/studio-common*.jar
+          retention-days: 14
+          if-no-files-found: error
