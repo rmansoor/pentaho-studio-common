@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Fragment, useMemo, type MouseEvent } from 'react';
-import { metaApi, pluginApi, postJson } from '../lib/api';
+import { metaApi, pluginApi, postJson, sourcesApi } from '../lib/api';
 import { formatValue } from '../lib/format';
-import type { ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
+import type { MetaQueryResult, ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
 import { Chart } from '../components/Chart';
 import { chartColors, chartOption, groupSpans } from './reportCharts';
 import { Sparkline } from '../components/Sparkline';
@@ -12,12 +12,15 @@ import { cx } from '../components/ui';
 import { displaySpec, layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
 import { evaluateRules } from './rules';
 
-export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[]) {
+export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[], path?: string | null) {
   const effective = useMemo(() => (spec && extraFilters?.length ? { ...spec, filters: [...spec.filters.filter((f) => !extraFilters.some((x) => x.column === f.column)), ...extraFilters] } : spec), [spec, extraFilters]);
   const body = useMemo(() => (effective && effective.columns.length ? queryBody(effective, promptValues) : null), [effective, promptValues]);
   const q = useQuery({
-    queryKey: ['meta-query', body],
-    queryFn: ({ signal }) => metaApi.query(body, signal),
+    queryKey: ['meta-query', body, effective?.source ?? null, effective?.source ? promptValues ?? null : null, path ?? null],
+    queryFn: ({ signal }) =>
+      effective?.source
+        ? runSource(effective, promptValues ?? {}, path ?? null, body!.columns.map((c) => c.column), signal)
+        : metaApi.query(body, signal),
     enabled: !!body,
     placeholderData: keepPreviousData,
     retry: false,
@@ -75,6 +78,18 @@ export function repeatedCells(spec: ReportSpec, lines: ReportLine[]): Set<string
     }
   });
   return out;
+}
+
+/**
+ * A source report's rows (CWBA-104): the query runs on the server (the saved one for viewers), its parameters bound
+ * from the prompt values; rows are rearranged into the report's field order (groups, then columns).
+ */
+async function runSource(spec: ReportSpec, promptValues: Record<string, string[]>, path: string | null, fields: string[], signal?: AbortSignal): Promise<MetaQueryResult> {
+  const params = Object.fromEntries((spec.source?.params ?? []).map((p) => [p.name, promptValues[p.name] ?? p.default]));
+  const t0 = performance.now();
+  const r = await sourcesApi.query({ source: spec.source, path, params, limit: spec.options.rowLimit }, signal);
+  const idx = fields.map((f) => r.columns.findIndex((c) => c.name === f));
+  return { columns: fields, rows: r.rows.map((row) => idx.map((i) => (i >= 0 ? row[i] : null))), truncated: r.truncated, elapsedMs: Math.round(performance.now() - t0) };
 }
 
 const cellStyle = (c: ReportColumn) => ({

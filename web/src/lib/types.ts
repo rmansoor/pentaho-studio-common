@@ -495,6 +495,17 @@ export interface ReportPrompt {
   validation?: { required?: boolean; min?: string; max?: string; pattern?: string; message?: string };
 }
 
+/** A report's query data source (CWBA-104): an admin-approved connection (sql) or Mondrian catalog (olap). */
+export interface ReportSource {
+  type: 'sql' | 'olap';
+  name: string;
+  /** SQL with ${param} placeholders (bound, never pasted); MDX with Mondrian Parameter("param", ...). */
+  query: string;
+  params: { name: string; label: string; type: 'STRING' | 'NUMERIC' | 'DATE'; default: string[]; multi?: boolean }[];
+  /** The query's columns, from the last run (the report's fields). */
+  columns: { name: string; dataType: string }[];
+}
+
 export interface ReportSpec {
   version: 1;
   kind: 'report';
@@ -513,6 +524,8 @@ export interface ReportSpec {
   crosstab?: ReportCrosstab;
   /** Saved reports embedded per row or group, fed from this report's fields (CWBA-102). */
   subreports?: ReportSubreport[];
+  /** A query on an approved SQL connection or Mondrian catalog instead of a metadata model (CWBA-104). */
+  source?: ReportSource;
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: { query: unknown; params?: { name: string; label: string; op: string; column: string; values: ParamValue[] }[] };
 }

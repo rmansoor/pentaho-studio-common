@@ -215,6 +215,17 @@ public final class StudioParams {
     return out;
   }
 
+  /** The overrides as plain values by name (technical values), e.g. for a report's query parameters. */
+  public Map<String, List<String>> asMap() {
+    Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+    values.forEach( ( k, v ) -> {
+      List<String> vs = new java.util.ArrayList<>();
+      v.forEach( x -> vs.add( x.u ) );
+      out.put( k, vs );
+    } );
+    return out;
+  }
+
   // ------------------------------------------------------------------ report (metadata query)
 
   /** Copy of a report query with overridden filter values; filters without values are dropped. */
