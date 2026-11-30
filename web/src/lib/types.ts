@@ -341,7 +341,7 @@ export interface ReportSpec {
 
 // ---------- Dashboard ----------
 export type WidgetType = 'analysis' | 'report' | 'text' | 'embed' | 'prompt' | 'kpi';
-export type PromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text';
+export type PromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text' | 'date' | 'dateRange' | 'relative' | 'number';
 export type PromptSource =
   | { type: 'olap'; catalog: string; cube: string; level: string; hierarchy: string }
   | { type: 'meta'; domain: string; model: string; column: string; category: string }
@@ -368,6 +368,8 @@ export interface DashboardWidget {
     control: PromptControl;
     multi: boolean;
     source: PromptSource;
+    /** Number control: the slider's bounds and step. */
+    range?: { min: number; max: number; step?: number };
   };
   kpi?: { measure: string; label?: string; compareLevel?: string };
   bindings?: WidgetBinding[];
