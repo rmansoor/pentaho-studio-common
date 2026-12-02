@@ -389,7 +389,7 @@ export interface ReportFilter {
   op: MetaOp;
   values: string[];
   combine?: 'AND' | 'OR';
-  prompt?: { label: string; multi: boolean };
+  prompt?: ReportPrompt;
 }
 /** Page setup for the engine's paginated output (PDF, print layout, .prpt); CWBA-93. */
 export interface ReportPage {
@@ -479,6 +479,20 @@ export interface ReportSubreport {
   /** The child's filter (by id) set from a field of this report. */
   params: { name: string; field: string }[];
   pageBreak?: 'none' | 'before' | 'after';
+}
+
+/** How a report filter asks for its value (CWBA-103). */
+export type ReportPromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text' | 'textarea' | 'date' | 'datetime';
+export interface ReportPrompt {
+  label: string;
+  multi: boolean;
+  /** Default: a dropdown for lists, a date picker for dates, else a text box. */
+  control?: ReportPromptControl;
+  /** Cascading: the choices are limited by these prompts' values (filter ids). */
+  dependsOn?: string[];
+  /** OpenFormula evaluated when the report runs (also scheduled runs), e.g. DATE(YEAR(TODAY());MONTH(TODAY());1). */
+  defaultFormula?: string;
+  validation?: { required?: boolean; min?: string; max?: string; pattern?: string; message?: string };
 }
 
 export interface ReportSpec {

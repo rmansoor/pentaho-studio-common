@@ -41,6 +41,13 @@ export interface ScheduleParamDef {
   mode?: 'include' | 'exclude';
   /** Dashboard parameters: no values means All. */
   allowAll?: boolean;
+  /** CWBA-103: the report prompt's control (date pickers for dates), its cascading parents (param names), */
+  control?: string;
+  dependsOn?: string[];
+  /** a default formula the server evaluates at each run when the schedule keeps the saved value, */
+  defaultFormula?: string;
+  /** and its validation (a message, or null when the values are fine). */
+  validate?: (values: string[]) => string | null;
 }
 
 export type AlertOp = 'GT' | 'GTE' | 'LT' | 'LTE' | 'EQ' | 'NEQ';
