@@ -46,6 +46,14 @@ export function queryBody(spec: ReportSpec, promptValues?: Record<string, string
     ...(rank && rankSrc ? [{ column: rankSrc.column, aggregation: rankSrc.aggregation, dir: rank.dir === 'asc' ? 'ASC' : 'DESC' }] : []),
     ...spec.columns.filter((c) => c.sort && !isCalc(c) && c.column !== rankSrc?.column).map((c) => ({ column: c.column, aggregation: c.aggregation, dir: c.sort })),
   ];
+  if (spec.options.layout === 'crosstab' && spec.crosstab) {
+    // CWBA-100: only the crosstab's fields, sorted by the row fields, then the column fields (as the engine needs)
+    const x = spec.crosstab;
+    const agg = (f: string) => spec.columns.find((c) => c.column === f && !isCalc(c))?.aggregation ?? 'NONE';
+    const xcols = [...x.rows, ...x.columns, ...x.measures].map((f) => ({ column: f, aggregation: agg(f) }));
+    const xsorts = [...x.rows, ...x.columns].map((f) => ({ column: f, aggregation: agg(f), dir: 'ASC' as const }));
+    return { domain: spec.domain, model: spec.model, distinct: spec.options.distinct, limit: spec.options.rowLimit, columns: xcols, filters, sorts: xsorts };
+  }
   return { domain: spec.domain, model: spec.model, distinct: spec.options.distinct, limit: spec.options.rowLimit, columns: cols, filters, sorts };
 }
 
