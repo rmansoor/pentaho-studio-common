@@ -20,6 +20,11 @@ export interface NumberFormat {
 export interface ParamValue {
   u: string;
   c: string;
+  /**
+   * A cube member's key, when the value is a member (CWBA-141): what a report column bound with `match: 'key'` is
+   * filtered by, e.g. 2004 for [Time].[2004] or the customer number for a customer.
+   */
+  k?: string;
 }
 
 // ---------- OLAP metadata ----------
@@ -78,6 +83,7 @@ export interface OlapMember {
   h: string; // hierarchy unique name
   d: number; // depth
   k?: boolean; // has children
+  key?: string; // member key, e.g. "2004" or a customer number (CWBA-141; absent from older servers)
 }
 export interface CellSetJson {
   columns: OlapMember[][];
@@ -352,6 +358,12 @@ export type BindingTarget =
 export interface WidgetBinding {
   parameter: string;
   target: BindingTarget;
+  /**
+   * How values that come from the other kind of source are matched to this target (CWBA-141): cube members
+   * reaching a report column, or report values reaching a cube level. 'caption' (the default) compares the text
+   * people see; 'key' uses the member key, for when the column holds the level's key (e.g. YEAR_ID, CUSTOMERNUMBER).
+   */
+  match?: 'caption' | 'key';
 }
 /**
  * A KPI tile: one measure, optionally over a time level (its latest period with data is the value), compared with the
