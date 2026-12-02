@@ -320,6 +320,10 @@ export interface ReportColumn {
   rules?: CondRule[];
   /** Calculated column (CWBA-96): values computed, not queried. */
   calc?: CalcDef;
+  /** Show a value only when it differs from the row above; again at each group and page (CWBA-97). */
+  hideRepeated?: boolean;
+  /** Set on the leading columns of groups laid out as columns: index of the group (display only). */
+  groupIndex?: number;
 }
 export interface ReportGroup {
   id: string;
@@ -329,6 +333,18 @@ export interface ReportGroup {
   dataType: string;
   sort: 'ASC' | 'DESC';
   showSummary: boolean;
+  /** Group layout (CWBA-97). Each group after the first starts a new page (and a new sheet in Excel). */
+  pageBreakBefore?: boolean;
+  /** Avoid splitting the group across pages. */
+  keepTogether?: boolean;
+  /** Repeat the group header at the top of continued pages. */
+  repeatHeader?: boolean;
+  /** Footer row label; {value} is the group value. Default "{value} total". */
+  footerLabel?: string;
+  /** "column": the value is a leading detail column instead of a header row. */
+  layout?: 'header' | 'column';
+  /** With layout "column": show the value only when it changes (default true). */
+  hideRepeated?: boolean;
 }
 export type MetaOp =
   | 'EQUAL'
