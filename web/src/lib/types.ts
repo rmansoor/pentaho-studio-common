@@ -324,6 +324,9 @@ export interface ReportColumn {
   hideRepeated?: boolean;
   /** Set on the leading columns of groups laid out as columns: index of the group (display only). */
   groupIndex?: number;
+  /** Total rows show a small chart of the group's detail values instead of a number (CWBA-99). */
+  /** by: consecutive rows with the same value of this field add up to one point (e.g. a month column). */
+  sparkline?: { type: 'bar' | 'line'; by?: string };
 }
 export interface ReportGroup {
   id: string;
@@ -406,6 +409,8 @@ export interface ReportBands {
   footer?: PageBand;
 }
 export interface ReportOptions {
+  /** Show only group and grand total rows (CWBA-99). */
+  hideDetails?: boolean;
   distinct: boolean;
   rowLimit: number;
   pageSize: number;

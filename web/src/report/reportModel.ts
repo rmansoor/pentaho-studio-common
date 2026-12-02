@@ -157,7 +157,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
       const grp = open.pop()!;
       const depth = open.length;
       const rows = dataSince(grp.start);
-      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE')) {
+      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline)) {
         out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
       }
     }
@@ -176,7 +176,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
     out.push({ kind: 'data', depth: g, values: valuesOf(row, ri), rowNumber: ++n, rawIndex: ri });
   });
   closeTo(0);
-  if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE') && res.rows.length) {
+  if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline) && res.rows.length) {
     const data = out.filter((l) => l.kind === 'data');
     out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => summarize(data.map((r) => r.values[i]), c.summary)) });
   }
