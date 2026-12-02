@@ -266,6 +266,28 @@ export interface CellStyle {
   background?: string;
   fontSize?: number;
 }
+/**
+ * A calculated column (CWBA-96). The column's `column` is its field name (`calc_…`); formulas are OpenFormula and
+ * reference query fields and other calculated columns as [name]. Presets compute from a report column (`source`).
+ */
+export type CalcKind = 'formula' | 'pctTotal' | 'pctGroup' | 'running' | 'rank' | 'diffPrev';
+export interface CalcDef {
+  kind: CalcKind;
+  formula?: string;
+  source?: string;
+  /** pctGroup: the group (0 = outermost); running: the group it restarts at, -1 never. Default: innermost. */
+  level?: number;
+  /** rank: largest first (desc) or smallest first. */
+  dir?: 'desc' | 'asc';
+  /** Model fields the formula uses that are not report columns: fetched with the query, not shown. */
+  refs?: { column: string; aggregation: string }[];
+}
+export interface CalcError {
+  message: string;
+  /** 1-based position of the problem in the formula. */
+  column?: number;
+}
+
 /** A conditional formatting rule on a report column (CWBA-95); compiled to engine style formulas. */
 export interface CondRule {
   id: string;
@@ -296,6 +318,8 @@ export interface ReportColumn {
   width?: number;
   /** Conditional formatting (numeric columns). */
   rules?: CondRule[];
+  /** Calculated column (CWBA-96): values computed, not queried. */
+  calc?: CalcDef;
 }
 export interface ReportGroup {
   id: string;
