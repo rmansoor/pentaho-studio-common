@@ -418,6 +418,25 @@ export interface ReportOptions {
   page?: ReportPage;
   bands?: ReportBands;
 }
+/** A chart in the report (CWBA-98): in the report header/footer (group -1) or above/below each group's rows. */
+export type ReportChartType = 'bar' | 'stackedBar' | 'line' | 'area' | 'pie' | 'barLine';
+export interface ReportChart {
+  id: string;
+  type: ReportChartType;
+  /** -1: the whole report; else the group (0 = outermost) whose rows the chart shows. */
+  group: number;
+  band: 'header' | 'footer';
+  /** Field names of report columns or groups. */
+  category: string;
+  series?: string;
+  measures: string[];
+  /** barLine: the measure drawn as a line. */
+  lineMeasure?: string;
+  title?: string;
+  /** Height in points (default 200). */
+  height?: number;
+}
+
 export interface ReportSpec {
   version: 1;
   kind: 'report';
@@ -430,6 +449,8 @@ export interface ReportSpec {
   groups: ReportGroup[];
   filters: ReportFilter[];
   options: ReportOptions;
+  /** Charts placed in the report or group headers/footers (CWBA-98). */
+  charts?: ReportChart[];
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: { query: unknown; params?: { name: string; label: string; op: string; column: string; values: ParamValue[] }[] };
 }
