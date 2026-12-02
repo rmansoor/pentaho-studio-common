@@ -353,6 +353,25 @@ export interface WidgetBinding {
   parameter: string;
   target: BindingTarget;
 }
+/**
+ * A KPI tile: one measure, optionally over a time level (its latest period with data is the value), compared with the
+ * previous period, the same period a year earlier, or a fixed target, with a sparkline and status colours.
+ */
+export interface KpiConfig {
+  /** Measure unique name, e.g. [Measures].[Sales]. */
+  measure: string;
+  label?: string;
+  /** Time level whose latest period is shown (e.g. [Time].[Months]); without one the tile shows the total. */
+  compareLevel?: string;
+  compare?: 'none' | 'previous' | 'yearAgo' | 'target';
+  target?: number;
+  /** Last periods drawn as a line under the value (needs compareLevel). */
+  sparkline?: boolean;
+  /** false when a fall is good news (costs, returns); colours flip. */
+  higherIsBetter?: boolean;
+  /** Change versus the comparison, in %: at or above `good` is green, at or above `warn` amber, below red. */
+  thresholds?: { good: number; warn: number };
+}
 /** A widget's content and behaviour. Where it sits is in each page's layouts (version 2). */
 export interface DashboardWidget {
   id: string;
@@ -371,7 +390,7 @@ export interface DashboardWidget {
     /** Number control: the slider's bounds and step. */
     range?: { min: number; max: number; step?: number };
   };
-  kpi?: { measure: string; label?: string; compareLevel?: string };
+  kpi?: KpiConfig;
   bindings?: WidgetBinding[];
   linkParameter?: string | null; // clicking a member / category sets this parameter
   refreshSeconds?: number;
