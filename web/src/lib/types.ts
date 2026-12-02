@@ -450,6 +450,11 @@ export interface DashboardSpec {
   time?: { parameter: string; compare?: 'previous' | 'yearAgo' };
   /** Whole-dashboard refresh: on a timer and/or when a named server event fires. */
   refresh?: { seconds?: number; onEvent?: string };
+  /**
+   * Data freshness (CWBA-143): every data widget shows when its data was fetched; with `staleAfterMinutes`, widgets
+   * whose data is older than that get a warning badge.
+   */
+  freshness?: { staleAfterMinutes?: number };
   /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
   exec?: { widgets: Record<string, unknown> };
 }

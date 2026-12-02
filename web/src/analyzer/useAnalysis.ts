@@ -78,6 +78,8 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     queryError: q.error as Error | null,
     loading: q.isFetching,
     elapsedMs: q.data?.elapsedMs,
+    /** When the shown data was fetched (ms since epoch), 0 before the first result (CWBA-143). */
+    updatedAt: q.dataUpdatedAt,
     model,
     effective,
     /** Re-runs the query and, when grand totals are on, the totals query too. */
