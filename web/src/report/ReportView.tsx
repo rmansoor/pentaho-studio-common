@@ -7,6 +7,7 @@ import type { ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib
 import { Chart } from '../components/Chart';
 import { chartColors, chartOption, groupSpans } from './reportCharts';
 import { Sparkline } from '../components/Sparkline';
+import { drillHref } from './drill';
 import { cx } from '../components/ui';
 import { displaySpec, layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
 import { evaluateRules } from './rules';
@@ -134,6 +135,26 @@ export function ReportTable({
       .map((sp) => chartRow(`${band}-${gi}-${sp.depth}`, charts.filter((c) => c.group === sp.depth && c.band === band), lines.slice(sp.start, sp.end + 1)));
   };
   const lastPage = page >= pages.length - 1;
+  // drill links (CWBA-101): a row's field values, columns first, then the groups above it
+  const groupPath = useMemo(() => {
+    const path: string[] = [];
+    const at = new Map<ReportLine, string[]>();
+    lines.forEach((l) => {
+      if (l.kind === 'group-head') path[l.depth] = (l.label ?? '').replace(/^[^:]*:\s*/, '');
+      at.set(l, path.slice(0, l.kind === 'group-head' ? l.depth + 1 : undefined));
+    });
+    return at;
+  }, [lines]);
+  const fieldValue = (l: ReportLine, f: string) => {
+    const ci = view.columns.findIndex((c) => c.column === f);
+    if (ci >= 0) return l.values[ci];
+    const gi = spec.groups.findIndex((g) => g.column === f);
+    return gi >= 0 ? groupPath.get(l)?.[gi] : '';
+  };
+  const headValue = (l: ReportLine, f: string) => {
+    const gi = spec.groups.findIndex((g) => g.column === f);
+    return gi >= 0 ? groupPath.get(l)?.[gi] : '';
+  };
   // sparkline columns (CWBA-99): a total row shows its group's detail values; the grand total all of them
   const sparkSpans = useMemo(() => (view.columns.some((c) => c.sparkline) ? groupSpans(lines) : []), [view, lines]);
   const sparkValues = (l: ReportLine, ci: number): number[] => {
@@ -179,7 +200,9 @@ export function ReportTable({
               return (
                 <Fragment key={i}>
                   <tr className="group-head">
-                    <td colSpan={n} style={{ paddingLeft: 10 + l.depth * 16 }}>{l.label}</td>
+                    <td colSpan={n} style={{ paddingLeft: 10 + l.depth * 16 }}>
+                      {spec.groups[l.depth]?.link ? <a className="underline" href={drillHref(spec.groups[l.depth].link!, (f) => headValue(l, f))}>{l.label}</a> : l.label}
+                    </td>
                   </tr>
                   {groupCharts(l, 'header')}
                 </Fragment>
@@ -209,7 +232,11 @@ export function ReportTable({
                       className={cx(l.kind === 'data' && onCell && 'cursor-pointer hover:underline')}
                       onClick={(e) => l.kind === 'data' && onCell?.(c, v, e)}
                     >
-                      {fx?.icon ? `${fx.icon} ${label}` : label}
+                      {c.link && l.kind === 'data' ? (
+                        <a href={drillHref(c.link, (f) => fieldValue(l, f))} className="underline" onClick={(e) => e.stopPropagation()}>
+                          {fx?.icon ? `${fx.icon} ${label}` : label}
+                        </a>
+                      ) : fx?.icon ? `${fx.icon} ${label}` : label}
                     </td>
                   );
                 })}
