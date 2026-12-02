@@ -27,6 +27,11 @@ export function defaultSummary(c: MetaColumn): SummaryType {
  * columns use but the report does not show. Calculated columns are not queried (CWBA-96).
  */
 export function queryBody(spec: ReportSpec, promptValues?: Record<string, string[]>) {
+  if (spec.source) {
+    // CWBA-104: the source's query returns its own columns; the report's fields are found in them by name
+    const fields = [...spec.groups.map((g) => g.column), ...spec.columns.filter((c) => !isCalc(c)).map((c) => c.column)];
+    return { domain: '', model: '', distinct: false, limit: spec.options.rowLimit, columns: fields.map((f) => ({ column: f, aggregation: 'NONE' })), filters: [], sorts: [] as { column: string; aggregation: string; dir: string }[] };
+  }
   const cols = [
     ...spec.groups.map((g) => ({ column: g.column, aggregation: 'NONE' })),
     ...spec.columns.filter((c) => !isCalc(c)).map((c) => ({ column: c.column, aggregation: c.aggregation })),
@@ -76,6 +81,13 @@ const NULL_OPS = new Set(['IS_NULL', 'NOT_NULL']);
  * server drops filters that end up empty.
  */
 export function reportExec(spec: ReportSpec, bindings: ColumnBinding[] = []) {
+  if (spec.source) {
+    // CWBA-104: the server reads the query's fields (in SELECT order) and parameters from here
+    return {
+      query: { columns: spec.source.columns.map((c) => ({ column: c.name, aggregation: 'NONE' })), filters: [] },
+      params: spec.source.params.map((p) => ({ name: p.name, label: p.label, op: p.multi ? 'IN' : 'EQUAL', column: p.name, values: p.default.map((v) => ({ u: v, c: v })) })),
+    };
+  }
   const base = queryBody({ ...spec, filters: [] });
   const bound = new Set(bindings.map((b) => b.column));
   const own = spec.filters.filter((f) => !bound.has(f.column));
@@ -119,6 +131,14 @@ export function summarize(values: Cell[], t: SummaryType): number | null {
       return Math.max(...nums);
   }
   return null;
+}
+
+/** A source's parameters as report filters with prompts, so the prompt bar and schedules show them (CWBA-104). */
+export function sourcePrompts(spec: ReportSpec): ReportFilter[] {
+  return (spec.source?.params ?? []).map((p) => ({
+    id: p.name, column: p.name, category: '', caption: p.label || p.name, dataType: p.type, op: p.multi ? 'IN' : 'EQUAL', values: p.default,
+    prompt: { label: p.label || p.name, multi: !!p.multi, control: p.type === 'DATE' ? 'date' : p.multi ? 'textarea' : 'text' },
+  }) as ReportFilter);
 }
 
 /** Calculated values from the server (POST /formula/calc), one row per query row. */
