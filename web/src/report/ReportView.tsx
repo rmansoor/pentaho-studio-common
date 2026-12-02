@@ -128,6 +128,16 @@ export function ReportTable({
         <td colSpan={n}>{cs.map((c) => chartBlock(c, rows))}</td>
       </tr>
     ) : null;
+  // sub-reports (CWBA-102): a placeholder where each one prints; the engine renders them (print layout, exports)
+  const subs = spec.subreports ?? [];
+  const subRow = (key: string, list: typeof subs) =>
+    list.length ? (
+      <tr key={key} className="subreport-row">
+        <td colSpan={n} className="text-xs italic text-ink-soft" data-testid="subreport-placeholder">
+          {list.map((s) => `Sub-report: ${s.target.split('/').pop()?.replace(/\.xtable$/, '')}`).join(' · ')} — shown in Print layout and exports
+        </td>
+      </tr>
+    ) : null;
   const groupCharts = (l: ReportLine, band: 'header' | 'footer') => {
     const gi = lineIndex.get(l)!;
     return spans
@@ -205,6 +215,7 @@ export function ReportTable({
                     </td>
                   </tr>
                   {groupCharts(l, 'header')}
+                  {subRow(`sh-${i}`, subs.filter((s) => s.band === 'header' && s.group === l.depth))}
                 </Fragment>
               );
             if (l.kind === 'data' && spec.options.hideDetails) return null;
@@ -242,6 +253,8 @@ export function ReportTable({
                 })}
               </tr>
               {spans.length > 0 && groupCharts(l, 'footer')}
+              {l.kind === 'data' && subRow(`sd-${i}`, subs.filter((s) => s.band === 'detail'))}
+              {l.kind === 'group-foot' && subRow(`sf-${i}`, subs.filter((s) => s.band === 'footer' && s.group === l.depth))}
               </Fragment>
             );
           })}

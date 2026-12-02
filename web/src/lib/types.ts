@@ -468,6 +468,19 @@ export interface ReportCrosstab {
   totals?: boolean;
 }
 
+/** A sub-report (CWBA-102): a saved Studio report (same data model) embedded per row or group. */
+export interface ReportSubreport {
+  id: string;
+  /** Repository path of the .xtable. */
+  target: string;
+  /** "detail": under each row; else in the group's header (above its rows) or footer (below). */
+  band: 'header' | 'footer' | 'detail';
+  group?: number;
+  /** The child's filter (by id) set from a field of this report. */
+  params: { name: string; field: string }[];
+  pageBreak?: 'none' | 'before' | 'after';
+}
+
 export interface ReportSpec {
   version: 1;
   kind: 'report';
@@ -484,6 +497,8 @@ export interface ReportSpec {
   charts?: ReportChart[];
   /** Crosstab layout: fields of the report's (non-calculated) columns (CWBA-100). */
   crosstab?: ReportCrosstab;
+  /** Saved reports embedded per row or group, fed from this report's fields (CWBA-102). */
+  subreports?: ReportSubreport[];
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: { query: unknown; params?: { name: string; label: string; op: string; column: string; values: ParamValue[] }[] };
 }
