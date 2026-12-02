@@ -6,6 +6,7 @@ import { formatValue } from '../lib/format';
 import type { ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
 import { cx } from '../components/ui';
 import { layoutReport, paginate, queryBody, type ReportLine } from './reportModel';
+import { evaluateRules } from './rules';
 
 export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[]) {
   const effective = useMemo(() => (spec && extraFilters?.length ? { ...spec, filters: [...spec.filters.filter((f) => !extraFilters.some((x) => x.column === f.column)), ...extraFilters] } : spec), [spec, extraFilters]);
@@ -52,6 +53,8 @@ export function ReportTable({
   compact?: boolean;
 }) {
   const pages = useMemo(() => paginate(lines, spec.options.pageSize), [lines, spec.options.pageSize]);
+  const effects = useMemo(() => evaluateRules(spec, lines), [spec, lines]);
+  const lineIndex = useMemo(() => new Map(lines.map((l, i) => [l, i])), [lines]);
   const shown = pages[Math.min(page, pages.length - 1)] ?? [];
   const n = spec.columns.length + (spec.options.showRowNumbers ? 1 : 0);
   return (
@@ -96,14 +99,16 @@ export function ReportTable({
                 {spec.columns.map((c, ci) => {
                   const v = l.values[ci];
                   const label = ci === 0 && l.kind !== 'data' && (v === null || v === undefined) ? l.label : formatValue(v, l.kind === 'data' ? c.dataType : typeof v === 'number' ? 'NUMERIC' : c.dataType, c.format);
+                  const fx = l.kind === 'data' ? effects.get(`${lineIndex.get(l)}:${ci}`) : undefined;
+                  const base = cellStyle(c);
                   return (
                     <td
                       key={c.id}
-                      style={cellStyle(c)}
+                      style={fx ? { ...base, color: fx.color ?? base.color, background: fx.background ?? base.background, fontWeight: fx.bold ? 700 : base.fontWeight, fontStyle: fx.italic ? 'italic' : base.fontStyle } : base}
                       className={cx(l.kind === 'data' && onCell && 'cursor-pointer hover:underline')}
                       onClick={(e) => l.kind === 'data' && onCell?.(c, v, e)}
                     >
-                      {label}
+                      {fx?.icon ? `${fx.icon} ${label}` : label}
                     </td>
                   );
                 })}
