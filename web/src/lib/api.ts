@@ -113,6 +113,28 @@ const q = (o: Record<string, string | number | undefined>) =>
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join('&');
 
+/**
+ * How data queries reach the server (CWBA-140). By default each one is its own request to the plugin that owns it;
+ * Studio Dashboards installs a transport that batches a dashboard's widget queries into one request. Only
+ * {@link olapApi.query} and {@link metaApi.query} go through it.
+ */
+export interface QueryTransport {
+  olap?: (catalog: string, mdx: string, signal?: AbortSignal) => Promise<CellSetJson>;
+  meta?: (body: unknown, signal?: AbortSignal) => Promise<MetaQueryResult>;
+}
+let transport: QueryTransport = {};
+/** Installs a transport (or `{}` to go back to one request per query); returns the one it replaced. */
+export function setQueryTransport(t: QueryTransport): QueryTransport {
+  const prev = transport;
+  transport = t;
+  return prev;
+}
+/** The direct, one-request-per-query calls, for a transport to fall back on. */
+export const directQuery = {
+  olap: (catalog: string, mdx: string, signal?: AbortSignal) => postJson<CellSetJson>(`${API}/olap/query`, { catalog, mdx }, signal),
+  meta: (body: unknown, signal?: AbortSignal) => postJson<MetaQueryResult>(`${META_API}/meta/query`, body, signal),
+};
+
 export const olapApi = {
   cubes: () => getJson<CubeRef[]>(`${API}/olap/cubes`),
   cube: (catalog: string, cube: string) => getJson<CubeMeta>(`${API}/olap/cube?${q({ catalog, cube })}`),
@@ -120,8 +142,7 @@ export const olapApi = {
     getJson<{ members: OlapMember[]; total: number; truncated: boolean }>(
       `${API}/olap/members?${q({ catalog, cube, level, search, limit })}`,
     ),
-  query: (catalog: string, mdx: string, signal?: AbortSignal) =>
-    postJson<CellSetJson>(`${API}/olap/query`, { catalog, mdx }, signal),
+  query: (catalog: string, mdx: string, signal?: AbortSignal) => (transport.olap ?? directQuery.olap)(catalog, mdx, signal),
   drillThrough: (catalog: string, mdx: string, limit = 500) =>
     postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, { catalog, mdx, limit }),
 };
@@ -133,5 +154,5 @@ export const metaApi = {
     getJson<{ values: (string | number)[]; truncated: boolean }>(
       `${META_API}/meta/values?${q({ domain, model, column, search, limit })}`,
     ),
-  query: (body: unknown, signal?: AbortSignal) => postJson<MetaQueryResult>(`${META_API}/meta/query`, body, signal),
+  query: (body: unknown, signal?: AbortSignal) => (transport.meta ?? directQuery.meta)(body, signal),
 };
