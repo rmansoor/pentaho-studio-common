@@ -20,9 +20,13 @@ interface Props {
   initialPath?: string; // folder or file
   defaultName?: string;
   onChoose: (path: string) => void;
+  /** Open mode: also offer the current folder itself (e.g. "Import this folder"). */
+  folderLabel?: string;
+  /** Open mode: the confirm button's label (default "Open"). */
+  openLabel?: string;
 }
 
-export function FileDialog({ open, onOpenChange, mode, extensions, title, initialPath, defaultName, onChoose }: Props) {
+export function FileDialog({ open, onOpenChange, mode, extensions, title, initialPath, defaultName, onChoose, folderLabel, openLabel }: Props) {
   const [folder, setFolder] = useState<string | null>(null);
   const [name, setName] = useState(defaultName ?? '');
   const [selected, setSelected] = useState<string | null>(null);
@@ -75,9 +79,16 @@ export function FileDialog({ open, onOpenChange, mode, extensions, title, initia
               Save
             </Button>
           ) : (
-            <Button variant="primary" disabled={!selected} onClick={() => selected && onChoose(selected)}>
-              Open
-            </Button>
+            <>
+              {folderLabel && (
+                <Button disabled={!folder || folder === '/'} onClick={() => folder && onChoose(folder)}>
+                  {folderLabel}
+                </Button>
+              )}
+              <Button variant="primary" disabled={!selected} onClick={() => selected && onChoose(selected)}>
+                {openLabel ?? 'Open'}
+              </Button>
+            </>
           )}
         </>
       }
