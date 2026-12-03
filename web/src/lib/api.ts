@@ -150,8 +150,12 @@ export const olapApi = {
       `${API}/olap/members?${q({ catalog, cube, level, search, limit })}`,
     ),
   query: (catalog: string, mdx: string, signal?: AbortSignal) => (transport.olap ?? directQuery.olap)(catalog, mdx, signal),
-  drillThrough: (catalog: string, mdx: string, limit = 500) =>
-    postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, { catalog, mdx, limit }),
+  /**
+   * The fact rows behind one cell. `fields` (levels and stored measures, CWBA-146) asks for those columns; without
+   * them Mondrian returns only the levels the cell is sliced by and its measure. Older servers ignore `fields`.
+   */
+  drillThrough: (catalog: string, mdx: string, limit = 500, fields?: string[]) =>
+    postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, fields?.length ? { catalog, mdx, limit, fields } : { catalog, mdx, limit }),
 };
 
 export const metaApi = {
