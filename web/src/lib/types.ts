@@ -435,12 +435,24 @@ export interface DashboardPage {
 }
 /** Built-in theme ids; `theme` also accepts an admin-defined token set id. */
 export type DashboardThemeId = 'light' | 'dark' | 'slate' | 'ocean';
-/** A report-model date column whose latest value is the source's last load time (CWBA-189). */
-export interface SourceLoadRef {
+/**
+ * Where a dashboard reads its source's last load time (CWBA-189): the latest value of a report-model date column, or
+ * an administrator's named SQL load-time query (kept on the server, never in the dashboard).
+ */
+export type SourceLoadRef = ModelLoadRef | SqlLoadRef;
+export interface ModelLoadRef {
+  kind?: 'model';
   domain: string;
   model: string;
   column: string;
   /** The column's display name, for the settings and the tooltip. */
+  caption?: string;
+}
+export interface SqlLoadRef {
+  kind: 'sql';
+  /** The id of an administrator's load-time query (Studio Dashboards' /load-queries). */
+  query: string;
+  /** The query's name, for the settings. */
   caption?: string;
 }
 
@@ -466,9 +478,9 @@ export interface DashboardSpec {
   freshness?: {
     staleAfterMinutes?: number;
     /**
-     * When the source was last loaded (CWBA-189): the latest value of a date column of a report model, e.g. an ETL
-     * audit table's load timestamp, run with the dashboard's data. Badges read "as of 14:03 · loaded 06:00", and the
-     * PDF footer adds "Source loaded …".
+     * When the source was last loaded (CWBA-189): the latest value of a report model's date column, or an
+     * administrator's SQL load-time query (e.g. an ETL audit table's load timestamp), run with the dashboard's data.
+     * Badges read "as of 14:03 · loaded 06:00", and the PDF footer adds "Source loaded …".
      */
     sourceLoad?: SourceLoadRef;
     /** What the stale warning measures: when the data was fetched (default), or when the source was loaded. */
