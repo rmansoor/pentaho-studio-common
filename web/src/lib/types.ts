@@ -435,6 +435,15 @@ export interface DashboardPage {
 }
 /** Built-in theme ids; `theme` also accepts an admin-defined token set id. */
 export type DashboardThemeId = 'light' | 'dark' | 'slate' | 'ocean';
+/** A report-model date column whose latest value is the source's last load time (CWBA-189). */
+export interface SourceLoadRef {
+  domain: string;
+  model: string;
+  column: string;
+  /** The column's display name, for the settings and the tooltip. */
+  caption?: string;
+}
+
 export interface DashboardSpec {
   version: 2;
   kind: 'dashboard';
@@ -454,7 +463,17 @@ export interface DashboardSpec {
    * Data freshness (CWBA-143): every data widget shows when its data was fetched; with `staleAfterMinutes`, widgets
    * whose data is older than that get a warning badge.
    */
-  freshness?: { staleAfterMinutes?: number };
+  freshness?: {
+    staleAfterMinutes?: number;
+    /**
+     * When the source was last loaded (CWBA-189): the latest value of a date column of a report model, e.g. an ETL
+     * audit table's load timestamp, run with the dashboard's data. Badges read "as of 14:03 · loaded 06:00", and the
+     * PDF footer adds "Source loaded …".
+     */
+    sourceLoad?: SourceLoadRef;
+    /** What the stale warning measures: when the data was fetched (default), or when the source was loaded. */
+    staleFrom?: 'fetched' | 'loaded';
+  };
   /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
   exec?: { widgets: Record<string, unknown> };
 }
