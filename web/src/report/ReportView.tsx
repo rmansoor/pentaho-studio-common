@@ -19,7 +19,7 @@ export function useReportResult(spec: ReportSpec | null | undefined, promptValue
     staleTime: 60_000,
   });
   const lines = useMemo(() => (q.data && effective ? layoutReport(effective, q.data) : []), [q.data, effective]);
-  return { body, data: q.data, lines, loading: q.isFetching, error: q.error as Error | null, refetch: q.refetch, effective };
+  return { body, data: q.data, lines, loading: q.isFetching, error: q.error as Error | null, refetch: q.refetch, effective, updatedAt: q.dataUpdatedAt };
 }
 
 const cellStyle = (c: ReportColumn) => ({
