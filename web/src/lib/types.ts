@@ -22,9 +22,10 @@ export interface ParamValue {
   c: string;
   /**
    * A cube member's key, when the value is a member (CWBA-141): what a report column bound with `match: 'key'` is
-   * filtered by, e.g. 2004 for [Time].[2004] or the customer number for a customer.
+   * filtered by, e.g. 2004 for [Time].[2004] or the customer number for a customer. Same name and meaning as
+   * {@link OlapMember.key}.
    */
-  k?: string;
+  key?: string;
 }
 
 // ---------- OLAP metadata ----------
@@ -82,7 +83,7 @@ export interface OlapMember {
   l: string; // level unique name
   h: string; // hierarchy unique name
   d: number; // depth
-  k?: boolean; // has children
+  k?: boolean; // has children (not a key: that is `key`)
   key?: string; // member key, e.g. "2004" or a customer number (CWBA-141; absent from older servers)
 }
 export interface CellSetJson {
