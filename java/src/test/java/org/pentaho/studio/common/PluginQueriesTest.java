@@ -38,6 +38,7 @@ class PluginQueriesTest {
     PluginQueries.Failure fail = assertThrows( PluginQueries.Failure.class, () -> PluginQueries.call( BEAN, "xview.query", "{\"mdx\":\"boom\"}" ) );
     assertEquals( 500, fail.status );
     assertEquals( "Mondrian said no", fail.getMessage() );
+    assertEquals( "Mondrian said no", fail.getCause().getCause().getMessage(), "the plugin's exception is kept for the caller to log" );
     PluginQueries.Failure denied = assertThrows( PluginQueries.Failure.class, () -> PluginQueries.call( BEAN, "xtable.query", "{\"mdx\":\"secret\"}" ) );
     assertEquals( 403, denied.status );
   }

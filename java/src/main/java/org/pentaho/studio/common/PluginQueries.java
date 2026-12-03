@@ -1,6 +1,7 @@
 package org.pentaho.studio.common;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.engine.IPluginManager;
 import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.studio.util.Json;
@@ -29,7 +30,12 @@ public final class PluginQueries {
     public final int status;
 
     public Failure( int status, String message ) {
-      super( message );
+      this( status, message, null );
+    }
+
+    /** {@code cause} is the exception the plugin threw, kept so the caller can log it. */
+    public Failure( int status, String message, Throwable cause ) {
+      super( message, cause );
       this.status = status;
     }
   }
@@ -48,7 +54,7 @@ public final class PluginQueries {
     try {
       o = pm == null || !pm.isBeanRegistered( bean ) ? null : pm.getBean( bean );
     } catch ( Exception e ) {
-      throw new Failure( 500, "Could not load " + bean + ": " + e.getMessage() );
+      throw new Failure( 500, "Could not load " + bean + ": " + e.getMessage(), e );
     }
     return call( o, bean, requestJson );
   }
@@ -61,17 +67,19 @@ public final class PluginQueries {
     try {
       return ( (Function<String, String>) bean ).apply( requestJson );
     } catch ( IllegalArgumentException e ) {
-      throw new Failure( 400, e.getMessage() );
+      throw new Failure( 400, e.getMessage(), e );
     } catch ( SecurityException e ) {
-      throw new Failure( 403, e.getMessage() );
+      throw new Failure( 403, e.getMessage(), e );
     } catch ( RuntimeException e ) {
-      throw new Failure( 500, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage() );
+      throw new Failure( 500, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e );
     }
   }
 
   /**
    * Base for a plugin's {@code <ext>.query} bean: implement {@link #query}, returning what the plugin's endpoint
-   * would serialise. {@link Json.BadRequest} becomes {@link IllegalArgumentException} at the boundary.
+   * would serialise. {@link Json.BadRequest} becomes {@link IllegalArgumentException} at the boundary. Any other
+   * failure is logged here with its stack trace, under the plugin's own class, as the plugin's endpoint logs a 500,
+   * before it crosses the boundary as {@link IllegalStateException}.
    */
   public abstract static class Provider implements Function<String, String> {
     protected abstract Object query( JsonNode request ) throws Exception;
@@ -85,6 +93,7 @@ public final class PluginQueries {
       } catch ( IllegalArgumentException | SecurityException e ) {
         throw e;
       } catch ( Exception e ) {
+        LogFactory.getLog( getClass() ).warn( "query failed", e );
         throw new IllegalStateException( e.getMessage(), e );
       }
     }

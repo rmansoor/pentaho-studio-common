@@ -123,7 +123,14 @@ export interface QueryTransport {
   meta?: (body: unknown, signal?: AbortSignal) => Promise<MetaQueryResult>;
 }
 let transport: QueryTransport = {};
-/** Installs a transport (or `{}` to go back to one request per query); returns the one it replaced. */
+/**
+ * Installs a transport (or `{}` to go back to one request per query); returns the one it replaced.
+ *
+ * The transport is module state, so it applies to every editor in the same bundle on the page: if Dashboards
+ * embeds an Analytics Studio or Reporting editor, that editor's queries are batched too (intended). Code that
+ * installs a transport for a shorter time than the page (a component, a test) should put the returned one back
+ * when it is done.
+ */
 export function setQueryTransport(t: QueryTransport): QueryTransport {
   const prev = transport;
   transport = t;
