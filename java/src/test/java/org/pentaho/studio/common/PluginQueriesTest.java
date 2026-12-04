@@ -47,4 +47,26 @@ class PluginQueriesTest {
   void noBeanIs501() {
     assertEquals( 501, assertThrows( PluginQueries.Failure.class, () -> PluginQueries.call( null, "xtable.query", "{}" ) ).status );
   }
+
+  @Test
+  void runsTheBeanWithItsOwnPluginsClassLoaderAsTheContextLoaderAndPutsTheOldOneBack() throws Exception {
+    ClassLoader plugin = new java.net.URLClassLoader( new java.net.URL[ 0 ], getClass().getClassLoader() );
+    ClassLoader before = new java.net.URLClassLoader( new java.net.URL[ 0 ], getClass().getClassLoader() );
+    ClassLoader[] seen = new ClassLoader[ 1 ];
+    // a bean "from" another plugin: its class is defined by that plugin's loader, so fake it with a proxy there
+    @SuppressWarnings( "unchecked" )
+    java.util.function.Function<String, String> bean = (java.util.function.Function<String, String>) java.lang.reflect.Proxy.newProxyInstance(
+      plugin, new Class<?>[] { java.util.function.Function.class }, ( p, m, a ) -> {
+        seen[ 0 ] = Thread.currentThread().getContextClassLoader();
+        return "{}";
+      } );
+    Thread.currentThread().setContextClassLoader( before );
+    try {
+      PluginQueries.call( bean, "xview.query", "{}" );
+      assertEquals( plugin, seen[ 0 ] );
+      assertEquals( before, Thread.currentThread().getContextClassLoader() );
+    } finally {
+      Thread.currentThread().setContextClassLoader( getClass().getClassLoader() );
+    }
+  }
 }

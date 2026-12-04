@@ -64,6 +64,11 @@ public final class PluginQueries {
     if ( !( bean instanceof Function ) ) {
       throw new Failure( 501, bean == null ? "No installed plugin answers " + name : name + " is not a Function<String, String>" );
     }
+    // run with the owning plugin's classloader as the context classloader: Mondrian and olap4j find drivers and
+    // schema processors through it, and a pool thread would otherwise carry whichever one created it
+    Thread thread = Thread.currentThread();
+    ClassLoader previous = thread.getContextClassLoader();
+    thread.setContextClassLoader( bean.getClass().getClassLoader() );
     try {
       return ( (Function<String, String>) bean ).apply( requestJson );
     } catch ( IllegalArgumentException e ) {
@@ -72,6 +77,8 @@ public final class PluginQueries {
       throw new Failure( 403, e.getMessage(), e );
     } catch ( RuntimeException e ) {
       throw new Failure( 500, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e );
+    } finally {
+      thread.setContextClassLoader( previous );
     }
   }
 
