@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMdx, drillThroughMdx, formatDatePattern, relativeDateSet, splitUniqueName } from './mdx';
+import { buildMdx, drillThroughMdx, formatDatePattern, mdxNumber, relativeDateSet, scenarioRefs, splitUniqueName, withScenarioRefs } from './mdx';
 import { buildPivot } from './pivot';
 import type { AnalysisSpec, CellSetJson } from './types';
 import { buildScheduleRequest, cronFor } from './schedule';
@@ -164,6 +164,25 @@ describe('buildPivot', () => {
     expect(withCube.values).toEqual([400, 16.5]);
     const withoutCube = buildPivot(s, cs, depthOf).rows.find((r) => r.kind === 'total')!;
     expect(withoutCube.values).toEqual([400, null]); // never sum ratios
+  });
+});
+
+describe('what-if values in formulas (CWBA-148)', () => {
+  const f = '[Measures].[Sales] * (1 + Param("price_change", 5) / 100) - Param( "churn" , -2.5 ) + Param("price_change", 5)';
+  it('lists each parameter once with its fallback', () => {
+    expect(scenarioRefs(f)).toEqual([{ name: 'price_change', fallback: 5 }, { name: 'churn', fallback: -2.5 }]);
+    expect(scenarioRefs(undefined)).toEqual([]);
+    expect(scenarioRefs('Param(price, 5)')).toEqual([]); // the name must be quoted
+  });
+  it('replaces references, bracketing negative numbers', () => {
+    expect(withScenarioRefs(f, (n, d) => (n === 'churn' ? mdxNumber(-1) : String(d)))).toBe('[Measures].[Sales] * (1 + 5 / 100) - (-1) + 5');
+  });
+  it('an analysis on its own uses the fallbacks', () => {
+    const s = base();
+    s.measures.push({ id: 'c1', kind: 'calc', caption: 'Projected', expression: f });
+    const mdx = buildMdx(s, 'SteelWheelsSales', depthOf).mdx;
+    expect(mdx).toContain('[Measures].[Sales] * (1 + 5 / 100) - (-2.5) + 5');
+    expect(mdx).not.toContain('Param(');
   });
 });
 

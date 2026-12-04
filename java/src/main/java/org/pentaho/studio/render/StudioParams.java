@@ -143,7 +143,10 @@ public final class StudioParams {
       String name = m.group( 1 );
       JsonNode def = defs.get( name );
       String replacement = m.group( 2 );
-      if ( def != null && values.containsKey( name ) ) {
+      if ( def != null && "number".equals( Json.text( def, "type", "" ) ) ) {
+        // a what-if value in a formula (CWBA-148): a number, whatever was asked for
+        replacement = number( def, values.get( name ) );
+      } else if ( def != null && values.containsKey( name ) ) {
         List<Value> vals = effective( def );
         replacement = memberSet( Json.text( def, "level", "" ), Json.text( def, "hierarchy", "" ), vals );
       }
@@ -151,6 +154,38 @@ public final class StudioParams {
     }
     m.appendTail( sb );
     return sb.toString();
+  }
+
+  /**
+   * The MDX number for a what-if parameter (CWBA-148): the run's value when it is a number ({@code n:5} or {@code 5}),
+   * else the first default, else 0; kept within the definition's {@code min} and {@code max}. Never anything but a
+   * number literal, so a schedule's value can't add MDX to a formula. Negatives are bracketed.
+   */
+  static String number( JsonNode def, List<Value> given ) {
+    Double v = given == null || given.isEmpty() ? null : parseNumber( given.get( 0 ).u );
+    if ( v == null && def.path( "values" ).size() > 0 ) {
+      v = parseNumber( Json.text( def.path( "values" ).get( 0 ), "u", null ) );
+    }
+    double n = v == null ? 0 : v;
+    if ( def.path( "min" ).isNumber() ) {
+      n = Math.max( n, def.path( "min" ).asDouble() );
+    }
+    if ( def.path( "max" ).isNumber() ) {
+      n = Math.min( n, def.path( "max" ).asDouble() );
+    }
+    String text = n == Math.rint( n ) && Math.abs( n ) < 1e15 ? String.valueOf( (long) n ) : java.math.BigDecimal.valueOf( n ).toPlainString();
+    return n < 0 ? "(" + text + ")" : text;
+  }
+
+  private static final Pattern NUMBER = Pattern.compile( "^(?:n:)?(-?\\d+(?:\\.\\d+)?)$" );
+
+  static Double parseNumber( String u ) {
+    Matcher m = u == null ? null : NUMBER.matcher( u.trim() );
+    if ( m == null || !m.matches() ) {
+      return null;
+    }
+    double d = Double.parseDouble( m.group( 1 ) );
+    return Double.isFinite( d ) ? d : null;
   }
 
   /**
