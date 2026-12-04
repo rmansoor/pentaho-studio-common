@@ -82,6 +82,8 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     updatedAt: q.dataUpdatedAt,
     model,
     effective,
+    /** The query's result as it came back (narrative insights read it, CWBA-153). */
+    cellSet: q.data ?? null,
     /** Re-runs the query and, when grand totals are on, the totals query too. */
     refetch: () => Promise.all([q.refetch(), totalsMdx ? tq.refetch() : undefined]),
   };
