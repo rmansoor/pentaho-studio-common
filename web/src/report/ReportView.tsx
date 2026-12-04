@@ -48,7 +48,8 @@ export function ReportTable({
   selected?: string | null;
   onHeader?: (c: ReportColumn) => void;
   onHeaderMenu?: (c: ReportColumn, e: MouseEvent) => void;
-  onCell?: (c: ReportColumn, value: unknown, e: MouseEvent) => void;
+  /** A data cell clicked: its column and value, the click, and its line (whose rawIndex is its row in the query result). */
+  onCell?: (c: ReportColumn, value: unknown, e: MouseEvent, line: ReportLine) => void;
   compact?: boolean;
 }) {
   const pages = useMemo(() => paginate(lines, spec.options.pageSize), [lines, spec.options.pageSize]);
@@ -101,7 +102,7 @@ export function ReportTable({
                       key={c.id}
                       style={cellStyle(c)}
                       className={cx(l.kind === 'data' && onCell && 'cursor-pointer hover:underline')}
-                      onClick={(e) => l.kind === 'data' && onCell?.(c, v, e)}
+                      onClick={(e) => l.kind === 'data' && onCell?.(c, v, e, l)}
                     >
                       {label}
                     </td>

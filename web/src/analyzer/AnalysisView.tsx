@@ -3,7 +3,7 @@ import { ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
-import { buildChart } from '../lib/chart';
+import { buildChart, type ChartPointRef } from '../lib/chart';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
 import { PivotTable, type PivotHandlers } from './PivotTable';
@@ -25,8 +25,11 @@ export function AnalysisView({
   options: AnalysisOptions;
   handlers?: PivotHandlers;
   chartRef?: React.MutableRefObject<ChartHandle | null>;
-  /** Chart point clicked: innermost row member under the point, plus the mouse position. */
-  onPoint?: (cell: PivotHeaderCell | null, at: { x: number; y: number }) => void;
+  /**
+   * Chart point clicked: innermost row member under the point, the mouse position, and the pivot row and column the
+   * point stands for (for details of the clicked number, CWBA-146).
+   */
+  onPoint?: (cell: PivotHeaderCell | null, at: { x: number; y: number }, ref: ChartPointRef) => void;
   /**
    * Several rows selected (CWBA-145): the members under a brushed range, rectangle or lasso ('brush', [] when the
    * brush is cleared), or one more point shift-clicked ('add'). Charts that can be brushed show the brush tools
@@ -126,7 +129,7 @@ export function AnalysisView({
           const cell = ref.rowIndex !== null ? innermost(ref.rowIndex) : null;
           if (how.shift && onSelect) {
             if (cell) onSelect([cell], 'add');
-          } else onPoint?.(cell, lastPointer.current);
+          } else onPoint?.(cell, lastPointer.current, ref);
         }}
       />
     </div>
