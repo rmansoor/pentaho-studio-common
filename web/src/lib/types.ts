@@ -467,8 +467,11 @@ export interface DashboardSpec {
   pages: DashboardPage[];
   widgets: DashboardWidget[];
   parameters: DashboardParameter[];
-  /** One period control for every time-aware widget, optionally compared with another period. */
-  time?: { parameter: string; compare?: 'previous' | 'yearAgo' };
+  /**
+   * One period control for every time-aware widget, optionally compared with another period (CWBA-147). Periods are
+   * counted back from `asOf` (yyyy-mm-dd), or from today without it; a fixed date suits data that stopped changing.
+   */
+  time?: { parameter: string; compare?: 'previous' | 'yearAgo'; asOf?: string };
   /** Whole-dashboard refresh: on a timer and/or when a named server event fires. */
   refresh?: { seconds?: number; onEvent?: string };
   /**
