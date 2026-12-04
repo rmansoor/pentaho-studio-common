@@ -17,6 +17,28 @@ export const mdxString = (s: string) => '"' + s.replace(/"/g, '""') + '"';
 /** Escapes a name for use inside [ ] in MDX. */
 export const bracket = (s: string) => '[' + s.replace(/]/g, ']]') + ']';
 
+/**
+ * A what-if value in a calculated measure's formula (CWBA-148): `Param("price_change", 0)` stands for the dashboard
+ * parameter of that name, or the number given when there is none (the analysis on its own, or the parameter
+ * unset). A dashboard puts its slider's value in; a scheduled run puts a marker the server fills with a number.
+ */
+export const SCENARIO_REF = /Param\(\s*"([\w-]+)"\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g;
+
+/** A number as an MDX literal: negatives in brackets so `x * -2` stays valid. */
+export const mdxNumber = (n: number) => (n < 0 ? `(${n})` : String(n));
+
+/** The parameters a formula refers to with Param(...), each with its fallback value. */
+export function scenarioRefs(expression: string | undefined): { name: string; fallback: number }[] {
+  const out: { name: string; fallback: number }[] = [];
+  for (const m of (expression ?? '').matchAll(SCENARIO_REF)) if (!out.some((r) => r.name === m[1])) out.push({ name: m[1], fallback: Number(m[2]) });
+  return out;
+}
+
+/** The formula with each Param(...) replaced by `value(name, fallback)`. */
+export function withScenarioRefs(expression: string, value: (name: string, fallback: number) => string): string {
+  return expression.replace(SCENARIO_REF, (_, name: string, fallback: string) => value(name, Number(fallback)));
+}
+
 export function measureName(m: MeasureField): string {
   return m.kind === 'base' && m.base ? m.base : `[Measures].${bracket('__' + m.id)}`;
 }
@@ -266,7 +288,8 @@ function derivedExpression(m: MeasureField, rowGroups: AxisHierarchy[]): string 
   switch (m.kind) {
     case 'calc':
       if (!m.expression?.trim()) throw new Error(`Calculated measure "${m.caption}" has no formula`);
-      return m.expression;
+      // what-if values not filled in by a dashboard take their fallback
+      return withScenarioRefs(m.expression, (_, fallback) => mdxNumber(fallback));
     case 'pctOf':
       return hasRows ? `IIf(Sum([__rows], ${base}) = 0, NULL, ${base} / Sum([__rows], ${base}))` : `IIf(${base} = 0, NULL, 1)`;
     case 'rank':

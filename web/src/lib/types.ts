@@ -348,7 +348,7 @@ export interface ReportSpec {
 
 // ---------- Dashboard ----------
 export type WidgetType = 'analysis' | 'report' | 'text' | 'embed' | 'prompt' | 'kpi';
-export type PromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text' | 'date' | 'dateRange' | 'relative' | 'number';
+export type PromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text' | 'date' | 'dateRange' | 'relative' | 'number' | 'scenario';
 export type PromptSource =
   | { type: 'olap'; catalog: string; cube: string; level: string; hierarchy: string }
   | { type: 'meta'; domain: string; model: string; column: string; category: string }
@@ -400,7 +400,7 @@ export interface DashboardWidget {
     control: PromptControl;
     multi: boolean;
     source: PromptSource;
-    /** Number control: the slider's bounds and step. */
+    /** Number range and scenario controls: the slider's bounds and step. */
     range?: { min: number; max: number; step?: number };
   };
   kpi?: KpiConfig;
@@ -408,8 +408,11 @@ export interface DashboardWidget {
   linkParameter?: string | null; // clicking a member / category sets this parameter
   refreshSeconds?: number;
 }
-/** What a parameter holds: members picked from a list, a date, a date range, a number, or free text. */
-export type DashboardParamType = 'members' | 'date' | 'dateRange' | 'number' | 'text';
+/**
+ * What a parameter holds: members picked from a list, a date, a date range, a number range, free text, or a what-if
+ * number that calculated measures use through Param("name", fallback) (CWBA-148).
+ */
+export type DashboardParamType = 'members' | 'date' | 'dateRange' | 'number' | 'text' | 'scenario';
 export interface DashboardParameter {
   name: string;
   label: string;
