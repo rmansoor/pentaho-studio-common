@@ -4,6 +4,12 @@ import type { PivotModel, PivotRow } from './pivot';
 import { getMapNames, toMapName, toUsStateName } from './geo';
 import type { AnalysisOptions, ChartType } from './types';
 
+/**
+ * How a chart can be brushed (CWBA-145): a range along the category axis ('x', or 'y' for horizontal bars), or a
+ * rectangle or lasso over the plot ('xy', for scatter and bubble charts).
+ */
+export type BrushMode = 'x' | 'y' | 'xy';
+
 export const PALETTES: Record<string, string[]> = {
   studio: ['#2f6fde', '#22a6b3', '#f0932b', '#6ab04c', '#eb4d4b', '#8e44ad', '#f9ca24', '#535c68', '#e056fd', '#30336b'],
   ocean: ['#03396c', '#005b96', '#6497b1', '#b3cde0', '#011f4b', '#3e8ed0', '#7fb3d5', '#1abc9c', '#16a085', '#2c3e50'],
@@ -60,6 +66,8 @@ const label = (r: PivotRow) => r.headers.map((h) => h.caption).filter(Boolean).j
 export interface BuiltChart {
   option: EChartsOption;
   resolve: (params: { seriesIndex?: number; dataIndex?: number; data?: unknown }) => ChartPointRef;
+  /** How the chart can be brushed to select several rows (CWBA-145); absent when it can't. */
+  brush?: BrushMode;
 }
 
 export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOptions, dark = false): BuiltChart {
@@ -179,6 +187,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
           series: series as EChartsOption['series'],
         },
         resolve: byCategory,
+        brush: horizontal ? 'y' : 'x',
       };
     }
     case 'waterfall': {
@@ -272,6 +281,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
           ] as EChartsOption['series'],
         },
         resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows[p.dataIndex]?.index ?? null : null, columnIndex: xc?.index ?? null }),
+        brush: 'xy',
       };
     }
     case 'heatmap': {
