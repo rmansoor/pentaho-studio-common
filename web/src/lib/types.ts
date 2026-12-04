@@ -347,7 +347,16 @@ export interface ReportSpec {
 }
 
 // ---------- Dashboard ----------
-export type WidgetType = 'analysis' | 'report' | 'text' | 'embed' | 'prompt' | 'kpi';
+/** `section` is a heading that can fold away the widgets under it; `container` holds widgets in its own grid (CWBA-150). */
+export type WidgetType = 'analysis' | 'report' | 'text' | 'embed' | 'prompt' | 'kpi' | 'section' | 'container';
+/**
+ * A container widget's content (CWBA-150): a titled card (one tab, no tab strip) or a tab set, each tab with its own
+ * 12-column layout of widgets. A widget held by a container is on no page layout.
+ */
+export interface DashboardContainer {
+  style: 'card' | 'tabs';
+  tabs: { id: string; title: string; layout: DashboardLayoutItem[] }[];
+}
 export type PromptControl = 'dropdown' | 'list' | 'radio' | 'buttons' | 'checkbox' | 'text' | 'date' | 'dateRange' | 'relative' | 'number' | 'scenario';
 export type PromptSource =
   | { type: 'olap'; catalog: string; cube: string; level: string; hierarchy: string }
@@ -391,6 +400,10 @@ export interface DashboardWidget {
   type: WidgetType;
   title: string;
   showTitle: boolean;
+  /** Container widgets: their tabs and layouts. */
+  container?: DashboardContainer;
+  /** Section widgets: start folded when the dashboard opens. */
+  collapsed?: boolean;
   path?: string; // saved .xview / .xtable
   viewOverride?: ChartType | null;
   text?: string;
