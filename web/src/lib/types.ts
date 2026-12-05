@@ -394,6 +394,12 @@ export interface KpiConfig {
   /** Change versus the comparison, in %: at or above `good` is green, at or above `warn` amber, below red. */
   thresholds?: { good: number; warn: number };
 }
+export interface ContentParamMapping {
+  parameter: string;
+  name: string;
+  toName?: string;
+  send?: 'match' | 'caption' | 'key' | 'value';
+}
 /** A widget's content and behaviour. Where it sits is in each page's layouts (version 2). */
 export interface DashboardWidget {
   id: string;
@@ -421,6 +427,15 @@ export interface DashboardWidget {
   insight?: InsightConfig;
   bindings?: WidgetBinding[];
   linkParameter?: string | null; // clicking a member / category sets this parameter
+  /**
+   * Pentaho content widgets (CWBA-200): dashboard parameters passed to the content as its own parameters, on the
+   * viewer's address. Each value is sent as `send` says: 'match' (the default) picks the content's own choice with the
+   * same label, falling back to the caption; or the caption, the member key, or the unique name as is. A range sends
+   * its start as `name` and its end as `toName`.
+   */
+  contentParams?: ContentParamMapping[];
+  /** Pentaho content widgets: hide the content's own prompt panel, since the dashboard's filters drive it. */
+  hideContentPrompts?: boolean;
   refreshSeconds?: number;
 }
 /**
