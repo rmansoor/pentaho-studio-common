@@ -9,7 +9,12 @@ import { EXT, type AnySpec, type FileKind } from './types';
  * Document lifecycle shared by the three editors: load from the repository, undo/redo,
  * dirty tracking, Save / Save as, Ctrl+S and Ctrl+Z / Ctrl+Shift+Z, and leave-page warning.
  */
-export function useFileDocument<T extends AnySpec>(kind: FileKind, initialPath: string | null) {
+export function useFileDocument<T extends AnySpec>(
+  kind: FileKind,
+  initialPath: string | null,
+  /** Upgrades an older file format to the current one as the file is opened. Throws for files it cannot read. */
+  migrate?: (raw: unknown) => T,
+) {
   const doc = useHistory<T>(null);
   const [path, setPath] = useState<string | null>(initialPath);
   const [savedAt, setSavedAt] = useState(0);
@@ -27,10 +32,11 @@ export function useFileDocument<T extends AnySpec>(kind: FileKind, initialPath: 
     if (!initialPath) return;
     let alive = true;
     setLoading(true);
-    readJsonFile<T>(initialPath)
-      .then((spec) => {
+    readJsonFile<unknown>(initialPath)
+      .then((raw) => {
         if (!alive) return;
-        if (spec?.kind !== kind) throw new Error(`${initialPath} is not a Studio ${kind}`);
+        if ((raw as { kind?: unknown } | null)?.kind !== kind) throw new Error(`${initialPath} is not a Studio ${kind}`);
+        const spec = migrate ? migrate(raw) : (raw as T);
         doc.replace(spec);
         setSavedAt(0);
       })

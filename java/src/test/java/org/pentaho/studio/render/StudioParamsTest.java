@@ -74,4 +74,25 @@ class StudioParamsTest {
     StudioParams p = StudioParams.parse( "{\"f1\":[{\"u\":\"[Markets].[NA]\",\"c\":\"NA\"}]}" );
     assertEquals( "Territory: NA; Year: last 2", Formats.filterText( exec, p ) );
   }
+
+  @Test
+  void whatIfMarkersOnlyEverBecomeNumbers() {
+    String mdx = "WITH MEMBER [Measures].[P] AS [Measures].[Sales] * (1 + /*@p:price*/5/*@/p*/ / 100) SELECT";
+    com.fasterxml.jackson.databind.JsonNode defs = Json.parse( "[{\"name\":\"price\",\"type\":\"number\",\"min\":-20,\"max\":20,\"values\":[{\"u\":\"n:5\",\"c\":\"5\"}]}]" );
+    assertEquals( "WITH MEMBER [Measures].[P] AS [Measures].[Sales] * (1 + 7.5 / 100) SELECT",
+      StudioParams.parse( "{\"price\":[{\"u\":\"n:7.5\",\"c\":\"7.5\"}]}" ).applyMdx( mdx, defs ) );
+    // not given: the default; negative: bracketed; out of bounds: clamped
+    assertEquals( "(1 + 5 / 100)", part( StudioParams.none().applyMdx( mdx, defs ) ) );
+    assertEquals( "(1 + (-3) / 100)", part( StudioParams.parse( "{\"price\":[\"-3\"]}" ).applyMdx( mdx, defs ) ) );
+    assertEquals( "(1 + 20 / 100)", part( StudioParams.parse( "{\"price\":[\"n:900\"]}" ).applyMdx( mdx, defs ) ) );
+    // anything else is ignored, never pasted in
+    for ( String bad : new String[] { "5) + [Measures].[Secret", "1e3", "NaN", "" } ) {
+      String out = StudioParams.parse( "{\"price\":[" + Json.MAPPER.valueToTree( bad ) + "]}" ).applyMdx( mdx, defs );
+      assertEquals( "(1 + 5 / 100)", part( out ), bad );
+    }
+  }
+
+  private static String part( String mdx ) {
+    return mdx.substring( mdx.indexOf( "(1 + " ), mdx.indexOf( " / 100)" ) + 7 );
+  }
 }

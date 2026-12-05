@@ -3,7 +3,7 @@ import { ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
-import { buildChart } from '../lib/chart';
+import { buildChart, type ChartPointRef } from '../lib/chart';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
 import { PivotTable, type PivotHandlers } from './PivotTable';
@@ -16,6 +16,8 @@ export function AnalysisView({
   handlers,
   chartRef,
   onPoint,
+  onSelect,
+  selecting,
   compact,
 }: {
   model: PivotModel;
@@ -23,8 +25,19 @@ export function AnalysisView({
   options: AnalysisOptions;
   handlers?: PivotHandlers;
   chartRef?: React.MutableRefObject<ChartHandle | null>;
-  /** Chart point clicked: innermost row member under the point, plus the mouse position. */
-  onPoint?: (cell: PivotHeaderCell | null, at: { x: number; y: number }) => void;
+  /**
+   * Chart point clicked: innermost row member under the point, the mouse position, and the pivot row and column the
+   * point stands for (for details of the clicked number, CWBA-146).
+   */
+  onPoint?: (cell: PivotHeaderCell | null, at: { x: number; y: number }, ref: ChartPointRef) => void;
+  /**
+   * Several rows selected (CWBA-145): the members under a brushed range, rectangle or lasso ('brush', [] when the
+   * brush is cleared), or one more point shift-clicked ('add'). Charts that can be brushed show the brush tools
+   * only when this is set.
+   */
+  onSelect?: (cells: PivotHeaderCell[], how: 'brush' | 'add') => void;
+  /** Whether a selection made here is still in force; when it turns false the brushed area is removed. */
+  selecting?: boolean;
   compact?: boolean;
 }) {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
@@ -39,6 +52,8 @@ export function AnalysisView({
     [model, view, options, dark, mapReady],
   );
   const lastPointer = useRef({ x: 0, y: 0 });
+  /** The innermost row member of a row: the one a point stands for. */
+  const innermost = (rowIndex: number) => [...(model.rows[rowIndex]?.headers ?? [])].reverse().find((h) => h.member) ?? null;
 
   if (view === 'table') {
     return (
@@ -86,7 +101,7 @@ export function AnalysisView({
           <div key={k} className="flex min-h-0 flex-col rounded-lg border border-line p-2">
             <div className="truncate text-xs font-semibold text-ink">{k}</div>
             <div className="min-h-0 flex-1">
-              <AnalysisView model={sub(rows)} view={view} options={{ ...options, multiChartLevel: null, legend: 'none' }} onPoint={onPoint} compact />
+              <AnalysisView model={sub(rows)} view={view} options={{ ...options, multiChartLevel: null, legend: 'none' }} onPoint={onPoint} onSelect={onSelect} selecting={selecting} compact />
             </div>
           </div>
         ))}
@@ -101,11 +116,20 @@ export function AnalysisView({
       <Chart
         option={built!.option}
         handleRef={chartRef}
-        onPointClick={(p) => {
+        brush={onSelect ? built!.brush : undefined}
+        brushActive={selecting}
+        onBrush={(points) => {
+          const seen = new Set<string>();
+          const rows = [...new Set(points.map((p) => built!.resolve(p).rowIndex).filter((i): i is number => i !== null))].sort((a, b) => a - b);
+          const cells = rows.map(innermost).filter((c): c is PivotHeaderCell => !!c && !seen.has(c.member!.u) && !!seen.add(c.member!.u));
+          onSelect?.(cells, 'brush');
+        }}
+        onPointClick={(p, how) => {
           const ref = built!.resolve(p);
-          const row = ref.rowIndex !== null ? model.rows[ref.rowIndex] : null;
-          const cell = row ? [...row.headers].reverse().find((h) => h.member) ?? null : null;
-          onPoint?.(cell, lastPointer.current);
+          const cell = ref.rowIndex !== null ? innermost(ref.rowIndex) : null;
+          if (how.shift && onSelect) {
+            if (cell) onSelect([cell], 'add');
+          } else onPoint?.(cell, lastPointer.current, ref);
         }}
       />
     </div>

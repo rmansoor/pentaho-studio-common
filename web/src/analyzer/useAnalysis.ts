@@ -78,8 +78,13 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     queryError: q.error as Error | null,
     loading: q.isFetching,
     elapsedMs: q.data?.elapsedMs,
+    /** When the shown data was fetched (ms since epoch), 0 before the first result (CWBA-143). */
+    updatedAt: q.dataUpdatedAt,
     model,
     effective,
-    refetch: q.refetch,
+    /** The query's result as it came back (narrative insights read it, CWBA-153). */
+    cellSet: q.data ?? null,
+    /** Re-runs the query and, when grand totals are on, the totals query too. */
+    refetch: () => Promise.all([q.refetch(), totalsMdx ? tq.refetch() : undefined]),
   };
 }

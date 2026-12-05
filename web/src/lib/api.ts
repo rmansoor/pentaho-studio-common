@@ -113,6 +113,35 @@ const q = (o: Record<string, string | number | undefined>) =>
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join('&');
 
+/**
+ * How data queries reach the server (CWBA-140). By default each one is its own request to the plugin that owns it;
+ * Studio Dashboards installs a transport that batches a dashboard's widget queries into one request. Only
+ * {@link olapApi.query} and {@link metaApi.query} go through it.
+ */
+export interface QueryTransport {
+  olap?: (catalog: string, mdx: string, signal?: AbortSignal) => Promise<CellSetJson>;
+  meta?: (body: unknown, signal?: AbortSignal) => Promise<MetaQueryResult>;
+}
+let transport: QueryTransport = {};
+/**
+ * Installs a transport (or `{}` to go back to one request per query); returns the one it replaced.
+ *
+ * The transport is module state, so it applies to every editor in the same bundle on the page: if Dashboards
+ * embeds an Analytics Studio or Reporting editor, that editor's queries are batched too (intended). Code that
+ * installs a transport for a shorter time than the page (a component, a test) should put the returned one back
+ * when it is done.
+ */
+export function setQueryTransport(t: QueryTransport): QueryTransport {
+  const prev = transport;
+  transport = t;
+  return prev;
+}
+/** The direct, one-request-per-query calls, for a transport to fall back on. */
+export const directQuery = {
+  olap: (catalog: string, mdx: string, signal?: AbortSignal) => postJson<CellSetJson>(`${API}/olap/query`, { catalog, mdx }, signal),
+  meta: (body: unknown, signal?: AbortSignal) => postJson<MetaQueryResult>(`${META_API}/meta/query`, body, signal),
+};
+
 export const olapApi = {
   cubes: () => getJson<CubeRef[]>(`${API}/olap/cubes`),
   cube: (catalog: string, cube: string) => getJson<CubeMeta>(`${API}/olap/cube?${q({ catalog, cube })}`),
@@ -120,10 +149,13 @@ export const olapApi = {
     getJson<{ members: OlapMember[]; total: number; truncated: boolean }>(
       `${API}/olap/members?${q({ catalog, cube, level, search, limit })}`,
     ),
-  query: (catalog: string, mdx: string, signal?: AbortSignal) =>
-    postJson<CellSetJson>(`${API}/olap/query`, { catalog, mdx }, signal),
-  drillThrough: (catalog: string, mdx: string, limit = 500) =>
-    postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, { catalog, mdx, limit }),
+  query: (catalog: string, mdx: string, signal?: AbortSignal) => (transport.olap ?? directQuery.olap)(catalog, mdx, signal),
+  /**
+   * The fact rows behind one cell. `fields` (levels and stored measures, CWBA-146) asks for those columns; without
+   * them Mondrian returns only the levels the cell is sliced by and its measure. Older servers ignore `fields`.
+   */
+  drillThrough: (catalog: string, mdx: string, limit = 500, fields?: string[]) =>
+    postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, fields?.length ? { catalog, mdx, limit, fields } : { catalog, mdx, limit }),
 };
 
 /** Report data sources (CWBA-104). */
@@ -153,5 +185,5 @@ export const metaApi = {
     getJson<{ values: (string | number)[]; truncated: boolean }>(
       `${META_API}/meta/values?${q({ domain, model, column, search, limit, where: where?.length ? JSON.stringify(where) : undefined })}`,
     ),
-  query: (body: unknown, signal?: AbortSignal) => postJson<MetaQueryResult>(`${META_API}/meta/query`, body, signal),
+  query: (body: unknown, signal?: AbortSignal) => (transport.meta ?? directQuery.meta)(body, signal),
 };

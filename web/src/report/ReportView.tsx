@@ -40,7 +40,7 @@ export function useReportResult(spec: ReportSpec | null | undefined, promptValue
   const calcData = calcCols.length ? calc.data ?? null : null;
   const lines = useMemo(() => (q.data && effective ? layoutReport(displaySpec(effective), q.data, calcData) : []), [q.data, effective, calcData]);
   return {
-    body, data: q.data, lines, loading: q.isFetching || calc.isFetching, error: (q.error ?? calc.error) as Error | null, refetch: q.refetch, effective,
+    body, data: q.data, lines, loading: q.isFetching || calc.isFetching, error: (q.error ?? calc.error) as Error | null, refetch: q.refetch, effective, updatedAt: q.dataUpdatedAt,
     calcErrors: calcData?.errors ?? {},
   };
 }
@@ -118,7 +118,8 @@ export function ReportTable({
   selected?: string | null;
   onHeader?: (c: ReportColumn) => void;
   onHeaderMenu?: (c: ReportColumn, e: MouseEvent) => void;
-  onCell?: (c: ReportColumn, value: unknown, e: MouseEvent) => void;
+  /** A data cell clicked: its column and value, the click, and its line (whose rawIndex is its row in the query result). */
+  onCell?: (c: ReportColumn, value: unknown, e: MouseEvent, line: ReportLine) => void;
   compact?: boolean;
 }) {
   // groups laid out as columns lead the columns (CWBA-97); `lines` were laid out with the same display spec
@@ -256,7 +257,7 @@ export function ReportTable({
                       key={c.id}
                       style={fx ? { ...base, color: fx.color ?? base.color, background: fx.background ?? base.background, fontWeight: fx.bold ? 700 : base.fontWeight, fontStyle: fx.italic ? 'italic' : base.fontStyle } : base}
                       className={cx(l.kind === 'data' && onCell && 'cursor-pointer hover:underline')}
-                      onClick={(e) => l.kind === 'data' && onCell?.(c, v, e)}
+                      onClick={(e) => l.kind === 'data' && onCell?.(c, v, e, l)}
                     >
                       {c.link && l.kind === 'data' ? (
                         <a href={drillHref(c.link, (f) => fieldValue(l, f))} className="underline" onClick={(e) => e.stopPropagation()}>
