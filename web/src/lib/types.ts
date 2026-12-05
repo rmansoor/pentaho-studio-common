@@ -394,6 +394,17 @@ export interface KpiConfig {
   /** Change versus the comparison, in %: at or above `good` is green, at or above `warn` amber, below red. */
   thresholds?: { good: number; warn: number };
 }
+/** A linked dashboard (CWBA-155): the clicked value sets one of its parameters. */
+export interface WidgetLink {
+  /** The dashboard to open (.xboard). */
+  path: string;
+  /** Its parameter the clicked value sets. */
+  parameter: string;
+  /** Where it opens: this tab with a link back (default), a new tab, or a side panel. */
+  open?: 'same' | 'tab' | 'panel';
+  /** This dashboard's filters passed on under the same names (for example the year). */
+  carry?: string[];
+}
 export interface ContentParamMapping {
   parameter: string;
   name: string;
@@ -436,6 +447,8 @@ export interface DashboardWidget {
   contentParams?: ContentParamMapping[];
   /** Pentaho content widgets: hide the content's own prompt panel, since the dashboard's filters drive it. */
   hideContentPrompts?: boolean;
+  /** Clicking a member or a row opens another dashboard filtered to it (CWBA-155). */
+  clickOpen?: WidgetLink;
   refreshSeconds?: number;
 }
 /**
