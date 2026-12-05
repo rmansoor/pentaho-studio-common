@@ -56,8 +56,10 @@ export function AppHeader({
   }, [title, dirty, kind]);
 
   return (
-    <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
-      <div className="flex min-w-0 items-center gap-2">
+    // on a phone (CWBA-149) only the title, the page's own buttons and View/Edit stay; New, Open, Save as and Schedule
+    // are desktop tasks
+    <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 max-sm:gap-1 max-sm:px-2">
+      <div className="flex min-w-0 items-center gap-2 max-sm:flex-1">
         {KIND_META[kind].icon}
         <div className="min-w-0">
           {editing && onTitle ? (
@@ -86,9 +88,10 @@ export function AppHeader({
               {dirty && <span className="ml-1.5 text-accent" title="Unsaved changes">•</span>}
             </button>
           )}
-          <div className="truncate text-[11px] text-ink-faint">{path ?? `Unsaved ${KIND_META[kind].label.toLowerCase()}`}</div>
+          <div className="truncate text-[11px] text-ink-faint max-sm:hidden">{path ?? `Unsaved ${KIND_META[kind].label.toLowerCase()}`}</div>
         </div>
       </div>
+      <span className="contents max-sm:hidden">
       <Divider vertical />
       <Menu
         items={(Object.keys(KIND_META) as FileKind[]).map((k) => ({
@@ -105,31 +108,36 @@ export function AppHeader({
       <IconButton label="Open…" onClick={onOpen}>
         <FolderOpen size={17} />
       </IconButton>
+      </span>
       {mode === 'edit' && (
         <>
           <IconButton label="Save (Ctrl+S)" onClick={onSave}>
             <Save size={17} />
           </IconButton>
-          <IconButton label="Save as…" onClick={onSaveAs}>
-            <SaveAll size={17} />
-          </IconButton>
+          <span className="contents max-sm:hidden">
+            <IconButton label="Save as…" onClick={onSaveAs}>
+              <SaveAll size={17} />
+            </IconButton>
+          </span>
         </>
       )}
       {children}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {onSchedule && (
-          <IconButton label="Schedule…" onClick={onSchedule}>
-            <CalendarClock size={17} />
-          </IconButton>
+          <span className="contents max-sm:hidden">
+            <IconButton label="Schedule…" onClick={onSchedule}>
+              <CalendarClock size={17} />
+            </IconButton>
+          </span>
         )}
         {right}
         {onMode && (
-          <div className="ml-2 flex rounded-lg bg-sunken p-0.5">
+          <div className="ml-2 flex rounded-lg bg-sunken p-0.5 max-sm:ml-0">
             <button className={cx('flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium', mode === 'view' ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft')} onClick={() => onMode('view')}>
-              <Eye size={13} /> View
+              <Eye size={13} /> <span className="max-sm:sr-only">View</span>
             </button>
             <button className={cx('flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium', mode === 'edit' ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft')} onClick={() => onMode('edit')}>
-              <Pencil size={13} /> Edit
+              <Pencil size={13} /> <span className="max-sm:sr-only">Edit</span>
             </button>
           </div>
         )}
