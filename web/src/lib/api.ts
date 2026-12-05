@@ -158,12 +158,32 @@ export const olapApi = {
     postJson<{ columns: string[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${API}/olap/drillthrough`, fields?.length ? { catalog, mdx, limit, fields } : { catalog, mdx, limit }),
 };
 
+/** Report data sources (CWBA-104). */
+export interface SourcesInfo {
+  approved: { sql: { name: string; label: string }[]; olap: { name: string; label: string }[] };
+  admin: boolean;
+  author: boolean;
+  candidates?: { sql: string[]; olap: string[] };
+}
+export const sourcesApi = {
+  list: () => getJson<SourcesInfo>(`${META_API}/sources`),
+  save: async (approved: SourcesInfo['approved']) => {
+    const res = await send('PUT', `${META_API}/sources`, { body: JSON.stringify(approved), headers: { 'Content-Type': 'application/json' } });
+    if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Saving failed (${res.status})`);
+    return res.json() as Promise<SourcesInfo['approved']>;
+  },
+  /** source for authors; others run the query saved at path. */
+  query: (body: { source?: unknown; path?: string | null; params: Record<string, string[]>; limit?: number }, signal?: AbortSignal) =>
+    postJson<{ columns: { name: string; dataType: string }[]; rows: (string | number | boolean | null)[][]; truncated: boolean }>(`${META_API}/sources/query`, body, signal),
+};
+
 export const metaApi = {
   models: () => getJson<ModelRef[]>(`${META_API}/meta/models`),
   model: (domain: string, model: string) => getJson<MetaModel>(`${META_API}/meta/model?${q({ domain, model })}`),
-  values: (domain: string, model: string, column: string, search?: string, limit = 500) =>
+  /** where: other columns' chosen values (cascading prompts, CWBA-103). */
+  values: (domain: string, model: string, column: string, search?: string, limit = 500, where?: { column: string; values: string[] }[]) =>
     getJson<{ values: (string | number)[]; truncated: boolean }>(
-      `${META_API}/meta/values?${q({ domain, model, column, search, limit })}`,
+      `${META_API}/meta/values?${q({ domain, model, column, search, limit, where: where?.length ? JSON.stringify(where) : undefined })}`,
     ),
   query: (body: unknown, signal?: AbortSignal) => (transport.meta ?? directQuery.meta)(body, signal),
 };

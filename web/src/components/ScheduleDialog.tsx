@@ -16,7 +16,7 @@ import {
   type ScheduleForm,
   type ScheduleParamDef,
 } from '../lib/schedule';
-import type { ParamValue } from '../lib/types';
+import type { ParamValue, ScheduleFormat } from '../lib/types';
 import { Button, Field, Modal, Select, Spinner, Toggle, cx, inputCls, toast } from './ui';
 
 const DAYS = [
@@ -51,6 +51,7 @@ export function ScheduleDialog({
   title,
   format,
   onFormat,
+  formats = [{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }],
   params = [],
   alertFields,
 }: {
@@ -59,8 +60,10 @@ export function ScheduleDialog({
   path: string | null;
   title: string;
   /** Omitted for dashboards, which are always PDF. */
-  format?: 'pdf' | 'csv';
-  onFormat?: (f: 'pdf' | 'csv') => void;
+  format?: ScheduleFormat;
+  onFormat?: (f: ScheduleFormat) => void;
+  /** Formats to offer (default PDF and CSV). */
+  formats?: { value: ScheduleFormat; label: string }[];
   params?: ScheduleParamDef[];
   /** Measures / numeric columns an alert may test; omitted when alerts are not available. */
   alertFields?: AlertField[];
@@ -92,9 +95,10 @@ export function ScheduleDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, title, paramKey]);
   const emptyParam = params.find((p) => !p.allowAll && !(values[p.name] ?? p.values).length);
+  const invalidParam = params.map((p) => p.validate?.((values[p.name] ?? p.values).map((v) => v.u)) ?? null).find(Boolean) ?? null;
   const problem = !path
     ? 'Save the file first: schedules run the saved version.'
-    : scheduleProblem(f) ?? (emptyParam ? `Pick at least one value for ${emptyParam.label}.` : null) ?? (alertFields ? alertProblem(alert) : null);
+    : scheduleProblem(f) ?? (emptyParam ? `Pick at least one value for ${emptyParam.label}.` : null) ?? invalidParam ?? (alertFields ? alertProblem(alert) : null);
   const alertValueUntouched = !valueTouched && alert.enabled && alert.value.trim() === '' && problem === (alertFields ? alertProblem(alert) : null);
   const shownProblem = alertValueUntouched ? null : problem;
   const set = (p: Partial<ScheduleForm>) => setF((x) => ({ ...x, ...p }));
@@ -156,7 +160,7 @@ export function ScheduleDialog({
       {f.repeat === 'monthly' && <Field label="Day of month"><input className={cx(inputCls, 'w-24')} inputMode="numeric" value={f.dayOfMonth} onChange={(e) => set({ dayOfMonth: Number(e.target.value) || 0 })} /></Field>}
       <div className={cx('grid gap-2', format && onFormat ? 'grid-cols-[1fr_140px]' : 'grid-cols-1')}>
         <Field label="Save output to folder"><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
-        {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={[{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }]} /></Field>}
+        {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={formats} /></Field>}
       </div>
 
       {params.length > 0 && (
@@ -167,7 +171,13 @@ export function ScheduleDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {params.map((p) => (
-              <ParamPicker key={p.name} def={p} value={values[p.name] ?? p.values} onChange={(v) => setValues((x) => ({ ...x, [p.name]: v }))} />
+              <ParamPicker key={p.name} def={p} value={values[p.name] ?? p.values}
+                where={(p.dependsOn ?? []).flatMap((d) => { const parent = params.find((x) => x.name === d); const vs = (values[d] ?? parent?.values ?? []).map((v) => v.u); return parent?.source?.type === 'meta' && vs.length ? [{ column: parent.source.column, values: vs }] : []; })}
+                onChange={(v) => setValues((x) => {
+                  // cascading: prompts that depend on this one go back to their saved values
+                  const reset = Object.fromEntries(params.filter((q) => q.dependsOn?.includes(p.name)).map((q) => [q.name, q.values]));
+                  return { ...x, ...reset, [p.name]: v };
+                })} />
             ))}
           </div>
         </section>
@@ -216,17 +226,29 @@ export function ScheduleDialog({
 }
 
 /** Picks the values of one parameter: a searchable checklist when the choices are known, else typed values. */
-function ParamPicker({ def, value, onChange }: { def: ScheduleParamDef; value: ParamValue[]; onChange: (v: ParamValue[]) => void }) {
+function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; value: ParamValue[]; onChange: (v: ParamValue[]) => void; where?: { column: string; values: string[] }[] }) {
   const src = def.source;
   const listOp = !def.op || LIST_OPS.has(def.op);
+  const message = def.validate?.(value.map((v) => v.u)) ?? null;
+  const formulaNote = def.defaultFormula ? <span className="mt-1 block text-[11px] text-ink-faint">Default: {def.defaultFormula} — evaluated at each run unless you set a value here.</span> : null;
+  if (def.control === 'date' || def.control === 'datetime') {
+    return (
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-ink">{def.label}</span>
+        <input className={inputCls} type={def.control === 'datetime' ? 'datetime-local' : 'date'} aria-invalid={!!message} value={value[0]?.u ?? ''}
+          onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
+        {message ? <span className="mt-1 block text-[11px] text-danger">{message}</span> : formulaNote}
+      </label>
+    );
+  }
   const [q, setQ] = useState('');
   const choices = useQuery({
-    queryKey: ['schedule-choices', src],
+    queryKey: ['schedule-choices', src, JSON.stringify(where ?? [])],
     queryFn: async (): Promise<ParamValue[]> => {
       if (!src) return [];
       if (src.type === 'static') return src.values.map((v) => ({ u: v, c: v }));
       if (src.type === 'olap') return (await olapApi.members(src.catalog, src.cube, src.level, undefined, 1000)).members.map((m) => ({ u: m.u, c: m.c }));
-      return (await metaApi.values(src.domain, src.model, src.column, undefined, 1000)).values.map((v) => ({ u: String(v), c: String(v) }));
+      return (await metaApi.values(src.domain, src.model, src.column, undefined, 1000, where)).values.map((v) => ({ u: String(v), c: String(v) }));
     },
     enabled: !!src && listOp,
     staleTime: 10 * 60_000,

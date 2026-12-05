@@ -2,7 +2,7 @@ import { CalendarClock, FileBarChart, FilePlus2, FileSpreadsheet, FolderOpen, La
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { studioUrl } from '../lib/route';
 import { PRODUCT, type FileKind } from '../lib/types';
-import { Divider, IconButton, Menu, cx } from './ui';
+import { Divider, IconButton, Menu, cx, type MenuItem } from './ui';
 
 export const KIND_META: Record<FileKind, { label: string; icon: ReactNode }> = {
   analysis: { label: 'Analysis', icon: <FileBarChart size={18} className="text-accent" /> },
@@ -22,6 +22,7 @@ export function AppHeader({
   onSave,
   onSaveAs,
   onSchedule,
+  newItems,
   children,
   right,
 }: {
@@ -36,6 +37,8 @@ export function AppHeader({
   onSave: () => void;
   onSaveAs: () => void;
   onSchedule?: () => void;
+  /** Extra entries under New (e.g. importing Interactive Reports). */
+  newItems?: MenuItem[];
   children?: ReactNode;
   right?: ReactNode;
 }) {
@@ -94,11 +97,14 @@ export function AppHeader({
       <span className="contents max-sm:hidden">
       <Divider vertical />
       <Menu
-        items={(Object.keys(KIND_META) as FileKind[]).map((k) => ({
-          label: `New ${KIND_META[k].label.toLowerCase()}`,
-          icon: KIND_META[k].icon,
-          onSelect: () => window.location.assign(studioUrl(k)),
-        }))}
+        items={[
+          ...(Object.keys(KIND_META) as FileKind[]).map((k) => ({
+            label: `New ${KIND_META[k].label.toLowerCase()}`,
+            icon: KIND_META[k].icon,
+            onSelect: () => window.location.assign(studioUrl(k)),
+          })),
+          ...(newItems?.length ? [{ separator: true }, ...newItems] : []),
+        ]}
         trigger={
           <IconButton label="New">
             <FilePlus2 size={17} />

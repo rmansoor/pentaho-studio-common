@@ -1,4 +1,4 @@
-import type { MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
+import type { CalcError, MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
 
 export function newReport(domain: string, model: string, modelName: string): ReportSpec {
   return {
@@ -16,25 +16,49 @@ export function newReport(domain: string, model: string, modelName: string): Rep
 }
 
 export const isNumeric = (dt: string) => dt === 'NUMERIC';
+export const isCalc = (c: ReportColumn) => !!c.calc;
 
 export function defaultSummary(c: MetaColumn): SummaryType {
   return isNumeric(c.dataType) && c.defaultAggregation !== 'NONE' ? 'SUM' : 'NONE';
 }
 
-/** Body for POST /meta/query. Group fields come first, then columns. */
+/**
+ * Body for POST /meta/query. Group fields come first, then the queried columns, then fields that calculated
+ * columns use but the report does not show. Calculated columns are not queried (CWBA-96).
+ */
 export function queryBody(spec: ReportSpec, promptValues?: Record<string, string[]>) {
+  if (spec.source) {
+    // CWBA-104: the source's query returns its own columns; the report's fields are found in them by name
+    const fields = [...spec.groups.map((g) => g.column), ...spec.columns.filter((c) => !isCalc(c)).map((c) => c.column)];
+    return { domain: '', model: '', distinct: false, limit: spec.options.rowLimit, columns: fields.map((f) => ({ column: f, aggregation: 'NONE' })), filters: [], sorts: [] as { column: string; aggregation: string; dir: string }[] };
+  }
   const cols = [
     ...spec.groups.map((g) => ({ column: g.column, aggregation: 'NONE' })),
-    ...spec.columns.map((c) => ({ column: c.column, aggregation: c.aggregation })),
+    ...spec.columns.filter((c) => !isCalc(c)).map((c) => ({ column: c.column, aggregation: c.aggregation })),
   ];
+  for (const r of spec.columns.flatMap((c) => c.calc?.refs ?? [])) {
+    if (!cols.some((c) => c.column === r.column)) cols.push({ column: r.column, aggregation: r.aggregation });
+  }
   const filters = spec.filters
     .map((f) => ({ ...f, values: promptValues?.[f.id] ?? f.values }))
     .filter((f) => f.op === 'IS_NULL' || f.op === 'NOT_NULL' || f.values.length > 0)
-    .map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND' }));
+    .map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...aggOf(f) }));
+  // A rank column orders the rows by its source within the innermost group (the server does the same).
+  const rank = spec.columns.find((c) => c.calc?.kind === 'rank' && c.calc.source)?.calc;
+  const rankSrc = rank ? spec.columns.find((c) => !isCalc(c) && c.column === rank.source) : undefined;
   const sorts = [
     ...spec.groups.map((g) => ({ column: g.column, aggregation: 'NONE', dir: g.sort })),
-    ...spec.columns.filter((c) => c.sort).map((c) => ({ column: c.column, aggregation: c.aggregation, dir: c.sort })),
+    ...(rank && rankSrc ? [{ column: rankSrc.column, aggregation: rankSrc.aggregation, dir: rank.dir === 'asc' ? 'ASC' : 'DESC' }] : []),
+    ...spec.columns.filter((c) => c.sort && !isCalc(c) && c.column !== rankSrc?.column).map((c) => ({ column: c.column, aggregation: c.aggregation, dir: c.sort })),
   ];
+  if (spec.options.layout === 'crosstab' && spec.crosstab) {
+    // CWBA-100: only the crosstab's fields, sorted by the row fields, then the column fields (as the engine needs)
+    const x = spec.crosstab;
+    const agg = (f: string) => spec.columns.find((c) => c.column === f && !isCalc(c))?.aggregation ?? 'NONE';
+    const xcols = [...x.rows, ...x.columns, ...x.measures].map((f) => ({ column: f, aggregation: agg(f) }));
+    const xsorts = [...x.rows, ...x.columns].map((f) => ({ column: f, aggregation: agg(f), dir: 'ASC' as const }));
+    return { domain: spec.domain, model: spec.model, distinct: spec.options.distinct, limit: spec.options.rowLimit, columns: xcols, filters, sorts: xsorts };
+  }
   return { domain: spec.domain, model: spec.model, distinct: spec.options.distinct, limit: spec.options.rowLimit, columns: cols, filters, sorts };
 }
 
@@ -57,11 +81,18 @@ const NULL_OPS = new Set(['IS_NULL', 'NOT_NULL']);
  * server drops filters that end up empty.
  */
 export function reportExec(spec: ReportSpec, bindings: ColumnBinding[] = []) {
+  if (spec.source) {
+    // CWBA-104: the server reads the query's fields (in SELECT order) and parameters from here
+    return {
+      query: { columns: spec.source.columns.map((c) => ({ column: c.name, aggregation: 'NONE' })), filters: [] },
+      params: spec.source.params.map((p) => ({ name: p.name, label: p.label, op: p.multi ? 'IN' : 'EQUAL', column: p.name, values: p.default.map((v) => ({ u: v, c: v })) })),
+    };
+  }
   const base = queryBody({ ...spec, filters: [] });
   const bound = new Set(bindings.map((b) => b.column));
   const own = spec.filters.filter((f) => !bound.has(f.column));
   const filters = [
-    ...own.map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...(NULL_OPS.has(f.op) ? {} : { param: f.id }) })),
+    ...own.map((f) => ({ column: f.column, op: f.op, values: f.values, combine: f.combine ?? 'AND', ...aggOf(f), ...(NULL_OPS.has(f.op) ? {} : { param: f.id }) })),
     ...bindings.map((b) => ({ column: b.column, op: 'IN', values: b.values.map((v) => v.c), combine: 'AND', param: b.param })),
   ];
   const params = [
@@ -79,6 +110,8 @@ export interface ReportLine {
   values: Cell[]; // aligned with spec.columns
   rowNumber?: number;
   rawIndex?: number;
+  /** A group start that is not shown (group laid out as a column): still a page/repeat boundary. */
+  hidden?: boolean;
 }
 
 export function summarize(values: Cell[], t: SummaryType): number | null {
@@ -100,9 +133,50 @@ export function summarize(values: Cell[], t: SummaryType): number | null {
   return null;
 }
 
+/** A source's parameters as report filters with prompts, so the prompt bar and schedules show them (CWBA-104). */
+export function sourcePrompts(spec: ReportSpec): ReportFilter[] {
+  return (spec.source?.params ?? []).map((p) => ({
+    id: p.name, column: p.name, category: '', caption: p.label || p.name, dataType: p.type, op: p.multi ? 'IN' : 'EQUAL', values: p.default,
+    prompt: { label: p.label || p.name, multi: !!p.multi, control: p.type === 'DATE' ? 'date' : p.multi ? 'textarea' : 'text' },
+  }) as ReportFilter);
+}
+
+/** Calculated values from the server (POST /formula/calc), one row per query row. */
+export interface CalcResult {
+  columns: string[];
+  values: Cell[][];
+  errors: Record<string, CalcError>;
+}
+
+/** Where each report column's value is in a query row (index), or a calculated column (-1). */
+export function columnSources(spec: ReportSpec): number[] {
+  let next = spec.groups.length;
+  return spec.columns.map((c) => (c.groupIndex !== undefined ? c.groupIndex : isCalc(c) ? -1 : next++));
+}
+
+/**
+ * The report as displayed (CWBA-97): groups laid out as columns lead the columns (their value shows only when it
+ * changes, by default). Use for layout and the table, not for the query.
+ */
+export function displaySpec(spec: ReportSpec): ReportSpec {
+  const lead: ReportColumn[] = spec.groups.flatMap((g, i) =>
+    g.layout === 'column'
+      ? [{ id: `group-${g.id}`, column: g.column, category: g.category, caption: g.caption, dataType: g.dataType, aggregation: 'NONE', summary: 'NONE', hideRepeated: g.hideRepeated ?? true, groupIndex: i }]
+      : [],
+  );
+  return lead.length ? { ...spec, columns: [...lead, ...spec.columns] } : spec;
+}
+
+/** A group footer's label: the group's footerLabel with {value}, else "<value> total". */
+export const footerText = (g: ReportGroup | undefined, value: string) => (g?.footerLabel?.trim() || '{value} total').split('{value}').join(value);
+
 /** Turns the flat result into group headers, data rows, group footers and a grand total. */
-export function layoutReport(spec: ReportSpec, res: MetaQueryResult): ReportLine[] {
+export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: CalcResult | null): ReportLine[] {
   const g = spec.groups.length;
+  const src = columnSources(spec);
+  const calcIdx = spec.columns.map((c) => (calc && isCalc(c) ? calc.columns.indexOf(c.column) : -1));
+  const valuesOf = (row: MetaQueryResult['rows'][number], ri: number): Cell[] =>
+    spec.columns.map((_, i) => (src[i] >= 0 ? ((row[src[i]] ?? null) as Cell) : calcIdx[i] >= 0 ? (calc!.values[ri]?.[calcIdx[i]] ?? null) : null));
   const out: ReportLine[] = [];
   const open: { key: string; start: number }[] = [];
   const dataSince = (start: number) => out.slice(start).filter((l) => l.kind === 'data');
@@ -111,8 +185,8 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult): ReportLine
       const grp = open.pop()!;
       const depth = open.length;
       const rows = dataSince(grp.start);
-      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE')) {
-        out.push({ kind: 'group-foot', depth, label: `${grp.key} total`, values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
+      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline)) {
+        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
       }
     }
   };
@@ -123,27 +197,37 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult): ReportLine
     while (level < open.length && open[level].key === keys[level]) level++;
     closeTo(level);
     for (let d = level; d < g; d++) {
-      out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [] });
+      if (spec.groups[d].layout !== 'column') out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [] });
+      else out.push({ kind: 'group-head', depth: d, label: `${spec.groups[d].caption}: ${keys[d]}`, values: [], hidden: true });
       open.push({ key: keys[d], start: out.length });
     }
-    out.push({ kind: 'data', depth: g, values: row.slice(g) as Cell[], rowNumber: ++n, rawIndex: ri });
+    out.push({ kind: 'data', depth: g, values: valuesOf(row, ri), rowNumber: ++n, rawIndex: ri });
   });
   closeTo(0);
-  if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE') && res.rows.length) {
+  if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline) && res.rows.length) {
     const data = out.filter((l) => l.kind === 'data');
     out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => summarize(data.map((r) => r.values[i]), c.summary)) });
   }
   return out;
 }
 
-/** Pages hold `pageSize` data rows; headers/footers travel with their rows. */
-export function paginate(lines: ReportLine[], pageSize: number): ReportLine[][] {
-  if (pageSize <= 0) return [lines];
+/**
+ * Pages hold `pageSize` data rows; headers/footers travel with their rows. Groups with pageBreakBefore start a new
+ * page (CWBA-97), as in the engine's output.
+ */
+export function paginate(lines: ReportLine[], pageSize: number, groups: ReportGroup[] = []): ReportLine[][] {
+  const breakAt = new Set(groups.map((g, i) => (g.pageBreakBefore ? i : -1)).filter((i) => i >= 0));
+  if (pageSize <= 0 && !breakAt.size) return [lines];
   const pages: ReportLine[][] = [];
   let cur: ReportLine[] = [];
   let count = 0;
   for (const l of lines) {
-    if (l.kind === 'data' && count >= pageSize) {
+    if (l.kind === 'group-head' && breakAt.has(l.depth) && cur.some((x) => x.kind === 'data')) {
+      pages.push(cur);
+      cur = [];
+      count = 0;
+    }
+    if (pageSize > 0 && l.kind === 'data' && count >= pageSize) {
       pages.push(cur);
       cur = [];
       count = 0;
@@ -192,15 +276,46 @@ export const OP_LABEL: Record<string, string> = {
   NOT_NULL: 'is not empty',
 };
 
+/** The query's `aggregation` for a filter on a total (CWBA-175); row filters carry none. */
+function aggOf(f: ReportFilter): { aggregation?: string } {
+  return f.aggregation && f.aggregation !== 'NONE' ? { aggregation: f.aggregation } : {};
+}
+
+/** Aggregations a filter can compare: sums and averages of numbers, counts of anything, min/max of numbers and dates. */
+export function filterAggregations(dataType: string, allowed: string[]): string[] {
+  const all = dataType === 'NUMERIC' ? ['SUM', 'AVERAGE', 'COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM']
+    : dataType === 'DATE' ? ['COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM'] : ['COUNT', 'COUNT_DISTINCT'];
+  // counts are always offered; the others when the model allows them for the column (or lists none)
+  return all.filter((a) => a.startsWith('COUNT') || !allowed.length || allowed.includes(a));
+}
+
+/** The type a filter on this aggregation compares (counts, sums and averages are numbers). */
+export function filterDataType(dataType: string, aggregation?: string): string {
+  if (!aggregation || aggregation === 'NONE' || aggregation === 'MINIMUM' || aggregation === 'MAXIMUM') return dataType;
+  return 'NUMERIC';
+}
+
+/** Comparison operators only for a filter on a total (there is no list of totals to pick from). */
+export const AGG_FILTER_OPS = ['GT', 'GTE', 'LT', 'LTE', 'EQUAL', 'NOT_EQUAL', 'BETWEEN'];
+
+export const AGG_FILTER_LABEL: Record<string, string> = {
+  SUM: 'Total', AVERAGE: 'Average', COUNT: 'Count', COUNT_DISTINCT: 'Distinct count', MINIMUM: 'Minimum', MAXIMUM: 'Maximum',
+};
+
+export function filterCaption(f: ReportFilter): string {
+  return f.aggregation && f.aggregation !== 'NONE' ? `${AGG_FILTER_LABEL[f.aggregation] ?? f.aggregation} of ${f.caption}` : f.caption;
+}
+
 export function opsFor(dataType: string): string[] {
   if (dataType === 'NUMERIC' || dataType === 'DATE') return ['EQUAL', 'NOT_EQUAL', 'IN', 'NOT_IN', 'GT', 'GTE', 'LT', 'LTE', 'BETWEEN', 'IS_NULL', 'NOT_NULL'];
   return ['IN', 'NOT_IN', 'EQUAL', 'NOT_EQUAL', 'CONTAINS', 'NOT_CONTAINS', 'BEGINS_WITH', 'ENDS_WITH', 'IS_NULL', 'NOT_NULL'];
 }
 
 export function describeReportFilter(f: ReportFilter): string {
-  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return `${f.caption} ${OP_LABEL[f.op]}`;
+  const caption = filterCaption(f);
+  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return `${caption} ${OP_LABEL[f.op]}`;
   const vals = f.op === 'BETWEEN' ? `${f.values[0] ?? '…'} and ${f.values[1] ?? '…'}` : f.values.slice(0, 3).join(', ') + (f.values.length > 3 ? ` +${f.values.length - 3}` : '');
-  return `${f.caption} ${OP_LABEL[f.op]} ${vals || '(any)'}`;
+  return `${caption} ${OP_LABEL[f.op]} ${vals || '(any)'}`;
 }
 
 export type { ReportColumn, ReportGroup };
