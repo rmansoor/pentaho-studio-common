@@ -417,6 +417,8 @@ export interface DashboardWidget {
     range?: { min: number; max: number; step?: number };
   };
   kpi?: KpiConfig;
+  /** A narrative caption under the widget (CWBA-153). */
+  insight?: InsightConfig;
   bindings?: WidgetBinding[];
   linkParameter?: string | null; // clicking a member / category sets this parameter
   refreshSeconds?: number;
@@ -425,6 +427,17 @@ export interface DashboardWidget {
  * What a parameter holds: members picked from a list, a date, a date range, a number range, free text, or a what-if
  * number that calculated measures use through Param("name", fallback) (CWBA-148).
  */
+/**
+ * Narrative insights (CWBA-153): facts computed from the widget's data (changes, what drove them, peaks, leaders,
+ * outliers), phrased by a fixed template or, when the widget assistant is on, by the language model, whose numbers must
+ * all come from the facts. `unit` is written when the dashboard is saved, for the server's PDF: the period the rows
+ * run over, or null when they aren't time.
+ */
+export interface InsightConfig {
+  show: boolean;
+  style?: 'facts' | 'assistant';
+  unit?: 'day' | 'week' | 'month' | 'quarter' | 'year' | null;
+}
 export type DashboardParamType = 'members' | 'date' | 'dateRange' | 'number' | 'text' | 'scenario';
 export interface DashboardParameter {
   name: string;
