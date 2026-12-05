@@ -497,6 +497,11 @@ export interface DashboardSpec {
   widgets: DashboardWidget[];
   parameters: DashboardParameter[];
   /**
+   * When filter controls take effect (CWBA-199): 'auto' (the default) re-runs widgets on every change; 'button' holds
+   * changes until the viewer presses Apply. Clicks, chips, saved views and links always apply at once.
+   */
+  applyFilters?: 'auto' | 'button';
+  /**
    * One period control for every time-aware widget, optionally compared with another period (CWBA-147). Periods are
    * counted back from `asOf` (yyyy-mm-dd), or from today without it; a fixed date suits data that stopped changing.
    */
