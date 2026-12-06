@@ -149,6 +149,11 @@ export type OlapFilter =
       members: ParamValue[];
       /** Server-run snapshots only: wrap the member set in a parameter marker (see paramSet in mdx.ts). */
       param?: string;
+      /**
+       * Viewers choose this filter's members (CWBA-202): the saved members are the default, and a link can set them as
+       * f.<id>=<member unique name>. Single or several choices.
+       */
+      prompt?: { label: string; multi: boolean };
     })
   | (FilterBase & { kind: 'captions'; mode: 'include' | 'exclude'; captions: string[] })
   | (FilterBase & { kind: 'topN'; mode: 'top' | 'bottom'; count: number; measure: string })
