@@ -617,9 +617,31 @@ export interface InlineSource {
   /** The data-access dataset it was picked as, for its certification and refresh warning. */
   dataset?: { id: string; name: string };
 }
+/**
+ * A chart on a metadata model (CWBA-305): grouped by up to three dimensions, one to ten aggregated measures. The
+ * server builds and runs the query (CWBA-304); `encoding` says how the chart draws it.
+ */
+export interface ModelChartSpec {
+  version: 1;
+  kind: 'modelChart';
+  title: string;
+  source: { domain: string; model: string; modelName?: string };
+  dimensions: { column: string; category: string; caption: string; dataType: string }[];
+  measures: { column: string; category: string; caption: string; dataType: string; agg: 'SUM' | 'AVERAGE' | 'COUNT' | 'COUNT_DISTINCT' | 'MINIMUM' | 'MAXIMUM' }[];
+  filters: ReportFilter[];
+  /** A dimension's column, or a measure as `column|agg`. */
+  sort?: { field: string; descending: boolean }[];
+  limit: number;
+  view: ChartType;
+  /** x: a dimension; color: a second dimension, drawn as series. */
+  encoding: { x?: string; color?: string | null };
+  options: Pick<AnalysisOptions, 'legend' | 'dataLabels' | 'palette'>;
+}
+
 export type InlineQuery =
   | ({ kind: 'analysis'; spec: AnalysisSpec } & InlineSource)
-  | ({ kind: 'report'; spec: ReportSpec } & InlineSource);
+  | ({ kind: 'report'; spec: ReportSpec } & InlineSource)
+  | ({ kind: 'chart'; spec: ModelChartSpec } & InlineSource);
 
 /** A widget's content and behaviour. Where it sits is in each page's layouts (version 2). */
 export interface DashboardWidget {
