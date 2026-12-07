@@ -609,6 +609,15 @@ export interface ContentParamMapping {
   toName?: string;
   send?: 'match' | 'caption' | 'key' | 'value';
 }
+/** Where an inline widget's data came from in the builder: a data-access dataset, a model, or a cube (CWBA-299). */
+export interface InlineSource {
+  /** The data-access dataset it was picked as, for its certification and refresh warning. */
+  dataset?: { id: string; name: string };
+}
+export type InlineQuery =
+  | ({ kind: 'analysis'; spec: AnalysisSpec } & InlineSource)
+  | ({ kind: 'report'; spec: ReportSpec } & InlineSource);
+
 /** A widget's content and behaviour. Where it sits is in each page's layouts (version 2). */
 export interface DashboardWidget {
   id: string;
@@ -620,6 +629,11 @@ export interface DashboardWidget {
   /** Section widgets: start folded when the dashboard opens. */
   collapsed?: boolean;
   path?: string; // saved .xview / .xtable
+  /**
+   * A definition kept in the dashboard instead of a file (CWBA-299): an analysis on a cube or a report on a metadata
+   * model, run exactly as the same spec in a file would be (as the viewer). A widget has a path or a query, not both.
+   */
+  query?: InlineQuery;
   viewOverride?: ChartType | null;
   text?: string;
   url?: string;
