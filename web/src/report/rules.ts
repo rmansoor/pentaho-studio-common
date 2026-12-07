@@ -12,6 +12,8 @@ export interface RuleEffect {
   bold?: boolean;
   italic?: boolean;
   icon?: string;
+  /** A data bar: its length (0..1) and colour. */
+  bar?: { length: number; color: string };
 }
 
 const STEPS = 5;
@@ -80,6 +82,9 @@ export function evaluateRules(spec: ReportSpec, lines: ReportLine[]): Map<string
           const s = r.scale ?? { low: '#fde0dc', high: '#c8e6c9' };
           const step = Math.min(STEPS - 1, Math.floor(ratio * STEPS));
           scaleBg = step === STEPS - 1 ? s.high : mix(s.low, s.high, step / (STEPS - 1));
+        } else if (r.kind === 'bar' && !e.bar) {
+          // at least a sliver, so the smallest value still shows a bar
+          e.bar = { length: Math.max(0.04, st.max > 0 && st.min >= 0 ? v / st.max : ratio), color: r.bar?.color ?? '#9ecae1' };
         } else if (r.kind === 'icons' && !e.icon) {
           const idx = ratio >= 2 / 3 ? 0 : ratio <= 1 / 3 ? 2 : 1;
           e.icon = ICONS[idx];
