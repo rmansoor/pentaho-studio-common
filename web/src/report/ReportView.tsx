@@ -255,7 +255,7 @@ export function ReportTable({
                   return (
                     <td
                       key={c.id}
-                      style={fx ? { ...base, color: fx.color ?? base.color, background: fx.background ?? base.background, fontWeight: fx.bold ? 700 : base.fontWeight, fontStyle: fx.italic ? 'italic' : base.fontStyle } : base}
+                      style={fx ? { ...base, color: fx.color ?? base.color, background: fx.bar ? `linear-gradient(90deg, ${fx.bar.color} ${Math.round(fx.bar.length * 100)}%, transparent ${Math.round(fx.bar.length * 100)}%)` : fx.background ?? base.background, fontWeight: fx.bold ? 700 : base.fontWeight, fontStyle: fx.italic ? 'italic' : base.fontStyle } : base}
                       className={cx(l.kind === 'data' && onCell && 'cursor-pointer hover:underline')}
                       onClick={(e) => l.kind === 'data' && onCell?.(c, v, e, l)}
                     >

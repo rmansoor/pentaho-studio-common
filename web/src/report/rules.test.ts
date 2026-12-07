@@ -41,4 +41,14 @@ describe('conditional formatting preview', () => {
     expect(threshold([1, 900, 5], true, 10, true)).toBe(900);
     expect(threshold([1, 900, 5], false, 2, false)).toBe(5);
   });
+
+  it('data bars: length by the value against the group maximum, at least a sliver (CWBA-307)', () => {
+    const fx = evaluateRules(spec([{ id: 'd', kind: 'bar', bar: { color: '#9ecae1' } }]), lines);
+    // EMEA: 300, 310, 50, 70 (all positive: length = value / max)
+    expect(fx.get('6:0')?.bar).toEqual({ length: 300 / 310, color: '#9ecae1' });
+    expect(fx.get('7:0')?.bar?.length).toBe(1);
+    // APAC has a negative value, so lengths run from the minimum to the maximum; -50 still shows a sliver
+    expect(fx.get('1:0')?.bar?.length).toBe(0.04);
+    expect(fx.get('2:0')?.bar?.length).toBe(1);
+  });
 });

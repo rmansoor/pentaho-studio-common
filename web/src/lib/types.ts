@@ -317,7 +317,7 @@ export interface DrillLink {
 /** A conditional formatting rule on a report column (CWBA-95); compiled to engine style formulas. */
 export interface CondRule {
   id: string;
-  kind: 'value' | 'rank' | 'scale' | 'icons';
+  kind: 'value' | 'rank' | 'scale' | 'icons' | 'bar';
   /** value: comparison with values[0] (BETWEEN: values[0]..values[1]). */
   op?: 'GT' | 'GTE' | 'LT' | 'LTE' | 'EQ' | 'NEQ' | 'BETWEEN';
   values?: number[];
@@ -327,6 +327,8 @@ export interface CondRule {
   scale?: { low: string; high: string };
   /** icons: arrows by position between the group's minimum and maximum. */
   icons?: 'arrows';
+  /** bar: a data bar behind the value, its length by position between the group's minimum and maximum (CWBA-307). */
+  bar?: { color: string };
   /** value and rank rules: the style to apply. */
   style?: { color?: string; background?: string; bold?: boolean; italic?: boolean };
 }
