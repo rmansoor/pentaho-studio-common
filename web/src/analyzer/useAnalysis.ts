@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { olapApi } from '../lib/api';
 import { buildMdx } from '../lib/mdx';
 import { buildPivot } from '../lib/pivot';
-import type { AnalysisSpec, CubeMeta, OlapFilter } from '../lib/types';
+import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter } from '../lib/types';
 import { levelIndex } from './fields';
 
 export function useCubeMeta(catalog?: string, cube?: string) {
@@ -24,7 +24,11 @@ export function depthLookup(meta: CubeMeta | undefined) {
  * Runs an analysis: spec (+ optional dashboard filters) -> MDX -> cell set -> pivot model.
  * `extraFilters` are merged after the spec's own filters (dashboard prompts / content links).
  */
-export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: CubeMeta | undefined, extraFilters?: OlapFilter[], enabled = true) {
+/** Runs one MDX query: `olapApi.query` by default; a host may route a query through its own endpoint (CWBA-303). */
+export type MdxRunner = (catalog: string, mdx: string, signal?: AbortSignal) => Promise<CellSetJson>;
+
+export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: CubeMeta | undefined, extraFilters?: OlapFilter[], enabled = true, run?: MdxRunner, runKey?: string) {
+  const exec: MdxRunner = run ?? olapApi.query;
   const effective = useMemo(() => {
     if (!spec) return null;
     if (!extraFilters?.length) return spec;
@@ -50,15 +54,15 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     }
   }, [effective, meta, depthOf]);
   const tq = useQuery({
-    queryKey: ['mdx', effective?.catalog, totalsMdx],
-    queryFn: ({ signal }) => olapApi.query(effective!.catalog, totalsMdx!, signal),
+    queryKey: ['mdx', effective?.catalog, totalsMdx, runKey ?? null],
+    queryFn: ({ signal }) => exec(effective!.catalog, totalsMdx!, signal),
     enabled: enabled && !!totalsMdx,
     staleTime: 60_000,
     retry: false,
   });
   const q = useQuery({
-    queryKey: ['mdx', effective?.catalog, built.mdx],
-    queryFn: ({ signal }) => olapApi.query(effective!.catalog, built.mdx!, signal),
+    queryKey: ['mdx', effective?.catalog, built.mdx, runKey ?? null],
+    queryFn: ({ signal }) => exec(effective!.catalog, built.mdx!, signal),
     enabled: enabled && !!built.mdx,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -78,6 +82,8 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     queryError: q.error as Error | null,
     loading: q.isFetching,
     elapsedMs: q.data?.elapsedMs,
+    /** The host's endpoint cut the result at its cap (CWBA-303): how many points it kept. */
+    truncated: q.data?.truncated ? q.data.cap ?? true : false,
     /** When the shown data was fetched (ms since epoch), 0 before the first result (CWBA-143). */
     updatedAt: q.dataUpdatedAt,
     model,
