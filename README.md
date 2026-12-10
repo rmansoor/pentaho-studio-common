@@ -14,6 +14,10 @@ Nothing here is deployed on its own: each plugin bundles it at build time.
 
 - `util.Json`, `render.TableData`, `render.TableRenderer` (PDF/CSV), `render.ChartImages`, `render.Formats`,
   `render.StudioParams` (schedule / dashboard parameter overrides), `render.AlertRule`.
+- `common.sql.SqlRules` + `common.sql.ReadOnlyJdbc` (CWBA-334) — the SQL safety checks every plugin applies to SQL an
+  author writes (one statement, no comments, no writes, the file/command function deny-list, quoting databases read
+  differently) and read-only, rolled-back JDBC connections. Studio Reporting's `QueryGuard` and Studio Models'
+  `SqlGuard` call them; add a function to the deny-list here and both plugins refuse it.
 - `common.ExtensionRegistrar` — registers a plugin's file extensions with the repository.
 - `common.TableBackgroundAction` — base scheduler action (alerts, PDF/CSV) for documents that run as a table.
 - `common.ExportSupport` — body of each plugin's `POST /api/export/{pdf|csv}`.
