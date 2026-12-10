@@ -18,16 +18,34 @@ on:
         description: pentaho-platform branch for @helix/ui
         default: helix-rebrand
 
+  # The release workflow (release.yml) builds through here with the version it releases.
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build (X.Y.Z[-pre]); written into VERSION, java/pom.xml and web/package.json first
+        type: string
+        default: ''
+      platform_ref:
+        description: pentaho-platform branch for @helix/ui
+        type: string
+        default: helix-rebrand
+    outputs:
+      version:
+        description: The version built
+        value: ${{ jobs.build.outputs.version }}
+
 permissions:
   contents: read
 
 concurrency:
-  group: studio-common-${{ github.ref }}
-  cancel-in-progress: true
+  group: studio-common-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -53,6 +71,17 @@ jobs:
           cache-dependency-path: |
             pentaho-studio-common/web/package-lock.json
             pentaho-platform/helix-console/package-lock.json
+
+      # VERSION holds X.Y.Z-SNAPSHOT; a release passes the version it releases. Fails when java/pom.xml or
+      # web/package.json disagrees with VERSION (fix with scripts/version.sh sync).
+      - name: Version
+        id: version
+        working-directory: pentaho-studio-common
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          [ -z "$RELEASE_VERSION" ] || scripts/version.sh set "$RELEASE_VERSION" >/dev/null
+          echo "version=$(scripts/version.sh check)" >> "$GITHUB_OUTPUT"
 
       - name: Server jars from the helix-rebrand-latest Pentaho Server CE zip
         id: server
@@ -84,9 +113,57 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Versioned jar, checksum and build notes
+        working-directory: pentaho-studio-common
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SERVER_VERSION: ${{ steps.server.outputs.version }}
+          PLATFORM_REF: ${{ inputs.platform_ref || 'helix-rebrand' }}
+        run: |
+          mkdir -p dist
+          cp java/target/studio-common.jar "dist/studio-common-$VERSION.jar"
+          (cd dist && sha256sum "studio-common-$VERSION.jar" > "studio-common-$VERSION.jar.sha256")
+          cat > dist/build-info.md <<EOF
+          | Built from | |
+          |---|---|
+          | studio-common | $VERSION ($GITHUB_SHA) |
+          | Pentaho Server jars | $SERVER_VERSION (pentaho-platform release helix-rebrand-latest) |
+          | @helix/ui | pentaho-platform@$PLATFORM_REF |
+          EOF
+
       - uses: actions/upload-artifact@v4
         with:
           name: studio-common-${{ github.sha }}
-          path: pentaho-studio-common/java/target/studio-common*.jar
+          path: pentaho-studio-common/dist/
           retention-days: 14
           if-no-files-found: error
+
+  # Each push to main replaces the rolling "snapshot" pre-release with this build.
+  snapshot:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: studio-common-snapshot
+      cancel-in-progress: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-common-${{ github.sha }}
+          path: out
+      - name: Replace the snapshot pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          { echo "Rolling development build of \`$GITHUB_REF_NAME\` at $GITHUB_SHA, replaced on every push. Not a release."
+            echo; cat out/build-info.md; } > notes.md
+          gh release delete snapshot --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          for attempt in 1 2 3; do
+            gh release create snapshot --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "studio-common $VERSION" --notes-file notes.md out/*.jar out/*.sha256 && exit 0
+            sleep 10
+          done
+          exit 1

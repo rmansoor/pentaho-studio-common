@@ -2,3 +2,4 @@ node_modules/
 java/target/
 .DS_Store
 *.tsbuildinfo
+dist/
