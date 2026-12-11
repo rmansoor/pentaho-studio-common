@@ -1,7 +1,7 @@
 {
   "name": "@studio/common",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0-SNAPSHOT",
   "type": "module",
   "description": "Shared UI, API helpers and document models/views for the Studio plugins (analytics-studio, studio-reporting, studio-dashboards). Consumed as TypeScript source via a file: link.",
   "scripts": {
