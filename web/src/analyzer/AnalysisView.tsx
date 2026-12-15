@@ -69,7 +69,8 @@ export function AnalysisView({
       .filter(({ c }) => !c.key.startsWith('coltotal-'))
       .map(({ c, i }) => {
         const vals = data.map((r) => r.values[i]).filter((v): v is number => v !== null);
-        const total = data.length === 1 ? vals[0] ?? null : model.rows.find((r) => r.kind === 'total')?.values[i] ?? vals.reduce((a, b) => a + b, 0);
+        // the cube's grand total; only sums and counts may be added up instead (CWBA-406)
+        const total = data.length === 1 ? vals[0] ?? null : model.rows.find((r) => r.kind === 'total')?.values[i] ?? (c.additive && vals.length ? vals.reduce((a, b) => a + b, 0) : null);
         return { label: [...c.path.map((p) => p.caption), c.measure.caption].filter(Boolean).join(' · '), value: total, fmt: c.format, spark: vals };
       });
     return (

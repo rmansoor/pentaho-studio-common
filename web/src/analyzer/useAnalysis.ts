@@ -1,8 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { olapApi } from '../lib/api';
 import { buildMdx } from '../lib/mdx';
 import { buildPivot } from '../lib/pivot';
+import { totalsQueries, type TotalsQuery } from '../lib/totals';
 import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter } from '../lib/types';
 import { levelIndex } from './fields';
 
@@ -27,6 +28,25 @@ export function depthLookup(meta: CubeMeta | undefined) {
 /** Runs one MDX query: `olapApi.query` by default; a host may route a query through its own endpoint (CWBA-303). */
 export type MdxRunner = (catalog: string, mdx: string, signal?: AbortSignal) => Promise<CellSetJson>;
 
+const TOTALS_UNAVAILABLE = "Some totals are blank: the cube can't work them out with these filters.";
+const TOTALS_ERROR = 'Some totals are blank: the cube reported an error working them out.';
+const TOTALS_CUT = 'Some totals are blank: the result is too large.';
+
+/** KPI tiles show each measure's grand total, so they ask for it even when the table doesn't show one. */
+export const withTileTotals = (spec: AnalysisSpec): AnalysisSpec => (spec.view === 'kpi' && !spec.options.grandTotalRows ? { ...spec, options: { ...spec.options, grandTotalRows: true } } : spec);
+
+/** Kept outside the hook so react-query reuses its result while nothing changes. */
+function combineTotals(rs: UseQueryResult<CellSetJson, Error>[]) {
+  return {
+    results: rs.map((r) => r.data),
+    error: rs.find((r) => r.error)?.error?.message ?? null,
+    cut: rs.some((r) => !!r.data?.truncated),
+    // Mondrian answers but marks the cell, e.g. a distinct count over more members than it can filter by
+    cellError: rs.some((r) => !!r.data?.cells.some((row) => row.some((c) => c?.[1]?.startsWith('#ERR')))),
+    refetch: () => Promise.all(rs.map((r) => (r.isEnabled ? r.refetch() : undefined))),
+  };
+}
+
 export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: CubeMeta | undefined, extraFilters?: OlapFilter[], enabled = true, run?: MdxRunner, runKey?: string) {
   const exec: MdxRunner = run ?? olapApi.query;
   const effective = useMemo(() => {
@@ -44,21 +64,25 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
       return { mdx: null, error: e as Error };
     }
   }, [effective, meta, depthOf]);
-  // True grand totals: same query without the row axis (row filters move to the slicer).
-  const totalsMdx = useMemo(() => {
-    if (!effective || !meta || !effective.options.grandTotalRows || !effective.rows.length || !effective.measures.length) return null;
+  // Subtotals, grand totals and column totals are the cube's own (CWBA-406): a few small queries beside the report's.
+  const totalled = useMemo(() => (effective ? withTileTotals(effective) : null), [effective]);
+  const { queries, buildFailed } = useMemo((): { queries: TotalsQuery[]; buildFailed: boolean } => {
+    if (!totalled || !meta) return { queries: [], buildFailed: false };
     try {
-      return buildMdx({ ...effective, rows: [], measures: effective.measures.map((m) => ({ ...m, sort: null })) }, meta.cube, depthOf).mdx;
+      return { queries: totalsQueries(totalled, meta, depthOf), buildFailed: false };
     } catch {
-      return null;
+      return { queries: [], buildFailed: true };
     }
-  }, [effective, meta, depthOf]);
-  const tq = useQuery({
-    queryKey: ['mdx', effective?.catalog, totalsMdx, runKey ?? null],
-    queryFn: ({ signal }) => exec(effective!.catalog, totalsMdx!, signal),
-    enabled: enabled && !!totalsMdx,
-    staleTime: 60_000,
-    retry: false,
+  }, [totalled, meta, depthOf]);
+  const tq = useQueries({
+    queries: queries.map(({ mdx }, i) => ({
+      queryKey: ['mdx', effective?.catalog, mdx ?? `no-total-${i}`, runKey ?? null],
+      queryFn: ({ signal }: { signal: AbortSignal }) => exec(effective!.catalog, mdx!, signal),
+      enabled: enabled && !!mdx,
+      staleTime: 60_000,
+      retry: false,
+    })),
+    combine: combineTotals,
   });
   const q = useQuery({
     queryKey: ['mdx', effective?.catalog, built.mdx, runKey ?? null],
@@ -69,18 +93,20 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     retry: false,
   });
   const model = useMemo(() => {
-    if (!q.data || !effective || !meta) return null;
+    if (!q.data || !totalled || !meta) return null;
     try {
-      return buildPivot(effective, q.data, depthOf, totalsMdx ? tq.data ?? null : null);
+      return buildPivot(totalled, q.data, depthOf, { meta, queries, results: tq.results });
     } catch {
       return null;
     }
-  }, [q.data, tq.data, totalsMdx, effective, meta, depthOf]);
+  }, [q.data, tq.results, queries, totalled, meta, depthOf]);
   return {
     mdx: built.mdx,
     buildError: built.error,
     queryError: q.error as Error | null,
     loading: q.isFetching,
+    /** Why some totals are blank (null when none are missing, or while they load). */
+    totalsProblem: buildFailed || queries.some((x) => x.mdx === null) ? TOTALS_UNAVAILABLE : tq.error ? `Some totals couldn't be loaded and are blank: ${tq.error}` : tq.cut ? TOTALS_CUT : tq.cellError ? TOTALS_ERROR : null,
     elapsedMs: q.data?.elapsedMs,
     /** The host's endpoint cut the result at its cap (CWBA-303): how many points it kept. */
     truncated: q.data?.truncated ? q.data.cap ?? true : false,
@@ -90,7 +116,7 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     effective,
     /** The query's result as it came back (narrative insights read it, CWBA-153). */
     cellSet: q.data ?? null,
-    /** Re-runs the query and, when grand totals are on, the totals query too. */
-    refetch: () => Promise.all([q.refetch(), totalsMdx ? tq.refetch() : undefined]),
+    /** Re-runs the query and the totals queries. */
+    refetch: () => Promise.all([q.refetch(), tq.refetch()]),
   };
 }

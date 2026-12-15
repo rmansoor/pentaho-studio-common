@@ -145,7 +145,8 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
               if (!col) return null;
               const st = row.kind === 'data' ? conditionalStyle(col.measure.conditional, v, model.stats[c]?.min ?? 0, model.stats[c]?.max ?? 0) : {};
               const text =
-                v === null ? emptyText : row.kind === 'data' && row.formatted[c] && !(col.measure.format && col.measure.format.category !== 'default') ? row.formatted[c]! : formatNumber(v, col.format);
+                // a total that doesn't exist (a rank's, say) is blank, not the text for an empty cell
+                v === null ? (row.kind === 'data' && !col.key.startsWith('coltotal-') ? emptyText : '') : row.kind === 'data' && row.formatted[c] && !(col.measure.format && col.measure.format.category !== 'default') ? row.formatted[c]! : formatNumber(v, col.format);
               return (
                 <td
                   key={c}

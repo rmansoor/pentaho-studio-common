@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMdx, drillThroughMdx, formatDatePattern, mdxNumber, relativeDateSet, scenarioRefs, splitUniqueName, withScenarioRefs } from './mdx';
-import { buildPivot } from './pivot';
+import { buildPivot, type PivotTotals } from './pivot';
 import type { AnalysisSpec, CellSetJson } from './types';
 import { buildScheduleRequest, cronFor } from './schedule';
 
@@ -124,6 +124,8 @@ describe('splitUniqueName', () => {
   });
 });
 
+const META = { catalog: 'c', cube: 'c', caption: 'c', dimensions: [], measures: [{ uniqueName: '[Measures].[Sales]', name: 'Sales', caption: 'Sales', aggregator: 'SUM', calculated: false }] };
+
 describe('buildPivot', () => {
   it('derives ancestor captions and grand totals', () => {
     const s = base();
@@ -139,7 +141,8 @@ describe('buildPivot', () => {
       ],
       cells: [[[100, '$100']], [[50, '$50']]],
     };
-    const p = buildPivot(s, cs, depthOf);
+    const totals: PivotTotals = { meta: META, queries: [{ rows: 'grand', mdx: '' }], results: [{ columns: cs.columns, rows: [], cells: [[[150, '$150']]] }] };
+    const p = buildPivot(s, cs, depthOf, totals);
     expect(p.rows[0].headers.map((h) => h.caption)).toEqual(['APAC', 'Australia']);
     expect(p.rows[0].headers[0].member?.u).toBe('[Markets].[APAC]');
     const total = p.rows.find((r) => r.kind === 'total')!;
@@ -159,11 +162,11 @@ describe('buildPivot', () => {
       ],
       cells: [[[100, null], [10, null]], [[300, null], [20, null]]],
     };
-    const totals: CellSetJson = { columns: cs.columns, rows: [], cells: [[[400, null], [16.5, null]]] };
+    const totals: PivotTotals = { meta: META, queries: [{ rows: 'grand', mdx: '' }], results: [{ columns: cs.columns, rows: [], cells: [[[400, null], [16.5, null]]] }] };
     const withCube = buildPivot(s, cs, depthOf, totals).rows.find((r) => r.kind === 'total')!;
     expect(withCube.values).toEqual([400, 16.5]);
     const withoutCube = buildPivot(s, cs, depthOf).rows.find((r) => r.kind === 'total')!;
-    expect(withoutCube.values).toEqual([400, null]); // never sum ratios
+    expect(withoutCube.values).toEqual([null, null]); // not known yet: never worked out from the cells
   });
 });
 
