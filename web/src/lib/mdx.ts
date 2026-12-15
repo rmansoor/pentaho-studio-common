@@ -65,13 +65,13 @@ export function splitUniqueName(u: string): string[] {
   return out;
 }
 
-interface AxisHierarchy {
+export interface AxisHierarchy {
   hierarchy: string;
   levels: LevelField[]; // ordered by appearance
   deepest: LevelField;
 }
 
-function groupByHierarchy(fields: LevelField[], depthOf: (level: string) => number): AxisHierarchy[] {
+export function groupByHierarchy(fields: LevelField[], depthOf: (level: string) => number): AxisHierarchy[] {
   const out: AxisHierarchy[] = [];
   for (const f of fields) {
     let g = out.find((x) => x.hierarchy === f.hierarchy);
@@ -202,7 +202,7 @@ function num(v: number | undefined): string {
 }
 
 /** Axis set for one hierarchy, restricted by every filter on that hierarchy. */
-function hierarchySet(g: AxisHierarchy, filters: OlapFilter[], depthOf: (l: string) => number): string {
+export function hierarchySet(g: AxisHierarchy, filters: OlapFilter[], depthOf: (l: string) => number): string {
   const D = g.deepest.level;
   let set = `${D}.Members`;
   for (const f of filters.filter((x) => x.hierarchy === g.hierarchy)) {
@@ -258,7 +258,7 @@ function hierarchySet(g: AxisHierarchy, filters: OlapFilter[], depthOf: (l: stri
   return set;
 }
 
-function crossJoin(sets: string[]): string {
+export function crossJoin(sets: string[]): string {
   if (sets.length === 0) return '';
   return sets.reduce((acc, s) => (acc ? `CrossJoin(${acc}, ${s})` : s), '');
 }
@@ -325,23 +325,12 @@ function derivedExpression(m: MeasureField, rowGroups: AxisHierarchy[]): string 
   }
 }
 
-export interface MdxBuild {
-  mdx: string;
-  rowGroups: AxisHierarchy[];
-  colGroups: AxisHierarchy[];
-}
-
-/** depthOf: level unique name -> depth (from cube metadata). */
-export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: string) => number): MdxBuild {
-  if (spec.measures.length === 0) throw new Error('Add at least one measure');
-  const rowGroups = groupByHierarchy(spec.rows, depthOf);
-  const colGroups = groupByHierarchy(spec.columns, depthOf);
-  const axisHier = new Set([...rowGroups, ...colGroups].map((g) => g.hierarchy));
+/**
+ * The WITH clauses of the report's own measures (% of, rank, running sum, trend, calculated) and the row set they
+ * work over. The totals queries (totals.ts) define them the same way, so a total means what its column means.
+ */
+export function measureDefinitions(spec: AnalysisSpec, rowGroups: AxisHierarchy[], rowSet: string): string[] {
   const withs: string[] = [];
-
-  const rowSet = crossJoin(rowGroups.map((g) => hierarchySet(g, spec.filters, depthOf)));
-  const colSet = crossJoin(colGroups.map((g) => hierarchySet(g, spec.filters, depthOf)));
-
   const needsRowsSet = spec.measures.some((m) => ['pctOf', 'rank', 'runningSum', 'pctRunningSum'].includes(m.kind));
   if (rowSet && needsRowsSet) {
     withs.push(`SET [__rows] AS ${spec.options.showEmpty ? rowSet : `NonEmpty(${rowSet}, {${spec.measures
@@ -359,6 +348,36 @@ export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: 
       `MEMBER ${measureName(m)} AS ${derivedExpression(m, rowGroups)}${fmt ? `, FORMAT_STRING = ${mdxString(fmt)}` : ''}`,
     );
   }
+  return withs;
+}
+
+/** Compound slicer ("\nWHERE …", or nothing) for the filters on hierarchies that aren't on an axis. */
+export function slicerClause(spec: AnalysisSpec, axisHier: Set<string>): string {
+  const slicerHier = [...new Set(spec.filters.map((f) => f.hierarchy))].filter((h) => !axisHier.has(h));
+  const slicerSets = slicerHier.map((h) => {
+    const fs = spec.filters.filter((f) => f.hierarchy === h);
+    return fs.map(filteredLevelSet).reduce((acc, s) => (acc ? `Intersect(${acc}, ${s})` : s), '');
+  });
+  if (!slicerSets.length) return '';
+  return `\nWHERE ${slicerSets.length === 1 ? `{${slicerSets[0]}}` : crossJoin(slicerSets.map((s) => `{${s}}`))}`;
+}
+
+export interface MdxBuild {
+  mdx: string;
+  rowGroups: AxisHierarchy[];
+  colGroups: AxisHierarchy[];
+}
+
+/** depthOf: level unique name -> depth (from cube metadata). */
+export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: string) => number): MdxBuild {
+  if (spec.measures.length === 0) throw new Error('Add at least one measure');
+  const rowGroups = groupByHierarchy(spec.rows, depthOf);
+  const colGroups = groupByHierarchy(spec.columns, depthOf);
+  const axisHier = new Set([...rowGroups, ...colGroups].map((g) => g.hierarchy));
+  const rowSet = crossJoin(rowGroups.map((g) => hierarchySet(g, spec.filters, depthOf)));
+  const colSet = crossJoin(colGroups.map((g) => hierarchySet(g, spec.filters, depthOf)));
+
+  const withs = measureDefinitions(spec, rowGroups, rowSet);
 
   const measureSet = '{' + spec.measures.map(measureName).join(', ') + '}';
   const columns = colSet ? `CrossJoin(${colSet}, ${measureSet})` : measureSet;
@@ -378,15 +397,7 @@ export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: 
   if (rows) mdx += `,\n  ${ne}${rows} ON ROWS`;
   mdx += `\nFROM ${bracket(cubeName)}`;
 
-  // compound slicer for filters on hierarchies not on an axis
-  const slicerHier = [...new Set(spec.filters.map((f) => f.hierarchy))].filter((h) => !axisHier.has(h));
-  const slicerSets = slicerHier.map((h) => {
-    const fs = spec.filters.filter((f) => f.hierarchy === h);
-    return fs.map(filteredLevelSet).reduce((acc, s) => (acc ? `Intersect(${acc}, ${s})` : s), '');
-  });
-  if (slicerSets.length) {
-    mdx += `\nWHERE ${slicerSets.length === 1 ? `{${slicerSets[0]}}` : crossJoin(slicerSets.map((s) => `{${s}}`))}`;
-  }
+  mdx += slicerClause(spec, axisHier);
   return { mdx, rowGroups, colGroups };
 }
 

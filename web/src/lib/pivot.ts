@@ -1,6 +1,7 @@
 import { inferFormat } from './format';
 import { measureName, splitUniqueName } from './mdx';
-import type { AnalysisSpec, CellSetJson, LevelField, MeasureField, NumberFormat, OlapMember, TotalType } from './types';
+import { defaultTotals, hasCubeTotal, isAdditive, isPositional, memberKey, rowKey, subtotalLevels, totalsLookup, type TotalRows, type TotalsQuery } from './totals';
+import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, NumberFormat, OlapMember, TotalType } from './types';
 
 export interface PivotHeaderCell {
   caption: string;
@@ -13,6 +14,8 @@ export interface PivotColumn {
   measure: MeasureField;
   measureIndex: number;
   format?: NumberFormat;
+  /** Adding up this column's cells gives its total (a sum or a count); false for averages, distinct counts and ratios. */
+  additive?: boolean;
 }
 export type RowKind = 'data' | 'subtotal' | 'total';
 export interface PivotRow {
@@ -34,6 +37,9 @@ export interface PivotModel {
   colCount: number;
 }
 
+/** Re-exported: the pivot's callers read a measure's default totals from here. */
+export { defaultTotals };
+
 const segs = (u: string) => splitUniqueName(u);
 
 /** Caption for `level` given the member of the same hierarchy in a tuple (member may be deeper). */
@@ -54,7 +60,7 @@ function captionAt(member: OlapMember, level: LevelField, depthOf: (l: string) =
 }
 
 function aggregate(vals: (number | null)[], t: TotalType): number | null {
-  if (t === 'AGG') t = 'SUM';
+  if (t === 'AGG') return null; // only the cube knows it
   const xs = vals.filter((v): v is number => v !== null && !Number.isNaN(v));
   if (!xs.length) return null;
   switch (t) {
@@ -71,19 +77,18 @@ function aggregate(vals: (number | null)[], t: TotalType): number | null {
 
 export const TOTAL_LABEL: Record<TotalType, string> = { AGG: 'Total', SUM: 'Sum', AVG: 'Average', MIN: 'Min', MAX: 'Max' };
 
-export function defaultTotals(m: MeasureField): TotalType[] {
-  if (m.totals) return m.totals;
-  return m.kind === 'rank' || m.kind === 'runningSum' || m.kind === 'pctRunningSum' ? [] : ['AGG'];
+/** The cube's totals for a pivot (CWBA-406): the queries {@link totalsQueries} made and what came back, in that order. */
+export interface PivotTotals {
+  meta: CubeMeta;
+  queries: TotalsQuery[];
+  results: (CellSetJson | null | undefined)[];
 }
 
-/** Visible-cell subtotals are only meaningful for additive (base) measures. */
-const additive = (m: MeasureField) => m.kind === 'base';
-
 /**
- * @param totalsCs optional result of the same query with the row axis removed: supplies the
- *   AGG grand total row (true cube totals, correct for ratios and distinct counts).
+ * @param totals the cube's own subtotals, grand totals and column totals. A total it doesn't hold is blank: cells are
+ *   only added up for the totals that say so ("Sum of rows").
  */
-export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: string) => number, totalsCs?: CellSetJson | null): PivotModel {
+export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: string) => number, totals?: PivotTotals | null): PivotModel {
   const byName = new Map(spec.measures.map((m, i) => [measureName(m), { m, i }]));
 
   // ----- columns -----
@@ -100,7 +105,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
       return mem ? captionAt(mem, lf, depthOf) : { caption: '' };
     });
     const fmt = found.m.format && found.m.format.category !== 'default' ? found.m.format : inferFormat(sampleFormatted[c]);
-    return { key: tuple.map((t) => t.u).join('|'), path, measure: found.m, measureIndex: found.i, format: fmt };
+    return { key: tuple.map((t) => t.u).join('|'), path, measure: found.m, measureIndex: found.i, format: fmt, ...(totals ? { additive: isAdditive(found.m, totals.meta) } : {}) };
   });
 
   // ----- rows -----
@@ -130,8 +135,20 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
     return { min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) ? max : 0 };
   });
 
+  // ----- totals: from the cube, matched by member -----
+  const lookup = totals ? totalsLookup(spec, depthOf, totals.queries, totals.results) : null;
+  const keyOf = (headers: PivotHeaderCell[], last: number) => rowKey(spec, depthOf, last, (g) => headers[spec.rows.indexOf(g.deepest)]?.member?.u);
+  const cubeTotal = (rowsOf: TotalRows, key: string, c: number) =>
+    lookup && hasCubeTotal(columns[c].measure, spec, totals!.meta, rowsOf, false) ? lookup.column(rowsOf, key, cs.columns[c]) : null;
+  /** The totals worked out from the rows on screen. Adding up ranks or running totals means nothing. */
+  const visibleTotal = (m: MeasureField, vals: (number | null)[], t: TotalType) => (t === 'SUM' && isPositional(m) ? null : aggregate(vals, t));
+  /** The one total a subtotal row or a total column shows for a measure: the cube's, else the first one chosen. */
+  const mainTotal = (m: MeasureField): TotalType | undefined => (defaultTotals(m).includes('AGG') ? 'AGG' : defaultTotals(m)[0]);
+  /** What each total row stands for, so that the total columns can ask for the same rows. */
+  const totalKey = new Map<PivotRow, { rows: TotalRows; key: string }>();
+
   // ----- row subtotals (per level flagged showSubtotals, except innermost) -----
-  const subLevels = spec.rows.map((l, i) => (l.showSubtotals && i < spec.rows.length - 1 ? i : -1)).filter((i) => i >= 0);
+  const subLevels = subtotalLevels(spec);
   if (subLevels.length && rows.length) {
     const out: PivotRow[] = [];
     const open: { idx: number; start: number }[] = [];
@@ -142,11 +159,12 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
         if (g.idx < upto) continue;
         const slice = out.slice(g.start).filter((x) => x.kind === 'data');
         const ref = out[g.start];
+        const key = keyOf(ref.headers, g.idx);
         const vals = columns.map((col, c) => {
-          const t = defaultTotals(col.measure)[0];
-          return t && (additive(col.measure) || t !== 'AGG') ? aggregate(slice.map((s) => s.values[c]), t) : null;
+          const t = mainTotal(col.measure);
+          return !t ? null : t === 'AGG' ? cubeTotal(g.idx, key, c) : visibleTotal(col.measure, slice.map((s) => s.values[c]), t);
         });
-        out.push({
+        const row: PivotRow = {
           key: `sub-${g.idx}-${end}-${ref.key}`,
           kind: 'subtotal',
           depth: g.idx,
@@ -156,14 +174,18 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
           })),
           values: vals,
           formatted: vals.map(() => null),
-        });
+        };
+        totalKey.set(row, { rows: g.idx, key });
+        out.push(row);
         open.splice(k, 1);
       }
     };
+    /** Two members can share a caption (Springfield), so groups are told apart by member where there is one. */
+    const same = (a: PivotHeaderCell, b: PivotHeaderCell) => (a.member && b.member ? memberKey(a.member.u) === memberKey(b.member.u) : a.caption === b.caption);
     rows.forEach((row, r) => {
       const prev = r > 0 ? rows[r - 1] : null;
       for (const idx of subLevels) {
-        const changed = !prev || row.headers.slice(0, idx + 1).some((h, i) => h.caption !== prev.headers[i].caption);
+        const changed = !prev || row.headers.slice(0, idx + 1).some((h, i) => !same(h, prev.headers[i]));
         if (changed) {
           if (prev) flush(idx, r);
           if (!open.find((g) => g.idx === idx)) open.push({ idx, start: out.length });
@@ -176,39 +198,30 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
   }
 
   // ----- grand totals (rows) -----
+  const dataRows = rows.filter((r) => r.kind === 'data');
   if (spec.options.grandTotalRows && hasRows) {
-    const data = rows.filter((r) => r.kind === 'data');
     const types = new Set<TotalType>();
     spec.measures.forEach((m) => defaultTotals(m).forEach((t) => types.add(t)));
-    const aggByKey = new Map<string, number | null>();
-    if (totalsCs) {
-      totalsCs.columns.forEach((tuple, c) => {
-        const v = totalsCs.cells[0]?.[c]?.[0];
-        aggByKey.set(tuple.map((t) => t.u).join('|'), typeof v === 'number' ? v : null);
-      });
-    }
     for (const t of ['AGG', 'SUM', 'AVG', 'MIN', 'MAX'] as TotalType[]) {
       if (!types.has(t)) continue;
       const vals = columns.map((col, c) => {
         if (!defaultTotals(col.measure).includes(t)) return null;
-        if (t === 'AGG') {
-          if (totalsCs) return aggByKey.get(col.key) ?? null;
-          return additive(col.measure) ? aggregate(data.map((d) => d.values[c]), 'SUM') : null;
-        }
-        return aggregate(data.map((d) => d.values[c]), t);
+        return t === 'AGG' ? cubeTotal('grand', '', c) : visibleTotal(col.measure, dataRows.map((d) => d.values[c]), t);
       });
-      rows.push({
+      const row: PivotRow = {
         key: `total-${t}`,
         kind: 'total',
         totalType: t,
         headers: spec.rows.map((lf, i) => ({ caption: i === 0 ? (t === 'AGG' ? 'Grand total' : `Grand ${TOTAL_LABEL[t].toLowerCase()}`) : '', level: lf })),
         values: vals,
         formatted: vals.map(() => null),
-      });
+      };
+      if (t === 'AGG') totalKey.set(row, { rows: 'grand', key: '' });
+      rows.push(row);
     }
   }
 
-  // ----- grand totals (columns): one extra column per measure (SUM across column members) -----
+  // ----- grand totals (columns): one extra column per measure -----
   if (spec.options.grandTotalCols && spec.columns.length > 0) {
     const extra: PivotColumn[] = spec.measures
       .map((m, i) => ({ m, i }))
@@ -219,19 +232,30 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
         measure: m,
         measureIndex: i,
         format: columns.find((c) => c.measureIndex === i)?.format,
+        ...(totals ? { additive: isAdditive(m, totals.meta) } : {}),
       }));
+    const base = columns.length;
+    // data rows come before the grand totals, whose "sum of rows" adds up the data rows' total column
     for (const row of rows) {
-      for (const col of extra) {
-        const idxs = columns.map((c, k) => (c.measureIndex === col.measureIndex ? k : -1)).filter((k) => k >= 0);
-        row.values.push(additive(col.measure) || defaultTotals(col.measure)[0] !== 'AGG' ? aggregate(idxs.map((k) => row.values[k]), defaultTotals(col.measure)[0]) : null);
+      extra.forEach((col) => {
+        const m = col.measure;
+        const t = mainTotal(m)!;
+        const at = row.kind === 'data' ? { rows: 'data' as const, key: keyOf(row.headers, spec.rows.length - 1) } : totalKey.get(row);
+        let v: number | null = null;
+        if (!at) {
+          if (defaultTotals(m).includes(row.totalType!)) v = visibleTotal(m, dataRows.map((d) => d.values[base + extra.indexOf(col)]), row.totalType!);
+        } else if (t === 'AGG') {
+          if (lookup && hasCubeTotal(m, spec, totals!.meta, at.rows, true)) v = lookup.columnTotal(at.rows, at.key, measureName(m));
+        } else v = visibleTotal(m, columns.flatMap((c, k) => (c.measureIndex === col.measureIndex ? [row.values[k]] : [])), t);
+        row.values.push(v);
         row.formatted.push(null);
-      }
+      });
     }
     for (const col of extra) {
       let min = Infinity;
       let max = -Infinity;
-      const k = columns.length + extra.indexOf(col);
-      rows.filter((r) => r.kind === 'data').forEach((r) => {
+      const k = base + extra.indexOf(col);
+      dataRows.forEach((r) => {
         const v = r.values[k];
         if (v !== null) {
           min = Math.min(min, v);
