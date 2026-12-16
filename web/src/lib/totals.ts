@@ -1,4 +1,4 @@
-import { bracket, crossJoin, groupByHierarchy, hierarchySet, measureDefinitions, measureName, slicerClause, splitUniqueName, type AxisHierarchy } from './mdx';
+import { bracket, crossJoin, filterSets, groupByHierarchy, measureDefinitions, measureName, splitUniqueName, type AxisHierarchy } from './mdx';
 import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, OlapMember, TotalType } from './types';
 
 /**
@@ -124,9 +124,10 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
   const filtered = (h: string) => counted.some((f) => f.hierarchy === h);
   const rowGroups = groupByHierarchy(spec.rows, depthOf);
   const colGroups = groupByHierarchy(spec.columns, depthOf);
-  const rowSets = rowGroups.map((g) => hierarchySet(g, spec.filters, depthOf));
-  const colSets = colGroups.map((g) => hierarchySet(g, spec.filters, depthOf));
-  const withs = measureDefinitions(spec, rowGroups, crossJoin(rowSets));
+  const sets = filterSets(spec, depthOf, meta);
+  const rowSets = rowGroups.map(sets.axis);
+  const colSets = colGroups.map(sets.axis);
+  const withs = measureDefinitions(spec, rowGroups, crossJoin(rowSets), sets.acrossColumns);
   const axisHier = new Set([...rowGroups, ...colGroups].map((g) => g.hierarchy));
 
   /**
@@ -159,7 +160,7 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
       const keptDepth = depthOf(k.deepest.level);
       if (keptDepth >= depthOf(g.deepest.level)) return rowSets[i];
       // filters at or above the kept level pick its members; only one below it changes what a member adds up to
-      if (!counted.some((f) => f.hierarchy === g.hierarchy && depthOf(f.level) > keptDepth)) return hierarchySet(k, spec.filters, depthOf);
+      if (!counted.some((f) => f.hierarchy === g.hierarchy && depthOf(f.level) > keptDepth)) return sets.axis(k);
       withs.push(`SET ${shown} AS ${rowSets[i]}`);
       parts.push(`Intersect(Descendants(${g.hierarchy}.CurrentMember, ${g.deepest.level}), ${shown})`);
       aggregate = true;
@@ -196,11 +197,13 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
   if (rows !== 'data') columnSets.unshift(crossJoin([...colSets, measureSet]));
   const columns = columnSets.length > 1 ? `{${columnSets.join(', ')}}` : columnSets[0];
 
+  const where = sets.slicer();
+  const defined = [...sets.definitions, ...withs];
   const ne = spec.options.showEmpty ? '' : 'NON EMPTY ';
-  let mdx = withs.length ? `WITH\n  ${withs.join('\n  ')}\n` : '';
+  let mdx = defined.length ? `WITH\n  ${defined.join('\n  ')}\n` : '';
   mdx += `SELECT\n  ${ne}${columns} ON COLUMNS`;
   if (rowAxis.length) mdx += `,\n  ${ne}${crossJoin(rowAxis)} ON ROWS`;
-  return `${mdx}\nFROM ${bracket(meta.cube)}${slicerClause(spec, axisHier)}`;
+  return `${mdx}\nFROM ${bracket(meta.cube)}${where}`;
 }
 
 // ---------------- reading the results ----------------
