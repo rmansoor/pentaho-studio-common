@@ -79,7 +79,7 @@ public final class MdxBuilder {
     return '"' + s.replace( "\"", "\"\"" ) + '"';
   }
 
-  static String bracket( String s ) {
+  public static String bracket( String s ) {
     return '[' + s.replace( "]", "]]" ) + ']';
   }
 
