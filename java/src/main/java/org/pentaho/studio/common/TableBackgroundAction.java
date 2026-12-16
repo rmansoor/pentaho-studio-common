@@ -166,9 +166,15 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
     LOG.info( label() + ": rendered '" + t.title + "' as " + format() + " (" + t.rows.size() + " rows)" );
   }
 
-  /** Puts a sentence below the text of the email that goes out with a run's file. */
+  /**
+   * Puts a sentence below the text of the email that goes out with a run's file, once. The scheduler gives every run a
+   * new map (ActionRunner copies the job's parameters), so it isn't there in the next run unless that needs it too.
+   */
   public static void addToEmail( Map<String, Object> jobParams, String sentence ) {
     Object msg = jobParams.get( "_SCH_EMAIL_MESSAGE" );
+    if ( msg != null && String.valueOf( msg ).contains( sentence ) ) {
+      return;
+    }
     jobParams.put( "_SCH_EMAIL_MESSAGE", ( msg == null || String.valueOf( msg ).isBlank() ? "" : msg + "\n\n" ) + sentence );
   }
 

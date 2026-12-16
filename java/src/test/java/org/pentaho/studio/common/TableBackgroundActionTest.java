@@ -21,6 +21,10 @@ class TableBackgroundActionTest {
     if ( message != null ) {
       job.put( "_SCH_EMAIL_MESSAGE", message );
     }
+    return runOn( job, notice );
+  }
+
+  private static Map<String, Object> runOn( Map<String, Object> job, String notice ) throws Exception {
     TableBackgroundAction action = new TableBackgroundAction() {
       @Override
       protected TableData table( JsonNode file, StudioParams params ) {
@@ -54,5 +58,14 @@ class TableBackgroundActionTest {
   void otherwiseTheEmailStaysAsItIs() throws Exception {
     assertEquals( "Hello", run( null, "Hello" ).get( "_SCH_EMAIL_MESSAGE" ) );
     assertFalse( run( null, null ).containsKey( "_SCH_EMAIL_MESSAGE" ) );
+  }
+
+  @Test
+  void theSameMapTwiceHasTheSentenceOnce() throws Exception {
+    for ( String message : new String[] { null, "Hello" } ) {
+      Map<String, Object> job = run( "Rows may differ.", message );
+      Object once = job.get( "_SCH_EMAIL_MESSAGE" );
+      assertEquals( once, runOn( job, "Rows may differ." ).get( "_SCH_EMAIL_MESSAGE" ) );
+    }
   }
 }
