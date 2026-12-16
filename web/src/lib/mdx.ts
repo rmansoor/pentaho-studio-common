@@ -324,6 +324,8 @@ export interface FilterSets {
   axis: (g: AxisHierarchy) => string;
   /** "\nWHERE …" (or nothing) for the filtered hierarchies that aren't on an axis. */
   slicer: () => string;
+  /** The cube has a hierarchy without an All member: a set that depends on a measure needs a name, see `share`. */
+  someWithoutAll: boolean;
   /** A measure as the columns show it, for ranking rows: within the columns' filters. */
   acrossColumns: (measure: string) => string;
   /** The WITH sets and members the sets above use; complete once they have all been asked for. */
@@ -363,8 +365,11 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
   const named = new Map<string, string>();
   const shared = new Map<string, string>();
   /**
-   * A named set for one that a query repeats. Mondrian works a named set out once: on an axis within the slicer, in
-   * WHERE before there is one. So the two never share a name.
+   * A named set, for one that a query repeats or whose members depend on a measure. Mondrian works a named set out once:
+   * on an axis within the slicer, in WHERE before there is one. So the two never share a name.
+   *
+   * Any other set it works out once for every top member of each hierarchy without an All member (unless its dimension
+   * is marked as time), and puts the answers together: with years like that, a top 1 would be the top 1 of every year.
    */
   const share = (set: string, inWhere: boolean) => {
     const key = `${inWhere}|${set}`;
@@ -473,10 +478,18 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
     return set;
   }
 
+  /** The members of `g` that its filters leave, worked out once when that takes a measure. */
+  const filtered = (g: AxisHierarchy, inWhere: boolean) => {
+    const fs = ordered(g.hierarchy);
+    const set = apply(g.hierarchy, g.deepest.level, fs, inWhere);
+    return fs.some((f) => stage(f) > 0) ? share(set, inWhere) : set;
+  };
+
   return {
     definitions,
+    someWithoutAll: all.some((x) => x.hasAll === false && x.uniqueName !== '[Measures]'),
     axis: (g) => {
-      const set = apply(g.hierarchy, g.deepest.level, ordered(g.hierarchy), false);
+      const set = filtered(g, false);
       const sortField = g.levels.find((l) => l.sort);
       return sortField?.sort ? `Order(${set}, ${g.hierarchy}.CurrentMember.Caption, ${sortField.sort})` : `Hierarchize(${set})`;
     },
@@ -490,7 +503,7 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
         const fs = ordered(g.hierarchy);
         // members, text and dates of one level need no more than their own sets
         if (fs.every((f) => stage(f) === 0 && f.level === g.deepest.level)) return fs.map(filteredLevelSet).reduce((acc, s) => (acc ? `Intersect(${acc}, ${s})` : s), '');
-        return apply(g.hierarchy, g.deepest.level, fs, true);
+        return filtered(g, true);
       });
       // a total over rows with no All member covers every one of them, not the first
       const rest = shown.filter((g) => !onAxis.includes(g) && !off.includes(g) && noAll(g.hierarchy)).map((g) => `${g.deepest.level}.Members`);
@@ -530,7 +543,12 @@ export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: 
   if (sortMeasure && rows) {
     const flat = rowGroups.length === 1 && rowGroups[0].levels.length === 1;
     const dir = sortMeasure.sort === 'DESC' ? (flat ? 'BDESC' : 'DESC') : flat ? 'BASC' : 'ASC';
-    rows = `Order(${rows}, ${sets.acrossColumns(measureName(sortMeasure))}, ${dir})`;
+    const by = `${sets.acrossColumns(measureName(sortMeasure))}, ${dir}`;
+    if (sets.someWithoutAll) {
+      // worked out once, see `share`; without its empty rows, or a large cross join never ends
+      definitions.push(`SET [__sorted] AS Order(${spec.options.showEmpty ? rows : `NonEmpty(${rows}, ${columns})`}, ${by})`);
+      rows = '[__sorted]';
+    } else rows = `Order(${rows}, ${by})`;
   }
 
   const where = sets.slicer();
