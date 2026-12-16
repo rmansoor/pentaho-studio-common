@@ -1,5 +1,5 @@
 import { ApiError, CONTEXT, getJson, send } from './api';
-import { KIND_BY_EXT, PLUGIN } from './types';
+import { KIND_BY_EXT, PLUGIN, type FileKind } from './types';
 
 /** Repository path "/public/Steel Wheels/x.xview" -> path id ":public:Steel Wheels:x.xview" (encoded). */
 export function pathId(path: string): string {
@@ -24,12 +24,29 @@ interface TreeDto {
   children?: TreeDto[];
 }
 
+/**
+ * Files are opened and saved through the plugin that shows the page, as the signed-in user (CWBA-448): whoever may
+ * read a file can open it. Set by the page's document ({@link useFileDocument}); until then, the file's own plugin.
+ */
+let pagePlugin: string | null = null;
+export const setPageKind = (kind: FileKind) => {
+  pagePlugin = PLUGIN[kind];
+};
+const fileUrl = (path: string) =>
+  `${CONTEXT}/plugin/${pagePlugin ?? PLUGIN[KIND_BY_EXT[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'analysis']}/api/file?path=${encodeURIComponent(path.startsWith('/') ? path : `/${path}`)}`;
+
+/** The server's message for the user, or `fallback` when it sent none. */
+async function failure(res: Response, fallback: string): Promise<ApiError> {
+  const error = await res
+    .json()
+    .then((b: { error?: unknown }) => b?.error)
+    .catch(() => null);
+  return new ApiError(res.status, typeof error === 'string' && error ? error : fallback);
+}
+
 export async function readFile(path: string): Promise<string> {
-  const res = await fetch(`${CONTEXT}/api/repo/files/${pathId(path)}`, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
-  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? `File not found: ${path}` : `Could not open ${path}`);
+  const res = await fetch(fileUrl(path), { credentials: 'same-origin', cache: 'no-store' });
+  if (!res.ok) throw await failure(res, res.status === 404 ? `File not found: ${path}` : `Could not open ${path}`);
   return res.text();
 }
 
@@ -60,14 +77,11 @@ async function ensureExtensions(path: string): Promise<void> {
 
 export async function saveFile(path: string, content: string): Promise<void> {
   await ensureExtensions(path);
-  const res = await send('PUT', `${CONTEXT}/api/repo/files/${pathId(path)}`, {
+  const res = await send('PUT', fileUrl(path), {
     headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
     body: content,
   });
-  if (!res.ok) {
-    const msg = await res.text();
-    throw new ApiError(res.status, msg && !msg.startsWith('<') ? msg : `Saving failed (${res.status})`);
-  }
+  if (!res.ok) throw await failure(res, `Saving failed (${res.status})`);
   // Let PUC refresh its file browser if we're inside it.
   try {
     const top = window.top as unknown as { mantle_refreshRepository?: () => void };

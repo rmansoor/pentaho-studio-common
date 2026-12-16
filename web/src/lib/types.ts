@@ -532,7 +532,10 @@ export interface ReportPrompt {
 export interface ReportSource {
   type: 'sql' | 'olap';
   name: string;
-  /** SQL with ${param} placeholders (bound, never pasted); MDX with Mondrian Parameter("param", ...). */
+  /**
+   * SQL with ${param} placeholders (bound, never pasted); MDX with Mondrian Parameter("param", ...). Left out for
+   * someone who can't change the file (see {@link ReportSpec.queryHidden}).
+   */
   query: string;
   params: { name: string; label: string; type: 'STRING' | 'NUMERIC' | 'DATE'; default: string[]; multi?: boolean }[];
   /** The query's columns, from the last run (the report's fields). */
@@ -559,6 +562,8 @@ export interface ReportSpec {
   subreports?: ReportSubreport[];
   /** A query on an approved SQL connection or Mondrian catalog instead of a metadata model (CWBA-104). */
   source?: ReportSource;
+  /** Set by the server, never saved: the text of the report's own query was left out (CWBA-448). It runs from its file. */
+  queryHidden?: boolean;
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: { query: unknown; params?: { name: string; label: string; op: string; column: string; values: ParamValue[] }[] };
 }
