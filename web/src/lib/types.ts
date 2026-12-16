@@ -239,6 +239,8 @@ export interface AnalysisSpec {
   options: AnalysisOptions;
   /** Written on save so the server can run the file without a browser (scheduling, PDF export). */
   exec?: {
+    /** How the query was built (QUERY_BUILD in analyzer/exec.ts); files saved before CWBA-446 have none. */
+    build?: number;
     mdx: string;
     totalsMdx?: string | null;
     measureCaptions: Record<string, string>;

@@ -30,6 +30,17 @@ import java.util.regex.Pattern;
  * are written as they are must be unique names in their hierarchy, and a number is only written as a short literal.</p>
  */
 public final class MdxBuilder {
+  /**
+   * Says how a saved query was built, as {@code exec.build}. Raise it here and in exec.ts when the same definition can
+   * give other rows than before, and then look at {@link SavedAnalysis#mayDiffer}. Queries from before CWBA-446 have none.
+   */
+  public static final int BUILD = 1;
+  /**
+   * The most text a query's filters may take to build, in characters. Rankings below the shown level repeat the filters
+   * before them, so a small file can ask for an endless query.
+   */
+  static final int MAX_WORK = 20_000_000;
+
   private MdxBuilder() {
   }
 
@@ -285,6 +296,7 @@ public final class MdxBuilder {
     final List<String> definitions = new ArrayList<>();
     private final Map<String, String> shared = new LinkedHashMap<>();
     private final Map<String, String> named = new LinkedHashMap<>();
+    private long work;
 
     FilterSets( JsonNode spec, List<Group> rowGroups, List<Group> colGroups, ToIntFunction<String> depthOf, LocalDate today, CubeModel cube, JsonNode totalsOf ) {
       this.filters = spec.path( "filters" );
@@ -505,6 +517,10 @@ public final class MdxBuilder {
       int shownDepth = depthOf.applyAsInt( d );
       String set = d + ".Members";
       for ( int i = 0; i < fs.size(); i++ ) {
+        work += set.length();
+        if ( work > MAX_WORK ) {
+          throw new InvalidSpec( "Its filters make too large a query." );
+        }
         JsonNode f = fs.get( i );
         String level = text( f, "level" );
         String anc = level.equals( d ) ? cur : "Ancestor(" + cur + ", " + level + ")";
@@ -951,6 +967,7 @@ public final class MdxBuilder {
     all.forEach( filterArray::add );
 
     ObjectNode out = Json.MAPPER.createObjectNode();
+    out.put( "build", BUILD );
     out.put( "mdx", build( s, cubeName, depthOf, today, meta, Json.MAPPER.createArrayNode() ) );
     JsonNode options = s.path( "options" );
     if ( options.path( "grandTotalRows" ).asBoolean( false ) && s.path( "rows" ).size() > 0 ) {

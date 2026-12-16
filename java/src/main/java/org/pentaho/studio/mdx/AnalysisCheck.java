@@ -17,10 +17,14 @@ public final class AnalysisCheck {
   private AnalysisCheck() {
   }
 
-  public static final int MAX_LEVELS = 10;
-  public static final int MAX_MEASURES = 20;
-  public static final int MAX_FILTERS = 30;
-  public static final int MAX_EXPRESSION = 2000;
+  /** How large a definition may be: levels on an axis, measures, filters, values in a filter, characters in a formula. */
+  public record Limits( int levels, int measures, int filters, int values, int expression ) {
+    /** A chart built in a dashboard. */
+    public static final Limits CHART = new Limits( 10, 20, 30, 1000, 2000 );
+    /** A saved analysis (CWBA-446): the screen has no limits, so these are only far above what anyone builds. */
+    public static final Limits SAVED = new Limits( 100, 200, 200, 50_000, 20_000 );
+  }
+
   public static final Set<String> MEASURE_KINDS = Set.of( "base", "calc", "pctOf", "rank", "runningSum", "pctRunningSum", "trend" );
   public static final Pattern ID = Pattern.compile( "[\\w-]{1,64}" );
   private static final Pattern DATE = Pattern.compile( "\\d{4}-\\d{2}-\\d{2}" );
@@ -44,10 +48,14 @@ public final class AnalysisCheck {
    * marker, since the server's parameter markers look like comments.
    */
   public static void check( JsonNode spec, CubeModel cube ) throws InvalidSpec {
+    check( spec, cube, Limits.CHART );
+  }
+
+  public static void check( JsonNode spec, CubeModel cube, Limits max ) throws InvalidSpec {
     for ( String axis : new String[] { "rows", "columns" } ) {
       JsonNode list = spec.path( axis );
-      if ( !list.isArray() || list.size() > MAX_LEVELS ) {
-        throw new InvalidSpec( "A chart has at most " + MAX_LEVELS + " levels on its " + axis + "." );
+      if ( !list.isArray() || list.size() > max.levels() ) {
+        throw new InvalidSpec( "A chart has at most " + max.levels() + " levels on its " + axis + "." );
       }
       for ( JsonNode l : list ) {
         level( Json.text( l, "level", "" ), Json.text( l, "hierarchy", "" ), cube );
@@ -56,20 +64,20 @@ public final class AnalysisCheck {
       }
     }
     JsonNode measures = spec.path( "measures" );
-    if ( !measures.isArray() || measures.size() == 0 || measures.size() > MAX_MEASURES ) {
-      throw new InvalidSpec( "A chart has one to " + MAX_MEASURES + " measures." );
+    if ( !measures.isArray() || measures.size() == 0 || measures.size() > max.measures() ) {
+      throw new InvalidSpec( "A chart has one to " + max.measures() + " measures." );
     }
     Set<String> ids = new HashSet<>();
     for ( JsonNode m : measures ) {
-      measure( m, cube, ids );
+      measure( m, cube, ids, max );
     }
     JsonNode filters = spec.path( "filters" );
-    if ( !filters.isArray() || filters.size() > MAX_FILTERS ) {
-      throw new InvalidSpec( "A chart has at most " + MAX_FILTERS + " filters." );
+    if ( !filters.isArray() || filters.size() > max.filters() ) {
+      throw new InvalidSpec( "A chart has at most " + max.filters() + " filters." );
     }
     ids.clear();
     for ( JsonNode f : filters ) {
-      filter( f, cube, ids );
+      filter( f, cube, ids, max );
     }
     JsonNode options = spec.path( "options" );
     for ( String flag : new String[] { "showEmpty", "grandTotalRows", "grandTotalCols" } ) {
@@ -79,7 +87,7 @@ public final class AnalysisCheck {
     }
   }
 
-  private static void measure( JsonNode m, CubeModel cube, Set<String> ids ) throws InvalidSpec {
+  private static void measure( JsonNode m, CubeModel cube, Set<String> ids, Limits max ) throws InvalidSpec {
     String id = Json.text( m, "id", "" );
     if ( !ID.matcher( id ).matches() || !ids.add( id ) ) {
       throw new InvalidSpec( "Each measure needs its own short id of letters, digits, - and _." );
@@ -99,7 +107,7 @@ public final class AnalysisCheck {
       if ( !e.isTextual() ) {
         throw new InvalidSpec( "Calculated measure " + clip( Json.text( m, "caption", id ) ) + " has no formula." );
       }
-      MdxFormula.check( e.asText() );
+      MdxFormula.check( e.asText(), max.expression() );
     }
     if ( "trend".equals( kind ) ) {
       JsonNode t = m.path( "trend" );
@@ -125,7 +133,7 @@ public final class AnalysisCheck {
     }
   }
 
-  private static void filter( JsonNode f, CubeModel cube, Set<String> ids ) throws InvalidSpec {
+  private static void filter( JsonNode f, CubeModel cube, Set<String> ids, Limits max ) throws InvalidSpec {
     String id = Json.text( f, "id", "" );
     if ( !ID.matcher( id ).matches() || !ids.add( id ) ) {
       throw new InvalidSpec( "Each filter needs its own short id of letters, digits, - and _." );
@@ -141,8 +149,8 @@ public final class AnalysisCheck {
       case "members":
         oneOf( f.path( "mode" ), Set.of( "include", "exclude" ), "A filter's mode", true );
         JsonNode members = f.path( "members" );
-        if ( !members.isArray() || members.size() > MAX_VALUES ) {
-          throw new InvalidSpec( "A filter lists at most " + MAX_VALUES + " members." );
+        if ( !members.isArray() || members.size() > max.values() ) {
+          throw new InvalidSpec( "A filter lists at most " + max.values() + " members." );
         }
         for ( JsonNode v : members ) {
           if ( !v.path( "u" ).isTextual() && !v.path( "c" ).isTextual() ) {
@@ -155,8 +163,8 @@ public final class AnalysisCheck {
       case "captions":
         oneOf( f.path( "mode" ), Set.of( "include", "exclude" ), "A filter's mode", true );
         JsonNode caps = f.path( "captions" );
-        if ( !caps.isArray() || caps.size() > MAX_VALUES ) {
-          throw new InvalidSpec( "A filter lists at most " + MAX_VALUES + " captions." );
+        if ( !caps.isArray() || caps.size() > max.values() ) {
+          throw new InvalidSpec( "A filter lists at most " + max.values() + " captions." );
         }
         for ( JsonNode c : caps ) {
           if ( !c.isTextual() ) {
