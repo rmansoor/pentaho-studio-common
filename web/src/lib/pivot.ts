@@ -91,6 +91,9 @@ export interface PivotTotals {
 export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: string) => number, totals?: PivotTotals | null): PivotModel {
   const byName = new Map(spec.measures.map((m, i) => [measureName(m), { m, i }]));
 
+  // a result that was cut short can't be added up to a total either
+  const addsUp = (m: MeasureField) => !cs.truncated && (totals ? isAdditive(m, totals.meta) : m.additive === true);
+
   // ----- columns -----
   const sampleFormatted: (string | null)[] = cs.columns.map((_, c) => {
     for (const row of cs.cells) if (row[c]?.[1]) return row[c][1];
@@ -105,7 +108,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
       return mem ? captionAt(mem, lf, depthOf) : { caption: '' };
     });
     const fmt = found.m.format && found.m.format.category !== 'default' ? found.m.format : inferFormat(sampleFormatted[c]);
-    return { key: tuple.map((t) => t.u).join('|'), path, measure: found.m, measureIndex: found.i, format: fmt, ...(totals ? { additive: isAdditive(found.m, totals.meta) } : {}) };
+    return { key: tuple.map((t) => t.u).join('|'), path, measure: found.m, measureIndex: found.i, format: fmt, additive: addsUp(found.m) };
   });
 
   // ----- rows -----
@@ -232,7 +235,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
         measure: m,
         measureIndex: i,
         format: columns.find((c) => c.measureIndex === i)?.format,
-        ...(totals ? { additive: isAdditive(m, totals.meta) } : {}),
+        additive: addsUp(m),
       }));
     const base = columns.length;
     // data rows come before the grand totals, whose "sum of rows" adds up the data rows' total column
