@@ -141,6 +141,8 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
     String title = Json.text( f, "title", "document" );
 
     TableData t = table( f, params );
+    // also when an alert then stays quiet: it was decided on these rows
+    ScheduleNotes.rowsMayDiffer( varArgs, t.notice != null );
     AlertRule alert = AlertRule.parse( varArgs.get( AlertRule.JOB_PARAM ) );
     if ( alert != null ) {
       AlertRule.Outcome o = alert.evaluate( t );
@@ -155,10 +157,19 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
       varArgs.put( "_SCH_EMAIL_MESSAGE", "Alert: " + o.summary + ( msg == null || String.valueOf( msg ).isBlank() ? "" : "\n\n" + msg ) );
       LOG.info( label() + ": alert on '" + title + "' triggered (" + o.summary + ")" );
     }
+    if ( t.notice != null ) {
+      addToEmail( varArgs, t.notice );
+    }
     render( f, t, params, format(), out );
     out.flush();
     ok = true;
     LOG.info( label() + ": rendered '" + t.title + "' as " + format() + " (" + t.rows.size() + " rows)" );
+  }
+
+  /** Puts a sentence below the text of the email that goes out with a run's file. */
+  public static void addToEmail( Map<String, Object> jobParams, String sentence ) {
+    Object msg = jobParams.get( "_SCH_EMAIL_MESSAGE" );
+    jobParams.put( "_SCH_EMAIL_MESSAGE", ( msg == null || String.valueOf( msg ).isBlank() ? "" : msg + "\n\n" ) + sentence );
   }
 
   /** No output bytes (the scheduler then deletes the empty file) and no email recipients. */

@@ -22,6 +22,8 @@ Nothing here is deployed on its own: each plugin bundles it at build time.
   `SqlGuard` call them; add a function to the deny-list here and both plugins refuse it.
 - `common.ExtensionRegistrar` — registers a plugin's file extensions with the repository.
 - `common.TableBackgroundAction` — base scheduler action (alerts, PDF/CSV) for documents that run as a table.
+- `common.ScheduleNotes` — what a schedule's owner should know about its last run, kept in their user setting
+  `studio.schedule-notes`; the console's Schedules page shows it.
 - `common.ExportSupport` — body of each plugin's `POST /api/export/{pdf|csv}`.
 - `common.PluginTables` + `common.TableDataJson` — **cross-plugin table contract**: a plugin publishes a bean
   `<ext>.tableData` implementing `BiFunction<String, String, String>` (document JSON, parameter JSON → table JSON).

@@ -35,6 +35,8 @@ public class TableData {
   public String view;
   public final List<Row> rows = new ArrayList<>();
   public boolean truncated;
+  /** A sentence the reader must see with the rows, or null. */
+  public String notice;
   public byte[] chartPng;
 
   public void addRow( RowKind kind, List<String> cells, List<Object> raw ) {

@@ -47,6 +47,9 @@ public final class TableRenderer {
     String stamp = new SimpleDateFormat( "yyyy-MM-dd HH:mm" ).format( new Date() );
     doc.add( new Paragraph( ( t.subtitle == null || t.subtitle.isBlank() ? "" : t.subtitle + "  ·  " ) + "Generated " + stamp
       + ( t.truncated ? "  ·  row limit reached" : "" ), sub ) );
+    if ( t.notice != null ) {
+      doc.add( new Paragraph( t.notice, FontFactory.getFont( FontFactory.HELVETICA_BOLD, 9, Font.NORMAL, INK ) ) );
+    }
     doc.add( new Paragraph( " ", sub ) );
 
     if ( t.chartPng != null && t.chartPng.length > 0 ) {
