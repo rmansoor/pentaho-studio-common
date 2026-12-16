@@ -1,0 +1,59 @@
+import { House, PanelsTopLeft } from 'lucide-react';
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import { CONTEXT } from '../lib/api';
+
+const TEXTS = {
+  en: { label: 'Helix console', home: 'Home', open: 'Open in console' },
+  de: { label: 'Helix-Konsole', home: 'Startseite', open: 'In der Konsole öffnen' },
+};
+type Language = keyof typeof TEXTS;
+const languageOf = (locale: string): Language => (/^de\b/i.test(locale.replace('_', '-')) ? 'de' : 'en');
+
+/** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
+export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = window.location, pageTitle = document.title) {
+  const title = pageTitle.replace(/^• /, '').replace(/ [–·] (Analytics Studio|Studio \w+)$/, '').trim();
+  const qs = `url=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`;
+  return `${CONTEXT}/console/content?${qs}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
+}
+
+/**
+ * The way back to the Helix console (CWBA-387), for a Studio page that is open on its own: from a bookmark, a pasted
+ * link or "Open in new window". Shows nothing inside the console, or in any other page's frame. Every plugin's App
+ * renders it first.
+ */
+export function HelixBar() {
+  return window.parent === window ? <Bar /> : null;
+}
+
+function Bar() {
+  const [language, setLanguage] = useState<Language>(() => languageOf(navigator.language));
+  // the user's language on the server, as in the console; the browser's if it can't be read
+  useEffect(() => {
+    let on = true;
+    fetch(`${CONTEXT}/api/system/locale`, { credentials: 'same-origin' })
+      .then(async (r) => (r.ok ? (await r.text()).trim() : ''))
+      .then((locale) => {
+        if (on && /^[a-z]{2}([_-]\w+)*$/i.test(locale)) setLanguage(languageOf(locale));
+      })
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, []);
+  // the address and title change without this component knowing, so the link is set when it is used
+  const refresh = (e: SyntheticEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = consoleUrl();
+  };
+  const text = TEXTS[language];
+  const link = 'flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-ink-soft no-underline hover:bg-sunken hover:text-ink';
+  return (
+    <nav aria-label={text.label} lang={language} className="no-print flex h-8 shrink-0 items-center gap-1 border-b border-line bg-surface px-3">
+      <a href={`${CONTEXT}/console/home`} className={link}>
+        <House size={14} aria-hidden="true" /> {text.home}
+      </a>
+      <a href={consoleUrl()} onPointerDown={refresh} onFocus={refresh} onContextMenu={refresh} onClick={refresh} className={link}>
+        <PanelsTopLeft size={14} aria-hidden="true" /> {text.open}
+      </a>
+    </nav>
+  );
+}

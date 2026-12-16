@@ -36,7 +36,8 @@ mvn -s ../../maven-config/settings.xml -Dpentaho.lib=<server>/tomcat/webapps/pen
 
 ## `web/` — `@studio/common` (TypeScript source)
 
-UI kit (`components/ui`), `AppHeader`, `FileDialog`, `ScheduleDialog`, `Chart`; API/CSRF/repository helpers
+UI kit (`components/ui`), `HelixBar` (the way back to the console when a Studio page is open on its own; each plugin's
+`App` renders it first, CWBA-387), `AppHeader`, `FileDialog`, `ScheduleDialog`, `Chart`; API/CSRF/repository helpers
 (`lib/api`, `lib/repo`, `lib/route`, `lib/schedule`, ...); and the *run & display* side of each document type
 that more than one plugin needs: `analyzer/` (MDX, pivot, AnalysisView, PivotTable) and `report/`
 (reportModel, ReportView). Editors stay in their plugins.
