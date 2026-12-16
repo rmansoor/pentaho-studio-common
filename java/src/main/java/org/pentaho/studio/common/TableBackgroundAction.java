@@ -16,6 +16,7 @@ import org.pentaho.studio.util.Json;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -88,6 +89,11 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
   public void setVarArgs( Map<String, Object> args ) {
     // Keep the scheduler's own map (not a copy): its email step reads the same instance after execute().
     this.varArgs = args == null ? new HashMap<>() : args;
+  }
+
+  /** Today where the schedule runs: what dates relative to today count back from (CWBA-407). */
+  protected LocalDate today() {
+    return ScheduleClock.today( varArgs );
   }
 
   protected JsonNode file() throws Exception {
