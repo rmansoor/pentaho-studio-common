@@ -3,7 +3,7 @@ import { ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
-import { buildChart, type ChartPointRef } from '../lib/chart';
+import { buildChart, needsSums, sumsOnly, type ChartPointRef } from '../lib/chart';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
 import { PivotTable, type PivotHandlers } from './PivotTable';
@@ -70,7 +70,7 @@ export function AnalysisView({
       .map(({ c, i }) => {
         const vals = data.map((r) => r.values[i]).filter((v): v is number => v !== null);
         // the cube's grand total; only sums and counts may be added up instead (CWBA-406)
-        const total = data.length === 1 ? vals[0] ?? null : model.rows.find((r) => r.kind === 'total' && r.totalType === 'AGG')?.values[i] ?? (c.additive && vals.length ? vals.reduce((a, b) => a + b, 0) : null);
+        const total = data.length === 1 ? vals[0] ?? null : model.rows.find((r) => r.kind === 'total' && r.totalType === 'AGG')?.values[i] ?? (c.additive && !model.truncated && vals.length ? vals.reduce((a, b) => a + b, 0) : null);
         return { label: [...c.path.map((p) => p.caption), c.measure.caption].filter(Boolean).join(' · '), value: total, fmt: c.format, spark: vals };
       });
     return (
@@ -86,6 +86,9 @@ export function AnalysisView({
     );
   }
   if (isMap && mapReady !== view) return <div className="flex h-full items-center justify-center"><Spinner label="Loading map…" /></div>;
+  // a saved chart keeps its type: it says why it can't be drawn rather than show shares of a total that doesn't exist
+  const problem = sumsOnly(view, needsSums(view) ? model.columns.filter((c) => !c.key.startsWith('coltotal-') && !c.measure.hideInChart).map((c) => ({ name: c.measure.caption, adds: !!c.additive })) : []);
+  if (problem) return <div role="status" className="flex h-full items-center justify-center p-4 text-center text-sm text-ink-soft"><p className="max-w-md">{problem}</p></div>;
   const multiIdx = options.multiChartLevel ? model.rowLevels.findIndex((l) => l.level === options.multiChartLevel) : -1;
   if (multiIdx >= 0 && model.rowLevels.length > 1) {
     // Small multiples: one chart per member of the chosen row level, sharing everything else.

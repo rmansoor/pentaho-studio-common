@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newSpec } from '../analyzer/fields';
 import { withTileTotals } from '../analyzer/useAnalysis';
 import { buildPivot } from './pivot';
-import { hasCubeTotal, totalsQueries } from './totals';
+import { hasCubeTotal, isAdditive, totalsQueries } from './totals';
 import type { AnalysisSpec, CellSetJson, CubeMeta, MeasureField, OlapFilter } from './types';
 
 /*
@@ -129,7 +129,13 @@ describe('totals in the pivot', () => {
     const cs: CellSetJson = { columns: [[meas('Amount')], [meas('Average')], [meas('Buyers')]], rows: main.rows, cells: cells([1, 1, 1], [2, 2, 2], [3, 3, 3]) };
     expect(buildPivot(s2, cs, depthOf).columns.map((c) => c.additive)).toEqual([true, false, false]);
     // part of the rows: not even a sum adds up to the total
-    expect(buildPivot(s2, { ...cs, truncated: true }, depthOf).columns.map((c) => c.additive)).toEqual([false, false, false]);
+    expect(buildPivot(s2, { ...cs, truncated: true }, depthOf).truncated).toBe(true);
+  });
+
+  it('a formula that only adds and subtracts sums adds up; any other may not', () => {
+    const calc = (expression: string) => isAdditive({ id: 'c', kind: 'calc', caption: 'c', expression }, META);
+    expect(calc('([Measures].[Amount] + [Measures].[Amount]) - [Measures].[amount]')).toBe(true);
+    for (const e of ['[Measures].[Amount] / [Measures].[Amount]', '[Measures].[Amount] - [Measures].[Average]', '[Measures].[Amount] - 5', '[Measures].[Nowhere]', '']) expect(calc(e), e).toBe(false);
   });
 
   it('a file can’t say that a cube’s average adds up', () => {

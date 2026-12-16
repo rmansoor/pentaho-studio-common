@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brushedPoints, brushOption, rangePoints } from '../components/Chart';
-import { buildChart } from './chart';
+import { buildChart, chartChoices, sumsOnly } from './chart';
 import type { PivotModel } from './pivot';
 import type { AnalysisOptions } from './types';
 
@@ -48,5 +48,45 @@ describe('chart brushing (CWBA-145)', () => {
     expect(rangePoints({ areas: [{ brushType: 'lineY', coordRange: [2, 1] }] })).toEqual([1, 2].map((dataIndex) => ({ seriesIndex: 0, dataIndex })));
     expect(rangePoints({ areas: [{ brushType: 'rect', coordRange: [[0, 1], [0, 1]] }] })).toBeNull();
     expect(rangePoints({ areas: [] })).toBeNull();
+  });
+});
+
+describe('charts that add values up (CWBA-417)', () => {
+  const row = (c: string, v: number, kind = 'data') => ({ kind, ...(kind === 'total' ? { totalType: 'AGG' } : {}), headers: [member(`[M].[${c}]`, c)], values: [v] });
+  const one = (additive: boolean, o: Partial<PivotModel> = {}, total?: number) =>
+    ({ ...model, columns: [{ key: 'c0', path: [], measure: { caption: 'Margin' }, measureIndex: 0, additive }], rows: [row('EMEA', 4), row('NA', 3), ...(total === undefined ? [] : [row('', total, 'total')])], ...o }) as unknown as PivotModel;
+  const bars = (m: PivotModel) => {
+    const o = buildChart(m, 'waterfall', opts).option as unknown as { xAxis: { data: string[] }; series: { name?: string; data: unknown[] }[] };
+    return { names: o.xAxis.data, total: o.series.find((s) => s.name === 'Total')!.data.at(-1) };
+  };
+
+  it('a 100% stacked chart or a waterfall of an average says why it can’t be drawn; sums can', () => {
+    const avg = [{ name: 'Sales', adds: true }, { name: 'Margin', adds: false }, { name: 'Buyers', adds: false }];
+    expect(sumsOnly('pctColumn', avg)).toBe('A 100% stacked chart shows each part as a share of a total, and Margin and Buyers can’t be added up. Choose another chart type, or a measure that is a plain sum or count.');
+    expect(sumsOnly('waterfall', avg)).toBeNull(); // it draws Sales only
+    expect(sumsOnly('waterfall', avg.slice(1))).toContain('and Margin can’t be added up');
+    expect(sumsOnly('pctBar', avg.slice(0, 1))).toBeNull();
+    expect(sumsOnly('column', avg)).toBeNull();
+    expect(chartChoices(avg).filter((c) => c.blocked).map((c) => c.id)).toEqual(['pctColumn', 'pctBar']);
+    expect(chartChoices([]).some((c) => c.blocked)).toBe(false); // nothing chosen yet
+  });
+
+  it('a waterfall ends at the cube’s total, else at the sum, and at neither when rows are missing', () => {
+    expect(bars(one(true, {}, 8))).toEqual({ names: ['EMEA', 'NA', 'Total'], total: 8 });
+    expect(bars(one(true))).toEqual({ names: ['EMEA', 'NA', 'Total'], total: 7 });
+    expect(bars(one(true, { truncated: true })).names).toEqual(['EMEA', 'NA']);
+  });
+
+  it('pie labels give a share for a sum and the value for an average', () => {
+    const label = (additive: boolean) => ((buildChart(one(additive), 'pie', { ...opts, dataLabels: true }).option.series as { label: { formatter: unknown } }[])[0].label.formatter);
+    expect(label(true)).toBe('{b}: {d}%');
+    expect((label(false) as (p: object) => string)({ name: 'EMEA', value: 4 })).toBe('EMEA: 4');
+  });
+
+  it('a tree map box around others gives their sum only when there is one', () => {
+    const text = (additive: boolean, data: object) => ((buildChart(one(additive), 'treemap', opts).option.tooltip as { formatter: (p: object) => string }).formatter({ data }));
+    expect(text(true, { name: 'EMEA', value: 7 })).toBe('EMEA: <b>7</b>');
+    expect(text(false, { name: 'EMEA', value: 7 })).toBe('EMEA');
+    expect(text(false, { name: 'France', value: 4, rowIndex: 0 })).toBe('France: <b>4</b>');
   });
 });

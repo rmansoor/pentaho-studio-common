@@ -40,8 +40,17 @@ export const isPositional = (m: MeasureField) => m.kind === 'rank' || m.kind ===
 
 /** Whether adding up a cube measure's cells gives its total (also when limited to a period). Mondrian reports distinct counts as UNKNOWN. */
 export function isAdditive(m: MeasureField, meta: CubeMeta | undefined): boolean {
+  if (m.kind === 'calc' && !m.window) return isSumOfSums(m.expression ?? '', meta);
   const agg = meta?.measures.find((x) => x.uniqueName === m.base)?.aggregator?.toUpperCase();
   return (m.kind === 'base' || !!m.window) && (agg === 'SUM' || agg === 'COUNT');
+}
+
+/** A formula that only adds and subtracts sums and counts ([Measures].[Sales] - [Measures].[Cost]) adds up like them. */
+function isSumOfSums(expression: string, meta: CubeMeta | undefined): boolean {
+  const names = expression.match(/\[Measures\]\.\[(?:[^\]]|\]\])+\]/gi) ?? [];
+  const rest = names.reduce((s, n) => s.replace(n, ''), expression);
+  const adds = (n: string) => ['SUM', 'COUNT'].includes(meta?.measures.find((x) => x.uniqueName.toLowerCase() === n.toLowerCase())?.aggregator?.toUpperCase() ?? '');
+  return names.length > 0 && /^[\s()+-]*$/.test(rest) && names.every(adds);
 }
 
 /** Whether the row levels totalled away (or rolled up) in `rows` include any of this hierarchy's. */
