@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { olapApi } from '../lib/api';
 import { buildMdx } from '../lib/mdx';
 import { buildPivot } from '../lib/pivot';
-import { totalsQueries, type TotalsQuery } from '../lib/totals';
+import { isPositional, totalsQueries, type TotalsQuery } from '../lib/totals';
 import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter } from '../lib/types';
 import { levelIndex } from './fields';
 
@@ -32,8 +32,12 @@ const TOTALS_UNAVAILABLE = "Some totals are blank: the cube can't work them out 
 const TOTALS_ERROR = 'Some totals are blank: the cube reported an error working them out.';
 const TOTALS_CUT = 'Some totals are blank: the result is too large.';
 
-/** KPI tiles show each measure's grand total, so they ask for it even when the table doesn't show one. */
-export const withTileTotals = (spec: AnalysisSpec): AnalysisSpec => (spec.view === 'kpi' && !spec.options.grandTotalRows ? { ...spec, options: { ...spec.options, grandTotalRows: true } } : spec);
+/**
+ * KPI tiles show each measure's own total, so they ask for it even when the table shows none, or another kind ("Sum of
+ * rows"). A host that draws a spec as tiles passes it with `view: 'kpi'`.
+ */
+export const withTileTotals = (spec: AnalysisSpec): AnalysisSpec =>
+  spec.view === 'kpi' ? { ...spec, measures: spec.measures.map((m) => (isPositional(m) ? m : { ...m, totals: ['AGG'] })), options: { ...spec.options, grandTotalRows: true } } : spec;
 
 /** Kept outside the hook so react-query reuses its result while nothing changes. */
 function combineTotals(rs: UseQueryResult<CellSetJson, Error>[]) {

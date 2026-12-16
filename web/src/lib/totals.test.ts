@@ -124,11 +124,41 @@ describe('totals in the pivot', () => {
     expect(p.rows.map((r) => [r.kind, r.values[0]])).toEqual([['data', 1], ['subtotal', 10], ['data', 2], ['subtotal', 20]]);
   });
 
+  it('without a cube, adds up only what the caller says may be', () => {
+    const s2 = spec({ measures: [base('Amount', { additive: true }), base('Average', { additive: false }), base('Buyers')] });
+    const cs: CellSetJson = { columns: [[meas('Amount')], [meas('Average')], [meas('Buyers')]], rows: main.rows, cells: cells([1, 1, 1], [2, 2, 2], [3, 3, 3]) };
+    expect(buildPivot(s2, cs, depthOf).columns.map((c) => c.additive)).toEqual([true, false, false]);
+    // part of the rows: not even a sum adds up to the total
+    expect(buildPivot(s2, { ...cs, truncated: true }, depthOf).columns.map((c) => c.additive)).toEqual([false, false, false]);
+  });
+
+  it('a file can’t say that a cube’s average adds up', () => {
+    const s2 = spec({ measures: [base('Average', { additive: true })] });
+    const cs: CellSetJson = { columns: [[meas('Average')]], rows: main.rows, cells: cells([1], [2], [3]) };
+    expect(buildPivot(s2, cs, depthOf, { meta: META, queries: [], results: [] }).columns[0].additive).toBe(false);
+  });
+
+  it('asks for measures limited to a period apart, without aggregating their periods', () => {
+    const M = '[Time].[Months]';
+    const depth = (l: string) => (l === M ? 2 : depthOf(l));
+    const period = { ...members(M, '[Time]', '[Time].[2003].[1]', '[Time].[2004].[1]'), id: 'p-period' };
+    const limited = base('Amount', { kind: 'calc', expression: 'Aggregate({}, [Measures].[Amount])', window: { hierarchy: '[Time]', filter: 'p-period' } });
+    const queries = totalsQueries(spec({ rows: [years], measures: [limited, base('Average')], filters: [period] }), META, depth);
+    expect(queries.map((q) => q.rows)).toEqual(['grand', 'grand']);
+    expect(queries[0].mdx).toContain('{[Measures].[Average]} ON COLUMNS');
+    expect(queries[0].mdx).toContain('AS Aggregate([__r0])');
+    expect(queries[1].mdx).toContain('{[Measures].[__Amount]} ON COLUMNS');
+    expect(queries[1].mdx).not.toContain('[__rt]');
+  });
+
   it('marks which columns may be added up, for KPI tiles without a total, and asks for tiles’ totals', () => {
     const s2 = spec({ measures: [base('Amount'), base('Average')] });
     const cs: CellSetJson = { columns: [[meas('Amount')], [meas('Average')]], rows: main.rows, cells: cells([1, 1], [2, 2], [3, 3]) };
     expect(buildPivot(s2, cs, depthOf, { meta: META, queries: [], results: [] }).columns.map((c) => c.additive)).toEqual([true, false]);
     expect(withTileTotals(spec({ view: 'kpi' }, { grandTotalRows: false })).options.grandTotalRows).toBe(true);
+    // a tile is the measure's total, whatever totals the table shows; ranks have none
+    const tiles = withTileTotals(spec({ view: 'kpi', measures: [base('Average', { totals: ['SUM'] }), base('Amount', { kind: 'rank' })] }));
+    expect(tiles.measures.map((m) => m.totals)).toEqual([['AGG'], undefined]);
     expect(withTileTotals(spec({}, { grandTotalRows: false })).options.grandTotalRows).toBe(false);
   });
 });

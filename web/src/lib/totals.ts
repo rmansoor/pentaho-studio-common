@@ -38,10 +38,10 @@ export function defaultTotals(m: MeasureField): TotalType[] {
 /** Rank and running totals depend on a row's place among the others: no total of them means anything. */
 export const isPositional = (m: MeasureField) => m.kind === 'rank' || m.kind === 'runningSum' || m.kind === 'pctRunningSum';
 
-/** Whether adding up a cube measure's cells gives its total. Mondrian reports distinct counts as UNKNOWN. */
+/** Whether adding up a cube measure's cells gives its total (also when limited to a period). Mondrian reports distinct counts as UNKNOWN. */
 export function isAdditive(m: MeasureField, meta: CubeMeta | undefined): boolean {
   const agg = meta?.measures.find((x) => x.uniqueName === m.base)?.aggregator?.toUpperCase();
-  return m.kind === 'base' && (agg === 'SUM' || agg === 'COUNT');
+  return (m.kind === 'base' || !!m.window) && (agg === 'SUM' || agg === 'COUNT');
 }
 
 /** Whether the row levels totalled away (or rolled up) in `rows` include any of this hierarchy's. */
@@ -86,26 +86,33 @@ export function totalsQueries(spec: AnalysisSpec, meta: CubeMeta, depthOf: (leve
   const out: TotalRows[] = subtotalLevels(spec);
   if (spec.options.grandTotalRows && spec.rows.length) out.push('grand');
   if (wantsColumnTotals(spec)) out.push('data');
-  return out.flatMap((rows) => {
-    const mdx = totalsMdx(spec, meta, depthOf, rows);
-    return mdx === undefined ? [] : [{ rows, mdx }];
-  });
+  // measures limited to a period by their own formula are asked for apart from the rest: the period's filter isn't
+  // theirs to aggregate over (their formula has no answer for an aggregate of periods)
+  const limited = spec.measures.find((m) => m.window)?.window;
+  const asks: { pick: (m: MeasureField) => boolean; ignore?: string }[] = limited ? [{ pick: (m) => !m.window }, { pick: (m) => !!m.window, ignore: limited.filter }] : [{ pick: () => true }];
+  return out.flatMap((rows) =>
+    asks.flatMap(({ pick, ignore }) => {
+      const mdx = totalsMdx(spec, meta, depthOf, rows, pick, ignore);
+      return mdx === undefined ? [] : [{ rows, mdx }];
+    }),
+  );
 }
 
-/** One totals query; undefined when no measure has a total there, null when there is no way to ask for it. */
-function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string) => number, rows: TotalRows): string | null | undefined {
+/** One totals query, for the measures `pick` names and leaving the filter `ignore` to their formulas; undefined when no measure has a total there, null when there is no way to ask for it. */
+function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string) => number, rows: TotalRows, pick: (m: MeasureField) => boolean, ignore?: string): string | null | undefined {
   // order doesn't matter here, so nothing is sorted
   const plain = (l: LevelField): LevelField => ({ ...l, sort: null });
   const spec: AnalysisSpec = { ...source, rows: source.rows.map(plain), columns: source.columns.map(plain) };
   const colTotals = wantsColumnTotals(spec);
   const measures = spec.measures.filter(
-    (m) => defaultTotals(m).includes('AGG') && (hasCubeTotal(m, spec, meta, rows, rows === 'data') || (colTotals && hasCubeTotal(m, spec, meta, rows, true))),
+    (m) => pick(m) && defaultTotals(m).includes('AGG') && (hasCubeTotal(m, spec, meta, rows, rows === 'data') || (colTotals && hasCubeTotal(m, spec, meta, rows, true))),
   );
   if (!measures.length) return undefined;
 
   const hierarchies = meta.dimensions.flatMap((d) => d.hierarchies);
   const hasAll = (h: string) => hierarchies.find((x) => x.uniqueName === h)?.hasAll ?? false;
-  const filtered = (h: string) => spec.filters.some((f) => f.hierarchy === h);
+  const counted = spec.filters.filter((f) => f.id !== ignore);
+  const filtered = (h: string) => counted.some((f) => f.hierarchy === h);
   const rowGroups = groupByHierarchy(spec.rows, depthOf);
   const colGroups = groupByHierarchy(spec.columns, depthOf);
   const rowSets = rowGroups.map((g) => hierarchySet(g, spec.filters, depthOf));
@@ -143,7 +150,7 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
       const keptDepth = depthOf(k.deepest.level);
       if (keptDepth >= depthOf(g.deepest.level)) return rowSets[i];
       // filters at or above the kept level pick its members; only one below it changes what a member adds up to
-      if (!spec.filters.some((f) => f.hierarchy === g.hierarchy && depthOf(f.level) > keptDepth)) return hierarchySet(k, spec.filters, depthOf);
+      if (!counted.some((f) => f.hierarchy === g.hierarchy && depthOf(f.level) > keptDepth)) return hierarchySet(k, spec.filters, depthOf);
       withs.push(`SET ${shown} AS ${rowSets[i]}`);
       parts.push(`Intersect(Descendants(${g.hierarchy}.CurrentMember, ${g.deepest.level}), ${shown})`);
       aggregate = true;

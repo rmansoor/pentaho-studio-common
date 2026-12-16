@@ -137,6 +137,18 @@ export interface MeasureField {
   sort?: SortDir;
   totals?: TotalType[];
   hideInChart?: boolean;
+  /**
+   * For results that don't come from a cube (a chart on a dataset or model): whether this measure's values may be added
+   * up, which only the caller knows. Sums and counts may; averages, distinct counts and ratios may not. Unknown counts
+   * as no. A cube's own description decides for cube measures.
+   */
+  additive?: boolean;
+  /**
+   * A stored measure the host has limited to a period of a hierarchy the report shows (a dashboard's period, CWBA-147):
+   * its formula already counts only those periods, so a total must not be limited to them a second time (CWBA-411).
+   * `filter` is the id of the filter that picks the periods.
+   */
+  window?: { hierarchy: string; filter: string };
 }
 
 interface FilterBase {
