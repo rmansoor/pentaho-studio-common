@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { depthLookup } from '../analyzer/useAnalysis';
+import { pivotToCsv } from './export';
+import { buildPivot } from './pivot';
+import { pivotLayout } from './pivotLayout';
+import { totalsQueries } from './totals';
+import type { AnalysisSpec, CellSetJson, CubeMeta } from './types';
+
+/* CWBA-449: the server's PDF and CSV show the table on screen. PivotGoldenTest.java lays the same cases out in Java. */
+const node = (globalThis as unknown as { process: { env: Record<string, string | undefined>; cwd(): string } }).process;
+const GOLDEN = `${node.cwd()}/../java/src/test/resources/pivot-golden.json`;
+type Fs = { readFileSync(path: string, encoding: string): string; writeFileSync(path: string, text: string): void };
+interface Case {
+  name: string;
+  spec: AnalysisSpec;
+  results: CellSetJson[];
+  /** Which rows each of the other results totals. */
+  totals?: { rows: string | number }[];
+  layout?: unknown;
+  csv?: string;
+}
+
+const { readFileSync, writeFileSync } = (await import(/* @vite-ignore */ 'node:fs' as string)) as Fs;
+const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { metas: Record<string, CubeMeta>; cases: Case[] };
+
+const browser = (c: Case) => {
+  const meta = golden.metas[c.spec.cube];
+  const depthOf = depthLookup(meta);
+  const queries = totalsQueries(c.spec, meta, depthOf);
+  const model = buildPivot(c.spec, c.results[0], depthOf, { meta, queries, results: c.results.slice(1) });
+  return { totals: queries.map(({ rows }) => ({ rows })), layout: JSON.parse(JSON.stringify(pivotLayout(model, c.spec.options.emptyCellText))) as unknown, csv: pivotToCsv(model) };
+};
+
+if (node.env.UPDATE_GOLDEN) {
+  for (const c of golden.cases) Object.assign(c, browser(c));
+  writeFileSync(GOLDEN, JSON.stringify(golden, null, 2) + '\n');
+}
+
+for (const c of golden.cases) {
+  it(c.name, () => {
+    expect(browser(c)).toEqual({ totals: c.totals, layout: c.layout, csv: c.csv });
+    if (c.totals!.length) expect(c.results).toHaveLength(c.totals!.length + 1);
+  });
+}

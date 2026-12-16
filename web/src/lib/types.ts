@@ -221,6 +221,9 @@ export interface AnalysisOptions {
   palette: string;
   emptyCellText: string;
   autoRefresh: boolean;
+  /** Paper of the server's PDF (CWBA-449); A4, and landscape from six columns, unless chosen. */
+  paper?: 'a4' | 'letter' | 'a3';
+  orientation?: 'auto' | 'portrait' | 'landscape';
   scheduleFormat?: ScheduleFormat;
 }
 
@@ -243,6 +246,7 @@ export interface AnalysisSpec {
     build?: number;
     mdx: string;
     totalsMdx?: string | null;
+    totals?: { rows: number | 'grand' | 'data'; mdx: string | null }[];
     measureCaptions: Record<string, string>;
     filterText?: string;
     filterParts?: { param?: string; text: string }[];

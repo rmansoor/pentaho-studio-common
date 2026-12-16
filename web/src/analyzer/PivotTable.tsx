@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowRight } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import { conditionalStyle, formatNumber } from '../lib/format';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
+import { cellStyle, cellText, headerSpans, labelSpans, measureHeading, showsMeasures } from '../lib/pivotLayout';
 import type { LevelField, MeasureField } from '../lib/types';
 
 export interface PivotHandlers {
@@ -14,42 +14,10 @@ export interface PivotHandlers {
 }
 
 export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: PivotModel; emptyText?: string; compact?: boolean } & PivotHandlers) {
-  const nColLevels = model.columnLevels.length;
-  const multiMeasure = new Set(model.columns.map((c) => c.measureIndex)).size > 1 || nColLevels === 0;
-  const headerRows = nColLevels + (multiMeasure ? 1 : 0) || 1;
-
-  // column header spans: for level k, consecutive columns sharing path[0..k] merge
-  const colSpans: { caption: string; span: number; cell?: PivotHeaderCell }[][] = [];
-  for (let k = 0; k < nColLevels; k++) {
-    const row: { caption: string; span: number; cell?: PivotHeaderCell }[] = [];
-    model.columns.forEach((c, i) => {
-      const prev = i > 0 ? model.columns[i - 1] : null;
-      const same = prev && c.path.slice(0, k + 1).every((p, j) => p.caption === prev.path[j]?.caption) && !c.key.startsWith('coltotal-') === !prev.key.startsWith('coltotal-');
-      if (same) row[row.length - 1].span++;
-      else row.push({ caption: c.path[k]?.caption ?? '', span: 1, cell: c.path[k]?.member ? { caption: c.path[k].caption, member: c.path[k].member, level: model.columnLevels[k] } : undefined });
-    });
-    colSpans.push(row);
-  }
-
-  // row header spans: data rows only merge with data rows
-  const rowSpan: number[][] = model.rows.map(() => model.rowLevels.map(() => 1));
-  for (let k = 0; k < model.rowLevels.length; k++) {
-    let start = 0;
-    for (let r = 1; r <= model.rows.length; r++) {
-      const cur = model.rows[r];
-      const ref = model.rows[start];
-      const same =
-        cur &&
-        cur.kind === 'data' &&
-        ref.kind === 'data' &&
-        k < model.rowLevels.length - 1 &&
-        cur.headers.slice(0, k + 1).every((x, j) => x.caption === ref.headers[j].caption);
-      if (same) {
-        rowSpan[start][k]++;
-        rowSpan[r][k] = 0;
-      } else start = r;
-    }
-  }
+  const multiMeasure = showsMeasures(model);
+  const headerRows = model.columnLevels.length + (multiMeasure ? 1 : 0);
+  const colSpans = headerSpans(model);
+  const rowSpan = labelSpans(model);
 
   const pad = compact ? 'text-xs' : 'text-[13px]';
   return (
@@ -95,7 +63,7 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                       onClick={(e) => h.onMeasureMenu?.(c.measure, e)}
                     >
                       <span className="inline-flex items-center gap-1">
-                        {c.key.startsWith('coltotal-') ? `${c.measure.caption} total` : c.measure.caption}
+                        {measureHeading(c)}
                         {c.measure.sort === 'ASC' && <ArrowUp size={12} />}
                         {c.measure.sort === 'DESC' && <ArrowDown size={12} />}
                       </span>
@@ -143,10 +111,8 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
             {row.values.map((v, c) => {
               const col = model.columns[c];
               if (!col) return null;
-              const st = row.kind === 'data' ? conditionalStyle(col.measure.conditional, v, model.stats[c]?.min ?? 0, model.stats[c]?.max ?? 0) : {};
-              const text =
-                // a total that doesn't exist (a rank's, say) is blank, not the text for an empty cell
-                v === null ? (row.kind === 'data' && !col.key.startsWith('coltotal-') ? emptyText : '') : row.kind === 'data' && row.formatted[c] && !(col.measure.format && col.measure.format.category !== 'default') ? row.formatted[c]! : formatNumber(v, col.format);
+              const st = cellStyle(model, row, c);
+              const text = cellText(model, row, c, emptyText);
               return (
                 <td
                   key={c}

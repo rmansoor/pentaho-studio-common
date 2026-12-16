@@ -7,7 +7,6 @@ import com.lowagie.text.FontFactory;
 import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
-import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
@@ -19,7 +18,9 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /** Writes a TableData as PDF (OpenPDF, shipped with Pentaho Server) or CSV. */
 public final class TableRenderer {
@@ -34,8 +35,7 @@ public final class TableRenderer {
   }
 
   public static void pdf( TableData t, OutputStream out ) throws Exception {
-    int n = Math.max( 1, t.headers.size() );
-    Document doc = new Document( n > 5 ? PageSize.A4.rotate() : PageSize.A4, 32, 32, 32, 32 );
+    Document doc = new Document( page( t ), 32, 32, 32, 32 );
     PdfWriter.getInstance( doc, out );
     doc.addTitle( t.title );
     doc.addCreator( "Pentaho Analytics Studio" );
@@ -43,10 +43,10 @@ public final class TableRenderer {
 
     Font title = FontFactory.getFont( FontFactory.HELVETICA_BOLD, 16, Font.NORMAL, INK );
     Font sub = FontFactory.getFont( FontFactory.HELVETICA, 9, Font.NORMAL, SOFT );
-    doc.add( new Paragraph( t.title, title ) );
+    doc.add( new Paragraph( PdfText.phrase( t.title, title ) ) );
     String stamp = new SimpleDateFormat( "yyyy-MM-dd HH:mm" ).format( new Date() );
-    doc.add( new Paragraph( ( t.subtitle == null || t.subtitle.isBlank() ? "" : t.subtitle + "  ·  " ) + "Generated " + stamp
-      + ( t.truncated ? "  ·  row limit reached" : "" ), sub ) );
+    doc.add( new Paragraph( PdfText.phrase( ( t.subtitle == null || t.subtitle.isBlank() ? "" : t.subtitle + "  ·  " ) + "Generated " + stamp
+      + ( t.truncated ? "  ·  row limit reached" : "" ), sub ) ) );
     if ( t.notice != null ) {
       doc.add( new Paragraph( t.notice, FontFactory.getFont( FontFactory.HELVETICA_BOLD, 9, Font.NORMAL, INK ) ) );
     }
@@ -65,8 +65,18 @@ public final class TableRenderer {
     doc.close();
   }
 
+  private static Rectangle page( TableData t ) {
+    Rectangle paper = "letter".equals( t.paper ) ? PageSize.LETTER : "a3".equals( t.paper ) ? PageSize.A3 : PageSize.A4;
+    int columns = t.pivot == null ? t.headers.size() : t.pivot.labels.size() + t.pivot.names.size();
+    boolean wide = "landscape".equals( t.orientation ) || !"portrait".equals( t.orientation ) && columns > 5;
+    return wide ? paper.rotate() : paper;
+  }
+
   /** The data table as a PDF element; rows past {@code maxRows} are summarized in a final line. */
   public static PdfPTable table( TableData t, int maxRows, float size ) {
+    if ( t.pivot != null ) {
+      return PivotPdf.table( t.pivot, maxRows, size );
+    }
     int n = Math.max( 1, t.headers.size() );
     Font head = FontFactory.getFont( FontFactory.HELVETICA_BOLD, size, Font.NORMAL, INK );
     Font body = FontFactory.getFont( FontFactory.HELVETICA, size, Font.NORMAL, INK );
@@ -121,7 +131,7 @@ public final class TableRenderer {
   }
 
   public static PdfPCell cell( String text, Font f, Color bg ) {
-    PdfPCell c = new PdfPCell( new Phrase( text, f ) );
+    PdfPCell c = new PdfPCell( PdfText.phrase( text, f ) );
     c.setPadding( 3.5f );
     c.setBorder( Rectangle.BOTTOM );
     c.setBorderColor( LINE );
@@ -134,6 +144,11 @@ public final class TableRenderer {
   public static void csv( TableData t, OutputStream out ) throws Exception {
     Writer w = new OutputStreamWriter( out, StandardCharsets.UTF_8 );
     w.write( '﻿' ); // BOM so Excel detects UTF-8
+    if ( t.pivot != null ) {
+      pivot( t.pivot, w );
+      w.flush();
+      return;
+    }
     w.write( line( t.headers.toArray() ) );
     for ( TableData.Row r : t.rows ) {
       if ( r.kind == TableData.RowKind.GROUP ) {
@@ -147,6 +162,20 @@ public final class TableRenderer {
       w.write( line( vals ) );
     }
     w.flush();
+  }
+
+  /** The same lines as a CSV downloaded from the screen (pivotToCsv in export.ts). */
+  private static void pivot( PivotLayout p, Writer w ) throws java.io.IOException {
+    List<Object> vals = new ArrayList<>( p.labels );
+    vals.addAll( p.names );
+    w.write( line( vals.toArray() ) );
+    for ( PivotLayout.Row r : p.rows ) {
+      vals = new ArrayList<>( r.labels );
+      for ( PivotLayout.Cell c : r.cells ) {
+        vals.add( c.value == null ? null : CellFormats.plain( c.value ) );
+      }
+      w.write( line( vals.toArray() ) );
+    }
   }
 
   private static String line( Object[] vals ) {

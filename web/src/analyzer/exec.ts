@@ -1,5 +1,5 @@
 import { buildMdx, measureName } from '../lib/mdx';
-import { hasCubeTotal } from '../lib/totals';
+import { hasCubeTotal, totalsQueries, wantsTotals, type TotalsQuery } from '../lib/totals';
 import type { AnalysisSpec, CubeMeta, MeasureField, OlapFilter, ParamValue } from '../lib/types';
 import { describeFilter } from './describe';
 import { depthLookup } from './useAnalysis';
@@ -26,6 +26,8 @@ export interface AnalysisExec {
   build: number;
   mdx: string;
   totalsMdx: string | null;
+  /** The queries for the table's subtotals, grand totals and total columns, as on screen (CWBA-449); left out without them. */
+  totals?: TotalsQuery[];
   measureCaptions: Record<string, string>;
   filterText: string;
   filterParts: { param?: string; text: string }[];
@@ -81,6 +83,7 @@ export function analysisExec(spec: AnalysisSpec, meta: CubeMeta, bindings: Level
     s.options.grandTotalRows && s.rows.length
       ? buildMdx({ ...s, rows: [], measures: s.measures.map((m) => ({ ...totalled(m, s, meta), sort: null })) }, meta.cube, depthOf, meta, s.rows).mdx
       : null;
+  const totals = wantsTotals(s) ? totalsQueries(s, meta, depthOf) : null;
   const measureCaptions = Object.fromEntries(s.measures.map((m) => [measureName(m), m.caption]));
   const caption = (u: string) => meta.measures.find((m) => m.uniqueName === u)?.caption ?? u;
   const filterParts = s.filters.map((f) => ({ ...(f.kind === 'members' && f.param ? { param: f.param } : {}), text: describeFilter(f, caption) }));
@@ -91,5 +94,5 @@ export function analysisExec(spec: AnalysisSpec, meta: CubeMeta, bindings: Level
     ...bindings.map((b) => ({ name: b.param, label: b.label, level: b.level, hierarchy: b.hierarchy, values: b.values, allowAll: true })),
   ];
   const dates = s.filters.filter((f) => f.kind === 'relativeDate');
-  return { build: QUERY_BUILD, mdx, totalsMdx, measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params, ...(dates.length ? { dates } : {}) };
+  return { build: QUERY_BUILD, mdx, totalsMdx, ...(totals ? { totals } : {}), measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params, ...(dates.length ? { dates } : {}) };
 }

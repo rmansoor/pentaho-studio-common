@@ -3,6 +3,7 @@ package org.pentaho.studio.common;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.pentaho.studio.render.PivotLayout;
 import org.pentaho.studio.render.TableData;
 import org.pentaho.studio.util.Json;
 
@@ -35,6 +36,9 @@ public final class TableDataJson {
     if ( t.chartPng != null ) {
       o.put( "chartPng", Base64.getEncoder().encodeToString( t.chartPng ) );
     }
+    if ( t.pivot != null ) {
+      o.set( "pivot", Json.MAPPER.valueToTree( t.pivot ) );
+    }
     ArrayNode rows = o.putArray( "rows" );
     for ( TableData.Row r : t.rows ) {
       ObjectNode row = rows.addObject();
@@ -63,6 +67,9 @@ public final class TableDataJson {
     String png = Json.text( o, "chartPng", null );
     if ( png != null ) {
       t.chartPng = Base64.getDecoder().decode( png );
+    }
+    if ( o.path( "pivot" ).isObject() ) {
+      t.pivot = Json.MAPPER.convertValue( o.path( "pivot" ), PivotLayout.class );
     }
     for ( JsonNode r : o.path( "rows" ) ) {
       List<String> cells = new ArrayList<>();

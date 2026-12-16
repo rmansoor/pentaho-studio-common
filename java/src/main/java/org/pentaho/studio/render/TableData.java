@@ -38,6 +38,11 @@ public class TableData {
   /** A sentence the reader must see with the rows, or null. */
   public String notice;
   public byte[] chartPng;
+  /** Analyses: the table as the screen shows it; null when only the rows above are known. */
+  public PivotLayout pivot;
+  /** The PDF's paper (a4, letter or a3) and orientation (auto, portrait or landscape); null for the usual ones. */
+  public String paper;
+  public String orientation;
 
   public void addRow( RowKind kind, List<String> cells, List<Object> raw ) {
     rows.add( new Row( kind, cells, raw ) );
