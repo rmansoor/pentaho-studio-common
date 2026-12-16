@@ -16,7 +16,14 @@ export interface ExecParam {
   allowAll?: boolean;
 }
 
+/**
+ * Says how a saved query was built. Raise it here and in MdxBuilder.java (BUILD) when the same definition can give other
+ * rows than before. The server warns about a stored query from another build only if its rows can differ (CWBA-446).
+ */
+export const QUERY_BUILD = 1;
+
 export interface AnalysisExec {
+  build: number;
   mdx: string;
   totalsMdx: string | null;
   measureCaptions: Record<string, string>;
@@ -84,5 +91,5 @@ export function analysisExec(spec: AnalysisSpec, meta: CubeMeta, bindings: Level
     ...bindings.map((b) => ({ name: b.param, label: b.label, level: b.level, hierarchy: b.hierarchy, values: b.values, allowAll: true })),
   ];
   const dates = s.filters.filter((f) => f.kind === 'relativeDate');
-  return { mdx, totalsMdx, measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params, ...(dates.length ? { dates } : {}) };
+  return { build: QUERY_BUILD, mdx, totalsMdx, measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params, ...(dates.length ? { dates } : {}) };
 }

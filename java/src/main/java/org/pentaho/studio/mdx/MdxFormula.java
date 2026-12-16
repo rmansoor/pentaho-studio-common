@@ -23,11 +23,15 @@ public final class MdxFormula {
 
   /** Throws with the reason the text isn't a single expression. */
   public static void check( String formula ) throws InvalidSpec {
+    check( formula, AnalysisCheck.Limits.CHART.expression() );
+  }
+
+  static void check( String formula, int longest ) throws InvalidSpec {
     String f = formula == null ? "" : formula;
     if ( f.isBlank() ) {
       throw new InvalidSpec( "A calculated measure needs a formula." );
     }
-    if ( f.length() > AnalysisCheck.MAX_EXPRESSION ) {
+    if ( f.length() > longest ) {
       throw new InvalidSpec( "A calculated measure's formula is too long." );
     }
     // markers are the server's own; no comment opener or closer may appear anywhere, even inside a name or a string
