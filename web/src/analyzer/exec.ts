@@ -23,6 +23,8 @@ export interface AnalysisExec {
   filterText: string;
   filterParts: { param?: string; text: string }[];
   params: ExecParam[];
+  /** The filters relative to today: a scheduled run finds their dates in the query by these, and moves them. */
+  dates?: Extract<OlapFilter, { kind: 'relativeDate' }>[];
 }
 
 /** A dashboard parameter bound to a level of this analysis. */
@@ -81,5 +83,6 @@ export function analysisExec(spec: AnalysisSpec, meta: CubeMeta, bindings: Level
     ),
     ...bindings.map((b) => ({ name: b.param, label: b.label, level: b.level, hierarchy: b.hierarchy, values: b.values, allowAll: true })),
   ];
-  return { mdx, totalsMdx, measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params };
+  const dates = s.filters.filter((f) => f.kind === 'relativeDate');
+  return { mdx, totalsMdx, measureCaptions, filterText: filterParts.map((p) => p.text).join('; '), filterParts, params, ...(dates.length ? { dates } : {}) };
 }

@@ -245,6 +245,7 @@ export interface AnalysisSpec {
     filterText?: string;
     filterParts?: { param?: string; text: string }[];
     params?: { name: string; label: string; level: string; hierarchy: string; values: ParamValue[]; allowAll?: boolean }[];
+    dates?: Extract<OlapFilter, { kind: 'relativeDate' }>[];
   };
 }
 
