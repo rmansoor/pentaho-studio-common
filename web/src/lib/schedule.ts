@@ -154,10 +154,13 @@ export async function createSchedule(body: unknown): Promise<string> {
   return text; // job id
 }
 
-/** Downloads a server-rendered export (PDF/CSV) of a Studio document. */
-export async function serverExport(format: 'pdf' | 'csv', file: { kind: FileKind }, fileName: string, chartPng?: string | null) {
+/**
+ * Downloads a server-rendered export (PDF/CSV) of a Studio document.
+ * @param choices the viewer's prompt choices by filter id (CWBA-408), which the server checks; [] means All
+ */
+export async function serverExport(format: 'pdf' | 'csv', file: { kind: FileKind }, fileName: string, chartPng?: string | null, choices?: Record<string, ParamValue[]>) {
   const res = await send('POST', `${pluginApi(file.kind)}/export/${format}`, {
-    body: JSON.stringify({ file, chartPng: chartPng ?? null }),
+    body: JSON.stringify({ file, chartPng: chartPng ?? null, ...(choices && Object.keys(choices).length ? { choices } : {}) }),
     headers: { 'Content-Type': 'application/json' },
   });
   if (!res.ok) {
