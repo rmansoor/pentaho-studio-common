@@ -2,7 +2,8 @@ import type { EChartsOption } from 'echarts';
 import { formatNumber } from './format';
 import type { PivotModel, PivotRow } from './pivot';
 import { getMapNames, toMapName, toUsStateName } from './geo';
-import type { AnalysisOptions, ChartType } from './types';
+import { isAdditive } from './totals';
+import type { AnalysisOptions, AnalysisSpec, ChartType, CubeMeta } from './types';
 
 /**
  * How a chart can be brushed (CWBA-145): a range along the category axis ('x', or 'y' for horizontal bars), or a
@@ -50,6 +51,37 @@ export const CHART_TYPES: ChartTypeInfo[] = [
   { id: 'gauge', label: 'Gauge', group: 'Other' },
   { id: 'kpi', label: 'KPI tiles', group: 'Other' },
 ];
+
+// ---------- charts that add values up (CWBA-417) ----------
+
+/** Shares of 100% and running totals add a measure's values up, so they only work for sums and counts. */
+export const needsSums = (type: ChartType): boolean => type === 'pctColumn' || type === 'pctBar' || type === 'waterfall';
+
+/** A measure as a chart picker knows it: its name, and whether its values may be added up. */
+export interface ChartMeasure {
+  name: string;
+  adds: boolean;
+}
+
+/** Beside a chart type that can't show the chosen measures, where the person picks it. */
+export const NEEDS_SUMS_HINT = 'needs a sum or count';
+
+/** Why this chart can't show these measures, in plain words, or null. A waterfall draws only the first one. */
+export function sumsOnly(type: ChartType, measures: ChartMeasure[]): string | null {
+  if (!needsSums(type)) return null;
+  const names = [...new Set((type === 'waterfall' ? measures.slice(0, 1) : measures).filter((m) => !m.adds).map((m) => m.name))];
+  if (!names.length) return null;
+  const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const chart = type === 'waterfall' ? 'A waterfall chart adds its bars up to a total' : 'A 100% stacked chart shows each part as a share of a total';
+  return `${chart}, and ${what} can’t be added up. Choose another chart type, or a measure that is a plain sum or count.`;
+}
+
+/** The measures a cube chart draws, for {@link sumsOnly} and {@link chartChoices}; none until the cube is known. */
+export const chartMeasures = (spec: Pick<AnalysisSpec, 'measures'>, meta: CubeMeta | undefined): ChartMeasure[] =>
+  meta ? spec.measures.filter((m) => !m.hideInChart).map((m) => ({ name: m.caption, adds: isAdditive(m, meta) })) : [];
+
+/** The chart types as a picker offers them: one that can't show these measures says so and can't be picked. */
+export const chartChoices = (measures: ChartMeasure[]): (ChartTypeInfo & { blocked: boolean })[] => CHART_TYPES.map((c) => ({ ...c, blocked: !!sumsOnly(c.id, measures) }));
 
 /** What the chart's data points map back to, for drill / content-linking. */
 export interface ChartPointRef {
@@ -193,6 +225,8 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
     case 'waterfall': {
       const x = cols[0];
       const vals = rows.map((r) => (x ? val(r.row, x.index) ?? 0 : 0));
+      // the cube's own total when the result has one; the bars' sum only when every row is there
+      const given = x ? model.rows.find((r) => r.kind === 'total' && r.totalType === 'AGG')?.values[x.index] ?? null : null;
       let run = 0;
       const helper: number[] = [];
       const up: (number | string)[] = [];
@@ -203,19 +237,21 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         down.push(v < 0 ? -v : '-');
         run += v;
       });
+      const total = given ?? (model.truncated ? null : run);
+      const withTotal = <T,>(bars: T[], last: T) => (total === null ? bars : [...bars, last]);
       return {
         option: {
           ...base,
           legend: { show: false },
           tooltip: { trigger: 'axis', confine: true, valueFormatter: (v) => (typeof v === 'number' ? fmt(v) : '') },
           grid,
-          xAxis: { type: 'category', data: [...categories, 'Total'], axisLabel: { color: textColor } },
+          xAxis: { type: 'category', data: withTotal(categories, 'Total'), axisLabel: { color: textColor } },
           yAxis: { type: 'value', axisLabel: { color: textColor } },
           series: [
-            { type: 'bar', stack: 'w', itemStyle: { color: 'transparent' }, data: [...helper, 0], silent: true },
-            { name: 'Increase', type: 'bar', stack: 'w', data: [...up, '-'], itemStyle: { color: '#2e9d57' }, label: labelOpt() },
-            { name: 'Decrease', type: 'bar', stack: 'w', data: [...down, '-'], itemStyle: { color: '#d14343' }, label: labelOpt() },
-            { name: 'Total', type: 'bar', stack: 'w', data: [...vals.map(() => '-'), run], itemStyle: { color: palette[0] } },
+            { type: 'bar', stack: 'w', itemStyle: { color: 'transparent' }, data: withTotal(helper, 0), silent: true },
+            { name: 'Increase', type: 'bar', stack: 'w', data: withTotal(up, '-'), itemStyle: { color: '#2e9d57' }, label: labelOpt() },
+            { name: 'Decrease', type: 'bar', stack: 'w', data: withTotal(down, '-'), itemStyle: { color: '#d14343' }, label: labelOpt() },
+            { name: 'Total', type: 'bar', stack: 'w', data: withTotal(vals.map((): number | string => '-'), total ?? '-'), itemStyle: { color: palette[0] } },
           ] as EChartsOption['series'],
         },
         resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows[p.dataIndex]?.index ?? null : null, columnIndex: x?.index ?? null }),
@@ -234,7 +270,8 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
               radius: type === 'donut' ? ['45%', '72%'] : '72%',
               center: [opts.legend === 'right' ? '42%' : '50%', '50%'],
               data,
-              label: { show: true, color: textColor, formatter: opts.dataLabels ? '{b}: {d}%' : '{b}' },
+              // a slice's percentage is its share of the sum, which an average or a ratio doesn't have: its value instead
+              label: { show: true, color: textColor, formatter: !opts.dataLabels ? '{b}' : x?.c.additive ? '{b}: {d}%' : (p: { name: string; value: unknown }) => `${p.name}: ${typeof p.value === 'number' ? fmt(p.value) : '—'}` },
               itemStyle: { borderColor: dark ? '#161a22' : '#fff', borderWidth: 1 },
             };
       return {
@@ -353,12 +390,18 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
           level = node.children ?? [];
         });
       });
+      // a box or ring around others is their sum: without one, it gives its name only
+      const nodeText = (p: unknown) => {
+        const d = (p as { data?: Partial<Node> }).data;
+        if (!d?.name) return '';
+        return d.rowIndex === undefined && !x?.c.additive ? d.name : `${d.name}: <b>${fmt(d.value ?? 0)}</b>`;
+      };
       const series =
         type === 'treemap'
           ? { type: 'treemap', data: root, roam: false, breadcrumb: { show: true }, label: { show: true }, upperLabel: { show: true, height: 20 }, levels: [{ itemStyle: { gapWidth: 2 } }, { itemStyle: { gapWidth: 1 }, colorSaturation: [0.35, 0.6] }] }
           : { type: 'sunburst', data: root, radius: ['12%', '90%'], label: { rotate: 'radial', color: textColor }, itemStyle: { borderColor: dark ? '#161a22' : '#fff' } };
       return {
-        option: { ...base, legend: { show: false }, tooltip: { trigger: 'item', confine: true, valueFormatter: (v) => (typeof v === 'number' ? fmt(v) : '') }, series: [series] as EChartsOption['series'] },
+        option: { ...base, legend: { show: false }, tooltip: { trigger: 'item', confine: true, formatter: nodeText }, series: [series] as EChartsOption['series'] },
         resolve: (p) => ({ rowIndex: (p.data as Node | undefined)?.rowIndex ?? null, columnIndex: x?.index ?? null }),
       };
     }

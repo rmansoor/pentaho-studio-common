@@ -35,6 +35,8 @@ export interface PivotModel {
   stats: { min: number; max: number }[]; // per column over data rows
   rowCount: number;
   colCount: number;
+  /** The result was cut short: the rows here aren't all there are, so adding them up isn't a total. */
+  truncated?: boolean;
 }
 
 /** Re-exported: the pivot's callers read a measure's default totals from here. */
@@ -91,8 +93,7 @@ export interface PivotTotals {
 export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: string) => number, totals?: PivotTotals | null): PivotModel {
   const byName = new Map(spec.measures.map((m, i) => [measureName(m), { m, i }]));
 
-  // a result that was cut short can't be added up to a total either
-  const addsUp = (m: MeasureField) => !cs.truncated && (totals ? isAdditive(m, totals.meta) : m.additive === true);
+  const addsUp = (m: MeasureField) => (totals ? isAdditive(m, totals.meta) : m.additive === true);
 
   // ----- columns -----
   const sampleFormatted: (string | null)[] = cs.columns.map((_, c) => {
@@ -278,5 +279,6 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
     stats,
     rowCount: tuples.length,
     colCount: cs.columns.length,
+    ...(cs.truncated ? { truncated: true } : {}),
   };
 }
