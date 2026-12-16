@@ -146,9 +146,10 @@ export interface MeasureField {
   /**
    * A stored measure the host has limited to a period of a hierarchy the report shows (a dashboard's period, CWBA-147):
    * its formula already counts only those periods, so a total must not be limited to them a second time (CWBA-411).
-   * `filter` is the id of the filter that picks the periods.
+   * `filter` is the id of the filter that picks the periods, `set` the periods as MDX: what a ranking or a saved total
+   * counts (CWBA-409).
    */
-  window?: { hierarchy: string; filter: string };
+  window?: { hierarchy: string; filter: string; set?: string };
 }
 
 interface FilterBase {

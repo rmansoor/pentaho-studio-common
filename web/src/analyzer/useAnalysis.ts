@@ -63,7 +63,7 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
   const built = useMemo(() => {
     if (!effective || !meta || effective.measures.length === 0) return { mdx: null as string | null, error: null as Error | null };
     try {
-      return { mdx: buildMdx(effective, meta.cube, depthOf).mdx, error: null };
+      return { mdx: buildMdx(effective, meta.cube, depthOf, meta).mdx, error: null };
     } catch (e) {
       return { mdx: null, error: e as Error };
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMdx, drillThroughMdx, formatDatePattern, mdxNumber, relativeDateSet, scenarioRefs, splitUniqueName, withScenarioRefs } from './mdx';
 import { buildPivot, type PivotTotals } from './pivot';
-import type { AnalysisSpec, CellSetJson } from './types';
+import type { AnalysisSpec, CellSetJson, OlapFilter } from './types';
 import { buildScheduleRequest, cronFor } from './schedule';
 
 const depth: Record<string, number> = {
@@ -85,6 +85,30 @@ describe('buildMdx', () => {
     const s = base();
     s.filters = [{ id: 'f', kind: 'measure', measure: '[Measures].[Sales]', op: 'GT', values: [Number('1) ON 0')], level: '[Markets].[Territory]', hierarchy: '[Markets]', caption: 'T' }];
     expect(() => buildMdx(s, 'SteelWheelsSales', depthOf)).toThrow();
+  });
+});
+
+describe('filter order (CWBA-409)', () => {
+  const M = { level: '[Markets].[Country]', hierarchy: '[Markets]', caption: 'Country' };
+  const filters: OlapFilter[] = [
+    { id: 'a', kind: 'topN', mode: 'top', count: 5, measure: '[Measures].[Sales]', ...M },
+    { id: 'b', kind: 'topN', mode: 'top', count: 10, measure: '[Measures].[Quantity]', ...M },
+    { id: 'c', kind: 'measure', op: 'GT', values: [100], measure: '[Measures].[Sales]', ...M },
+    { id: 'd', kind: 'lastN', from: 'last', count: 3, measure: '[Measures].[Sales]', ...M },
+    { id: 'e', kind: 'contains', text: 'a', ...M },
+  ];
+  const mdx = (fs: OlapFilter[]) => buildMdx({ ...base(), rows: [M], filters: fs }, 'SteelWheelsSales', depthOf).mdx;
+  const orders = (of: OlapFilter[]): OlapFilter[][] => (of.length ? of.flatMap((f, i) => orders(of.filter((_, j) => j !== i)).map((rest) => [f, ...rest])) : [[]]);
+
+  it('is text, last N, conditions, then top N from the largest, however they were added', () => {
+    expect(mdx(filters)).toContain('TopCount(TopCount(Filter(Tail(Filter(Filter([Markets].[Country].Members, InStr([Markets].CurrentMember.Caption, "a") > 0), NOT IsEmpty([Measures].[Sales])), 3), [Measures].[Sales] > 100), 10, [Measures].[Quantity]), 5, [Measures].[Sales])');
+    expect(new Set(orders(filters).map(mdx)).size).toBe(1);
+  });
+
+  it('a ranking with nothing beside it is the plain one Mondrian can hand to the database', () => {
+    const text = mdx([filters[0]]);
+    expect(text).toContain('TopCount([Markets].[Country].Members, 5, [Measures].[Sales])');
+    expect(text).not.toContain('WITH');
   });
 });
 

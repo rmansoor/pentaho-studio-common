@@ -1,5 +1,6 @@
 import { buildMdx, measureName } from '../lib/mdx';
-import type { AnalysisSpec, CubeMeta, OlapFilter, ParamValue } from '../lib/types';
+import { hasCubeTotal } from '../lib/totals';
+import type { AnalysisSpec, CubeMeta, MeasureField, OlapFilter, ParamValue } from '../lib/types';
 import { describeFilter } from './describe';
 import { depthLookup } from './useAnalysis';
 
@@ -35,6 +36,16 @@ export interface LevelBinding {
 }
 
 /**
+ * A measure in the grand total query (CWBA-409), where the rows' filters are in WHERE and their hierarchies have no
+ * current member. One limited to a period counts its periods outright, and one without a total (a rank, or a change
+ * between the rows' periods) is empty: asking Mondrian for it would fail the whole query.
+ */
+function totalled(m: MeasureField, s: AnalysisSpec, meta: CubeMeta): MeasureField {
+  if (m.window?.set && s.rows.some((l) => l.hierarchy === m.window!.hierarchy)) return { ...m, expression: `Aggregate(${m.window.set}, ${m.base})` };
+  return hasCubeTotal(m, s, meta, 'grand', false) ? m : { ...m, kind: 'calc', expression: 'NULL' };
+}
+
+/**
  * Execution snapshot saved with an analysis (and, with dashboard bindings, inside a dashboard) so
  * the server can run it without a browser. Every member-list filter becomes an overridable
  * parameter: its member set is wrapped in a marker the server fills with per-schedule values.
@@ -56,10 +67,10 @@ export function analysisExec(spec: AnalysisSpec, meta: CubeMeta, bindings: Level
     param: b.param,
   }));
   const s: AnalysisSpec = { ...spec, filters: [...own, ...extra] };
-  const mdx = buildMdx(s, meta.cube, depthOf).mdx;
+  const mdx = buildMdx(s, meta.cube, depthOf, meta).mdx;
   const totalsMdx =
     s.options.grandTotalRows && s.rows.length
-      ? buildMdx({ ...s, rows: [], measures: s.measures.map((m) => ({ ...m, sort: null })) }, meta.cube, depthOf).mdx
+      ? buildMdx({ ...s, rows: [], measures: s.measures.map((m) => ({ ...totalled(m, s, meta), sort: null })) }, meta.cube, depthOf, meta, s.rows).mdx
       : null;
   const measureCaptions = Object.fromEntries(s.measures.map((m) => [measureName(m), m.caption]));
   const caption = (u: string) => meta.measures.find((m) => m.uniqueName === u)?.caption ?? u;
