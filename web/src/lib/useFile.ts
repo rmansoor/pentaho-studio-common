@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/ui';
 import { useHistory } from './history';
-import { readJsonFile, saveFile } from './repo';
+import { readJsonFile, saveFile, setPageKind } from './repo';
 import { setRouteToFile } from './route';
 import { EXT, type AnySpec, type FileKind } from './types';
+
+/** Why a document that was opened without its query can't be saved. */
+export const QUERY_HIDDEN = 'This report runs a query that isn’t shown to you, so you can’t save a copy here. Use Copy in Files instead.';
 
 /**
  * Document lifecycle shared by the three editors: load from the repository, undo/redo,
@@ -15,12 +18,13 @@ export function useFileDocument<T extends AnySpec>(
   /** Upgrades an older file format to the current one as the file is opened. Throws for files it cannot read. */
   migrate?: (raw: unknown) => T,
 ) {
+  setPageKind(kind);
   const doc = useHistory<T>(null);
   const [path, setPath] = useState<string | null>(initialPath);
   const [savedAt, setSavedAt] = useState(0);
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(!!initialPath);
-  const [saveAsOpen, setSaveAsOpen] = useState(false);
+  const [saveAsOpen, openSaveAs] = useState(false);
   const dirty = doc.dirtyCount !== savedAt;
   /** Editors register a function that adds derived data (e.g. the exec snapshot) to what is saved. */
   const prepareRef = useRef<((s: T) => T | Promise<T>) | null>(null);
@@ -48,9 +52,22 @@ export function useFileDocument<T extends AnySpec>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPath, kind]);
 
+  /** A document opened without its query (CWBA-448) can't be saved: the copy would have none. The server refuses it too. */
+  const queryHidden = !!(doc.value as { queryHidden?: boolean } | null)?.queryHidden;
+  const setSaveAsOpen = useCallback(
+    (open: boolean) => {
+      if (open && queryHidden) toast(QUERY_HIDDEN, 'error');
+      else openSaveAs(open);
+    },
+    [queryHidden],
+  );
   const saveTo = useCallback(
     async (target: string) => {
       if (!doc.value) return;
+      if (queryHidden) {
+        toast(QUERY_HIDDEN, 'error');
+        return;
+      }
       // First save of a document that still has its generated title: name it after the file.
       let value = doc.value;
       const base = target.split('/').pop()!.replace(/\.[^.]+$/, '');
@@ -74,9 +91,9 @@ export function useFileDocument<T extends AnySpec>(
         toast((e as Error).message, 'error');
       }
     },
-    [doc, path],
+    [doc, path, queryHidden],
   );
-  const save = useCallback(() => (path ? saveTo(path) : setSaveAsOpen(true)), [path, saveTo]);
+  const save = useCallback(() => (path ? saveTo(path) : setSaveAsOpen(true)), [path, saveTo, setSaveAsOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
