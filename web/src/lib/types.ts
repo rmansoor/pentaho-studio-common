@@ -91,7 +91,8 @@ export interface OlapMember {
 export interface CellSetJson {
   columns: OlapMember[][];
   rows: OlapMember[][];
-  cells: [number | string | null, string | null][][];
+  /** [value, formatted text, Mondrian's style if its format set one (CWBA-476)] */
+  cells: [number | string | null, string | null, (string | null)?][][];
   elapsedMs?: number;
   /** Set by an endpoint that caps results (the dashboard builder, CWBA-303): the rows or columns were cut to `cap` cells. */
   truncated?: boolean;

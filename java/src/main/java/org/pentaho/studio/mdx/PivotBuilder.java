@@ -31,7 +31,7 @@ public final class PivotBuilder {
   public record Member( String u, String c, String l, String h, int d ) {
   }
 
-  /** A query's result. {@code values} and {@code texts} go by row, then column; an empty cell is null. */
+  /** A query's result. {@code values} and {@code texts} (as the cube formats them) go by row, then column; an empty cell is null. */
   public static final class Result {
     public final List<List<Member>> columns = new ArrayList<>();
     public final List<List<Member>> rows = new ArrayList<>();
@@ -60,7 +60,7 @@ public final class PivotBuilder {
     String type;
     List<Head> headers = new ArrayList<>();
     final List<Double> values = new ArrayList<>();
-    final List<String> texts = new ArrayList<>();
+    final List<CellFormats.Styled> texts = new ArrayList<>();
     /** What a total row stands for, so that the total columns can ask for the same rows; null for totals of the rows shown. */
     Integer totals;
     String key;
@@ -287,7 +287,7 @@ public final class PivotBuilder {
       }
       String sample = null;
       for ( int r = 0; r < cs.texts.size() && sample == null; r++ ) {
-        String t = cs.texts.get( r )[ c ];
+        String t = CellFormats.styled( cs.texts.get( r )[ c ] ).text();
         sample = t == null || t.isEmpty() ? null : t;
       }
       CellFormats.Format own = CellFormats.Format.of( col.measure.path( "format" ) );
@@ -304,7 +304,7 @@ public final class PivotBuilder {
       }
       for ( int c = 0; c < columns.size(); c++ ) {
         row.values.add( r < cs.values.size() ? cs.values.get( r )[ c ] : null );
-        row.texts.add( r < cs.texts.size() ? cs.texts.get( r )[ c ] : null );
+        row.texts.add( CellFormats.styled( r < cs.texts.size() ? cs.texts.get( r )[ c ] : null ) );
       }
       data.add( row );
     }
@@ -507,10 +507,12 @@ public final class PivotBuilder {
         Column col = columns.get( c );
         PivotLayout.Cell cell = new PivotLayout.Cell();
         cell.value = row.values.get( c );
-        String own = isData && c < row.texts.size() ? row.texts.get( c ) : null;
+        CellFormats.Styled styled = isData && c < row.texts.size() ? row.texts.get( c ) : null;
+        String own = styled == null ? null : styled.text();
         cell.text = cell.value == null ? ( isData && !col.total ? empty : "" )
           : own != null && !own.isEmpty() && CellFormats.Format.of( col.measure.path( "format" ) ) == null ? own : CellFormats.number( cell.value, col.format );
         if ( isData && cell.value != null ) {
+          cell.color = styled == null ? null : styled.color();
           CellFormats.style( cell, text( col.measure, "conditional" ), col.min, col.max );
         }
         line.cells.add( cell );

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** CWBA-449: PDF and CSV show the table on screen, cell by cell, in any language. */
@@ -144,6 +145,18 @@ class PivotPdfTest {
     JsonNode c = golden.path( "cases" ).get( 1 );
     String page = pages( pdf( table( PivotGoldenTest.layout( golden, c ) ) ) ).get( 0 );
     c.path( "layout" ).path( "rows" ).forEach( r -> r.path( "cells" ).forEach( v -> assertTrue( page.contains( v.path( "text" ).asText() ), v.path( "text" ).asText() + " in " + page ) ) );
+  }
+
+  /** CWBA-476 on paper: a cube's format can name a text color. */
+  @Test
+  void theCubesOwnColorsPrint() throws Exception {
+    PivotLayout p = rows( 1, "a", "b" );
+    p.rows.get( 0 ).cells.get( 0 ).color = "red";
+    assertTrue( new String( pdf( table( p ) ).getPageContent( 1 ), StandardCharsets.ISO_8859_1 ).contains( "0.65098 0.22745 0.10588 rg" ) );
+    assertEquals( PivotPdf.color( "#00aa00" ), PivotPdf.ink( "#0a0" ) );
+    assertEquals( PivotPdf.color( "#00aa00" ), PivotPdf.ink( "#00aa00ff" ) );
+    assertNull( PivotPdf.ink( "papayawhip" ), "stays black" );
+    assertNull( PivotPdf.ink( "#12345" ) );
   }
 
   @Test

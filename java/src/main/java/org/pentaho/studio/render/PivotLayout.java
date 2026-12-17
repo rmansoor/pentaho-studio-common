@@ -54,6 +54,8 @@ public class PivotLayout {
   public static class Cell {
     public Double value;
     public String text = "";
+    /** The text's color as the cube names it: {@code red}, {@code #0a0}. */
+    public String color;
     /** {@code rgb(99, 190, 123)} */
     public String background;
     /** A data bar's color, {@code #a9c4ea}, and its length in percent of the cell. */

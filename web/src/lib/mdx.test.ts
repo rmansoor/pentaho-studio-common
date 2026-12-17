@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMdx, drillThroughMdx, formatDatePattern, mdxNumber, relativeDateSet, scenarioRefs, splitUniqueName, withScenarioRefs } from './mdx';
-import { buildPivot, type PivotTotals } from './pivot';
+import { buildPivot, styledCell, type PivotTotals } from './pivot';
+import { formatNumber, styleColor } from './format';
 import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter } from './types';
 import { buildScheduleRequest, cronFor } from './schedule';
 
@@ -206,6 +207,38 @@ describe('buildPivot', () => {
     expect(withCube.values).toEqual([400, 16.5]);
     const withoutCube = buildPivot(s, cs, depthOf).rows.find((r) => r.kind === 'total')!;
     expect(withoutCube.values).toEqual([null, null]); // not known yet: never worked out from the cells
+  });
+});
+
+describe("Mondrian's conditional format (CWBA-476)", () => {
+  const rows = [
+    [{ u: '[Markets].[APAC]', c: 'APAC', l: '[Markets].[Territory]', h: '[Markets]', d: 1 }],
+    [{ u: '[Markets].[EMEA]', c: 'EMEA', l: '[Markets].[Territory]', h: '[Markets]', d: 1 }],
+  ];
+  const columns = [[{ u: '[Measures].[Sales]', c: 'Sales', l: '[Measures].[MeasuresLevel]', h: '[Measures]', d: 0 }]];
+  const grand = (text: string): PivotTotals => ({ meta: META, queries: [{ rows: 'grand', mdx: '' }], results: [{ columns, rows: [], cells: [[[0.055, text]]] }] });
+  it('shows the text with its style, from the server split and from a server that sends the raw form', () => {
+    for (const cells of [
+      [[[0.047, '4.7%', 'green']], [[0.081, '8.1%', 'red']]],
+      [[[0.047, '|4.7%|style=green']], [[0.081, "|8.1%|style='red'"]]],
+    ] as CellSetJson['cells'][]) {
+      const s = base();
+      s.rows = [{ level: '[Markets].[Territory]', hierarchy: '[Markets]', caption: 'Territory' }];
+      const p = buildPivot(s, { columns, rows, cells }, depthOf, grand('|5.5%|style=green'));
+      expect(p.rows[0].formatted).toEqual(['4.7%']);
+      expect(p.rows.slice(0, 2).map((r) => r.styles?.[0])).toEqual(['green', 'red']);
+      // the grand total is shown with the format guessed from the cells: 5.5%, not 0.1
+      expect(p.columns[0].format).toEqual({ category: 'percent', decimals: 1 });
+      expect(formatNumber(p.rows.find((r) => r.kind === 'total')!.values[0], p.columns[0].format)).toBe('5.5%');
+    }
+  });
+  it('leaves other values alone and maps colours to the theme', () => {
+    expect(styledCell([1, '$1,234'])).toEqual({ text: '$1,234', style: null });
+    expect(styledCell([1, '|1.5|'])).toEqual({ text: '1.5', style: null });
+    expect(styledCell([1, '|abc'])).toEqual({ text: '|abc', style: null });
+    expect(styleColor('red')).toBe('var(--color-danger-fg)');
+    expect(styleColor('#0a0')).toBe('#0a0');
+    expect(styleColor('red;background:url(x)')).toBeUndefined();
   });
 });
 

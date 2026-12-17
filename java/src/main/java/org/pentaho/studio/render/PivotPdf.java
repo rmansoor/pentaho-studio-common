@@ -14,6 +14,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /** Draws a {@link PivotLayout} as a PDF table (CWBA-449). Its headings, and the group a page starts in, are repeated on every page. */
 final class PivotPdf {
@@ -22,6 +23,12 @@ final class PivotPdf {
   private static final float LETTER = 0.58f;
   private static final float SMALLEST = 4.5f;
   private static final Color HEAD_BG = new Color( 0xE8, 0xEC, 0xFF );
+  private static final Map<String, Color> INK = Map.ofEntries(
+    Map.entry( "red", new Color( 0xA63A1B ) ), Map.entry( "green", new Color( 0x23704A ) ), Map.entry( "yellow", new Color( 0x7A5300 ) ), Map.entry( "orange", new Color( 0x7A5300 ) ),
+    Map.entry( "black", Color.BLACK ), Map.entry( "white", Color.WHITE ), Map.entry( "gray", new Color( 0x808080 ) ), Map.entry( "grey", new Color( 0x808080 ) ), Map.entry( "silver", new Color( 0xC0C0C0 ) ),
+    Map.entry( "blue", new Color( 0x0000FF ) ), Map.entry( "navy", new Color( 0x000080 ) ), Map.entry( "teal", new Color( 0x008080 ) ), Map.entry( "aqua", new Color( 0x00FFFF ) ), Map.entry( "cyan", new Color( 0x00FFFF ) ),
+    Map.entry( "lime", new Color( 0x00FF00 ) ), Map.entry( "olive", new Color( 0x808000 ) ), Map.entry( "maroon", new Color( 0x800000 ) ), Map.entry( "purple", new Color( 0x800080 ) ),
+    Map.entry( "fuchsia", new Color( 0xFF00FF ) ), Map.entry( "magenta", new Color( 0xFF00FF ) ), Map.entry( "brown", new Color( 0xA52A2A ) ), Map.entry( "pink", new Color( 0xFFC0CB ) ) );
   private static final Color SUBTOTAL_BG = new Color( 0xF2, 0xF4, 0xFA );
   private static final Color TOTAL_BG = new Color( 0xE1, 0xE4, 0xEF );
 
@@ -105,7 +112,13 @@ final class PivotPdf {
         table.addCell( c );
       }
       for ( PivotLayout.Cell v : row.cells ) {
-        PdfPCell c = cell( pad, v.text, font, v.background == null ? bg : color( v.background ) );
+        Font own = font;
+        Color ink = v.color == null ? null : ink( v.color );
+        if ( ink != null ) {
+          own = new Font( font );
+          own.setColor( ink );
+        }
+        PdfPCell c = cell( pad, v.text, own, v.background == null ? bg : color( v.background ) );
         c.setHorizontalAlignment( Element.ALIGN_RIGHT );
         if ( v.bar != null ) {
           c.setCellEvent( ( cell, at, canvases ) -> bar( canvases[ PdfPTable.BACKGROUNDCANVAS ], at, color( v.bar ), v.pct == null ? 0 : v.pct.floatValue() ) );
@@ -191,6 +204,15 @@ final class PivotPdf {
     g.lineTo( bx, by );
     g.lineTo( cx, cy );
     g.closePathFillStroke();
+  }
+
+  /** The color of a text on white paper: the theme's for red, green and yellow, as on screen; null for a name not known here. */
+  static Color ink( String name ) {
+    if ( name.startsWith( "#" ) ) {
+      int digits = name.length() - 1; // the fourth or eighth digits are the opacity
+      return digits == 5 || digits == 7 ? null : color( name.substring( 0, digits < 5 ? 4 : 7 ) );
+    }
+    return INK.get( name );
   }
 
   /** {@code #a9c4ea}, {@code #888} or {@code rgb(1, 2, 3)} */

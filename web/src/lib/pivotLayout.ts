@@ -1,4 +1,4 @@
-import { conditionalStyle, formatNumber, type CondStyle } from './format';
+import { conditionalStyle, formatNumber, plainColor, type CondStyle } from './format';
 import type { OlapMember } from './types';
 import type { PivotColumn, PivotHeaderCell, PivotModel, PivotRow } from './pivot';
 
@@ -80,7 +80,8 @@ export function pivotLayout(model: PivotModel, emptyText: string) {
       repeated: spans[r].filter((n) => n === 0).length,
       cells: model.columns.map((_, c) => {
         const { bar, ...style } = cellStyle(model, row, c);
-        return { ...(row.values[c] === null ? {} : { value: row.values[c] }), text: cellText(model, row, c, emptyText), ...style, ...(bar ? { bar: bar.color, pct: bar.pct } : {}) };
+        const color = row.kind === 'data' && row.values[c] !== null ? plainColor(row.styles?.[c]) : undefined;
+        return { ...(row.values[c] === null ? {} : { value: row.values[c] }), text: cellText(model, row, c, emptyText), ...(color ? { color } : {}), ...style, ...(bar ? { bar: bar.color, pct: bar.pct } : {}) };
       }),
     })),
   };

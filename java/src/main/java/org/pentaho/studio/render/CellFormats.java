@@ -5,6 +5,7 @@ import org.pentaho.studio.util.Json;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,6 +15,9 @@ public final class CellFormats {
   private static final Map<String, Double> SCALE = Map.of( "K", 1e3, "M", 1e6, "B", 1e9 );
   private static final Pattern DECIMALS = Pattern.compile( "\\.(\\d+)" );
   private static final Pattern CURRENCY = Pattern.compile( "^-?\\s*([$€£¥])" );
+  private static final Pattern STYLED = Pattern.compile( "\\|([^|]*)\\|(.*)" );
+  private static final Pattern STYLE = Pattern.compile( "\\s*style\\s*=\\s*['\"]?([^'\"]*)['\"]?\\s*", Pattern.CASE_INSENSITIVE );
+  private static final Pattern COLOR = Pattern.compile( "#[0-9a-f]{3,8}|[a-z]+" );
   private static final int[] GREEN = { 99, 190, 123 };
   private static final int[] YELLOW = { 255, 235, 132 };
   private static final int[] RED = { 248, 105, 107 };
@@ -29,6 +33,26 @@ public final class CellFormats {
       return "default".equals( category ) ? null
         : new Format( category, Math.min( 10, Math.max( 0, f.path( "decimals" ).asInt( 0 ) ) ), Json.text( f, "currencySymbol", "$" ), Json.text( f, "scale", "none" ) );
     }
+  }
+
+  /** A cell's text, and the color a format of the cube gives it. */
+  public record Styled( String text, String color ) {
+  }
+
+  /** Splits Mondrian's {@code |4.7%|style=green} (styledCell and plainColor). Anything but a plain color is left out. */
+  public static Styled styled( String formatted ) {
+    Matcher m = formatted == null ? null : STYLED.matcher( formatted );
+    if ( m == null || !m.matches() ) {
+      return new Styled( formatted, null );
+    }
+    for ( String part : m.group( 2 ).split( "\\|" ) ) {
+      Matcher st = STYLE.matcher( part );
+      if ( st.matches() && !st.group( 1 ).isEmpty() ) {
+        String color = st.group( 1 ).trim().toLowerCase( Locale.ROOT );
+        return new Styled( m.group( 1 ), COLOR.matcher( color ).matches() ? color : null );
+      }
+    }
+    return new Styled( m.group( 1 ), null );
   }
 
   /** The format of a text like "$1,234.50" or "12.3%" (inferFormat). */

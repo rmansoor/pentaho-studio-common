@@ -26,6 +26,8 @@ export interface PivotRow {
   headers: PivotHeaderCell[];
   values: (number | null)[];
   formatted: (string | null)[];
+  /** Mondrian's style for a data cell ("red", "green"…), from a |text|style=colour format (CWBA-476). */
+  styles?: (string | null)[];
 }
 export interface PivotModel {
   rowLevels: LevelField[];
@@ -90,6 +92,19 @@ export interface PivotTotals {
  * @param totals the cube's own subtotals, grand totals and column totals. A total it doesn't hold is blank: cells are
  *   only added up for the totals that say so ("Sum of rows").
  */
+/**
+ * A cell's text and style. The server splits Mondrian's |text|style=colour form into both (CWBA-476); a server that
+ * doesn't yet is split here, so neither the cell nor the format guessed from it shows the raw form.
+ */
+export function styledCell(cell: CellSetJson['cells'][number][number] | undefined): { text: string | null; style: string | null } {
+  const f = cell?.[1] ?? null;
+  if (cell?.[2]) return { text: f, style: cell[2] };
+  const m = f?.match(/^\|([^|]*)\|(.*)$/);
+  if (!m) return { text: f, style: null };
+  const st = m[2].split('|').map((p) => p.match(/^\s*style\s*=\s*['"]?([^'"]*)['"]?\s*$/i)?.[1]).find((x) => x);
+  return { text: m[1], style: st || null };
+}
+
 export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: string) => number, totals?: PivotTotals | null): PivotModel {
   const byName = new Map(spec.measures.map((m, i) => [measureName(m), { m, i }]));
 
@@ -97,7 +112,10 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
 
   // ----- columns -----
   const sampleFormatted: (string | null)[] = cs.columns.map((_, c) => {
-    for (const row of cs.cells) if (row[c]?.[1]) return row[c][1];
+    for (const row of cs.cells) {
+      const t = styledCell(row[c]).text;
+      if (t) return t;
+    }
     return null;
   });
   const columns: PivotColumn[] = cs.columns.map((tuple, c) => {
@@ -123,7 +141,8 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
       return mem ? captionAt(mem, lf, depthOf) : { caption: '', level: lf };
     }),
     values: (cs.cells[r] ?? []).map((cell) => (typeof cell?.[0] === 'number' ? (cell[0] as number) : null)),
-    formatted: (cs.cells[r] ?? []).map((cell) => cell?.[1] ?? null),
+    formatted: (cs.cells[r] ?? []).map((cell) => styledCell(cell).text),
+    styles: (cs.cells[r] ?? []).map((cell) => styledCell(cell).style),
   }));
 
   const stats = columns.map((_, c) => {
