@@ -34,6 +34,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether an answer is the server's refusal in a sentence for the user, not just a status line such as "403 Forbidden". */
+export const isRefusal = (e: unknown): e is ApiError => e instanceof ApiError && e.status === 403 && !!e.message && !/^403\b/.test(e.message);
+
 async function handle<T>(res: Response): Promise<T> {
   if (res.status === 401) {
     throw new ApiError(401, 'Your Pentaho session has expired. Please log in again.');
