@@ -81,6 +81,24 @@ class SavedAnalysisTest {
     assertTrue( assertThrows( InvalidSpec.class, () -> built( f ) ).getMessage().contains( "at most 200 filters" ) );
   }
 
+  /** CWBA-449: a filter that the report's own query has room for, repeated by a query for each level with subtotals. */
+  @Test
+  void subtotalsOnManyLevelsCantMultiplyAQueryWithoutEnd() throws Exception {
+    ObjectNode f = file();
+    ArrayNode many = filter( f, "members", "[Product]", "[Product].[Vendor]" ).putArray( "members" );
+    for ( int i = 0; i < 50_000; i++ ) {
+      many.addObject().put( "u", "[Product].[Cars].[Vendor " + i + "]" ).put( "c", "Vendor " + i );
+    }
+    ArrayNode rows = f.putArray( "rows" );
+    for ( int i = 0; i < 100; i++ ) {
+      rows.addObject().put( "level", "[Product].[Vendor]" ).put( "hierarchy", "[Product]" ).put( "caption", "Vendor" );
+    }
+    built( f );
+    rows.forEach( r -> ( (ObjectNode) r ).put( "showSubtotals", true ) );
+    InvalidSpec refused = assertThrows( InvalidSpec.class, () -> built( f ) );
+    assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
+  }
+
   /** Rankings on many fields, over a filter with many members: each repeats what comes before it. */
   @Test
   void aFileCantAskForAnEndlessQuery() {

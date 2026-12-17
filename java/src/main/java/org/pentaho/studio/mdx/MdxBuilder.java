@@ -299,7 +299,7 @@ public final class MdxBuilder {
     private final Map<String, String> shared = new LinkedHashMap<>();
     /** By host and sets: the sets are often the same strings again, whose hashes are kept, where a body would be made and hashed anew. */
     private final Map<List<String>, String> named = new LinkedHashMap<>();
-    private long work;
+    long work;
     /** Each filter's own member set, made once: a filter of many members is otherwise checked and joined again at every step that repeats it. */
     private final Map<JsonNode, String> memberSets = new java.util.IdentityHashMap<>();
     private final Map<JsonNode, String> levelSets = new java.util.IdentityHashMap<>();

@@ -167,6 +167,7 @@ final class Totals {
     if ( wantsColumns( spec ) ) {
       kinds.add( DATA );
     }
+    long[] work = new long[ 1 ];
     String period = null;
     for ( JsonNode m : spec.path( "measures" ) ) {
       if ( m.path( "window" ).isObject() ) {
@@ -191,7 +192,7 @@ final class Totals {
           } else {
             q.put( "rows", rows == GRAND ? "grand" : "data" );
           }
-          q.put( "mdx", query( spec, meta, cube, depthOf, today, rows, measures, limited ? period : null ) );
+          q.put( "mdx", query( spec, meta, cube, depthOf, today, rows, measures, limited ? period : null, work ) );
         }
       }
     }
@@ -212,7 +213,7 @@ final class Totals {
   }
 
   /** One totals query; null when there is no way to ask for it (totalsMdx). */
-  private static String query( JsonNode source, CubeModel meta, String cube, ToIntFunction<String> depthOf, LocalDate today, int rows, List<JsonNode> measures, String ignore ) throws InvalidSpec {
+  private static String query( JsonNode source, CubeModel meta, String cube, ToIntFunction<String> depthOf, LocalDate today, int rows, List<JsonNode> measures, String ignore, long[] work ) throws InvalidSpec {
     ObjectNode spec = source.deepCopy();
     unsorted( spec.path( "rows" ) );
     unsorted( spec.path( "columns" ) );
@@ -237,6 +238,17 @@ final class Totals {
     }
     // a formula may use any measure of the report, so all of them are defined
     List<String> withs = new ArrayList<>( MdxBuilder.measureDefinitions( spec.path( "measures" ), rowGroups, crossJoin( rowSets ), showEmpty, sets ) );
+    // a file can ask for a query per level: together they may take what the report's own query may
+    work[ 0 ] += sets.work;
+    for ( String w : withs ) {
+      work[ 0 ] += w.length();
+    }
+    for ( String set : rowSets ) {
+      work[ 0 ] += set.length();
+    }
+    if ( work[ 0 ] > MdxBuilder.MAX_WORK ) {
+      throw new InvalidSpec( "Its filters make too large a query." );
+    }
     Set<String> onAxes = new HashSet<>();
     rowGroups.forEach( g -> onAxes.add( g.hierarchy ) );
     colGroups.forEach( g -> onAxes.add( g.hierarchy ) );
