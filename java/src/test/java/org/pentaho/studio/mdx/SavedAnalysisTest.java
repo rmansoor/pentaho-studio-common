@@ -93,10 +93,26 @@ class SavedAnalysisTest {
       String[] l = LEVELS[i % LEVELS.length];
       filter( f, new String[] { "topN", "measure", "lastN" }[i % 3], l[0], l[1] );
     }
-    // The builder must refuse this file ("too large a query") rather than build it. Run on its own thread with a
-    // generous deadline (about ten times a normal run), so a builder that never stops fails the test instead of
-    // hanging it, while a busy machine doesn't fail it.
-    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofMinutes( 3 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
+    // The builder must refuse this file ("too large a query"), and quickly (CWBA-481): it is refused in about 0.1 s, so
+    // ten seconds leaves room for a busy machine, while a builder that works on (20 s before) or never stops fails.
+    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofSeconds( 10 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
+      "an endless query was not stopped" );
+    assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
+  }
+
+  /** The same with a filter of many captions: each ranking repeats its condition, made once. */
+  @Test
+  void manyCaptionsAreRefusedQuicklyToo() {
+    ObjectNode f = file();
+    ArrayNode captions = filter( f, "members", "[Product]", "[Product].[Vendor]" ).put( "kind", "captions" ).putArray( "captions" );
+    for ( int i = 0; i < 50_000; i++ ) {
+      captions.add( "Vendor " + i );
+    }
+    for ( int i = 0; i < 199; i++ ) {
+      String[] l = LEVELS[i % LEVELS.length];
+      filter( f, new String[] { "topN", "measure", "lastN" }[i % 3], l[0], l[1] );
+    }
+    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofSeconds( 10 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
       "an endless query was not stopped" );
     assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
   }
