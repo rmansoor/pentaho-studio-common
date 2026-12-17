@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowRight } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import { conditionalStyle, formatNumber } from '../lib/format';
+import { conditionalStyle, formatNumber, styleColor } from '../lib/format';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { LevelField, MeasureField } from '../lib/types';
 
@@ -151,7 +151,7 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                 <td
                   key={c}
                   className="num relative"
-                  style={{ background: st.background }}
+                  style={{ background: st.background, color: row.kind === 'data' ? styleColor(row.styles?.[c]) : undefined }}
                   onClick={() => h.onCellClick?.(r, c)}
                   onContextMenu={(e) => {
                     if (!h.onCellMenu || row.kind !== 'data') return;
