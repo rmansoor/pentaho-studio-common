@@ -33,6 +33,9 @@ public final class TableDataJson {
       o.put( "view", t.view );
     }
     o.put( "truncated", t.truncated );
+    if ( t.notice != null ) {
+      o.put( "notice", t.notice );
+    }
     if ( t.chartPng != null ) {
       o.put( "chartPng", Base64.getEncoder().encodeToString( t.chartPng ) );
     }
@@ -64,6 +67,7 @@ public final class TableDataJson {
     t.labelColumns = o.path( "labelColumns" ).asInt( 0 );
     t.view = Json.text( o, "view", null );
     t.truncated = o.path( "truncated" ).asBoolean( false );
+    t.notice = Json.text( o, "notice", null );
     String png = Json.text( o, "chartPng", null );
     if ( png != null ) {
       t.chartPng = Base64.getDecoder().decode( png );

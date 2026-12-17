@@ -18,6 +18,10 @@ import java.util.Set;
 public final class SavedAnalysis {
   /** What a reader is told when {@link #mayDiffer} (CWBA-446). */
   public static final String MAY_DIFFER = "These rows may not match the screen, because this analysis was last saved by an older version. To fix it, open the analysis and save it again.";
+  /** A totals query failed (CWBA-449). */
+  public static final String TOTALS_MISSING = "Some totals could not be calculated, so they are missing here.";
+  /** The table couldn't be laid out (CWBA-449). */
+  public static final String PLAIN_ROWS = "This table shows only plain rows, because it could not be laid out as on the screen. Subtotals and formatting may be missing.";
 
   private SavedAnalysis() {
   }
