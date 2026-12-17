@@ -43,12 +43,12 @@ public final class TableRenderer {
 
     Font title = FontFactory.getFont( FontFactory.HELVETICA_BOLD, 16, Font.NORMAL, INK );
     Font sub = FontFactory.getFont( FontFactory.HELVETICA, 9, Font.NORMAL, SOFT );
-    doc.add( new Paragraph( PdfText.phrase( t.title, title ) ) );
+    doc.add( PdfText.paragraph( t.title, title ) );
     String stamp = new SimpleDateFormat( "yyyy-MM-dd HH:mm" ).format( new Date() );
-    doc.add( new Paragraph( PdfText.phrase( ( t.subtitle == null || t.subtitle.isBlank() ? "" : t.subtitle + "  ·  " ) + "Generated " + stamp
-      + ( t.truncated ? "  ·  row limit reached" : "" ), sub ) ) );
+    doc.add( PdfText.paragraph( ( t.subtitle == null || t.subtitle.isBlank() ? "" : t.subtitle + "  ·  " ) + "Generated " + stamp
+      + ( t.truncated ? "  ·  row limit reached" : "" ), sub ) );
     if ( t.notice != null ) {
-      doc.add( new Paragraph( t.notice, FontFactory.getFont( FontFactory.HELVETICA_BOLD, 9, Font.NORMAL, INK ) ) );
+      doc.add( PdfText.paragraph( t.notice, FontFactory.getFont( FontFactory.HELVETICA_BOLD, 9, Font.NORMAL, INK ) ) );
     }
     doc.add( new Paragraph( " ", sub ) );
 
@@ -60,7 +60,7 @@ public final class TableRenderer {
       doc.add( new Paragraph( " ", sub ) );
     }
 
-    PdfPTable table = table( t, Integer.MAX_VALUE, 8 );
+    PdfPTable table = table( t, Integer.MAX_VALUE, 8, doc.right() - doc.left() );
     doc.add( table );
     doc.close();
   }
@@ -74,8 +74,13 @@ public final class TableRenderer {
 
   /** The data table as a PDF element; rows past {@code maxRows} are summarized in a final line. */
   public static PdfPTable table( TableData t, int maxRows, float size ) {
+    return table( t, maxRows, size, 0 );
+  }
+
+  /** The same for a place {@code width} points wide: a wide analysis gets smaller letters there. */
+  public static PdfPTable table( TableData t, int maxRows, float size, float width ) {
     if ( t.pivot != null ) {
-      return PivotPdf.table( t.pivot, maxRows, size );
+      return PivotPdf.table( t.pivot, maxRows, size, width );
     }
     int n = Math.max( 1, t.headers.size() );
     Font head = FontFactory.getFont( FontFactory.HELVETICA_BOLD, size, Font.NORMAL, INK );

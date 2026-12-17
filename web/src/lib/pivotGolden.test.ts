@@ -21,7 +21,7 @@ interface Case {
 }
 
 const { readFileSync, writeFileSync } = (await import(/* @vite-ignore */ 'node:fs' as string)) as Fs;
-const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { metas: Record<string, CubeMeta>; cases: Case[] };
+const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { about: string; metas: Record<string, CubeMeta>; cases: Case[] };
 
 const browser = (c: Case) => {
   const meta = golden.metas[c.spec.cube];
@@ -33,7 +33,7 @@ const browser = (c: Case) => {
 
 if (node.env.UPDATE_GOLDEN) {
   for (const c of golden.cases) Object.assign(c, browser(c));
-  writeFileSync(GOLDEN, JSON.stringify(golden, null, 2) + '\n');
+  writeFileSync(GOLDEN, '{"about":' + JSON.stringify(golden.about) + ',\n"metas":' + JSON.stringify(golden.metas) + ',\n"cases":[\n' + golden.cases.map((c) => JSON.stringify(c)).join(',\n') + ']}' + '\n');
 }
 
 for (const c of golden.cases) {

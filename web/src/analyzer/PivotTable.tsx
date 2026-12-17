@@ -108,7 +108,7 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                 </th>
               ),
             )}
-            {row.values.map((v, c) => {
+            {row.values.map((_, c) => {
               const col = model.columns[c];
               if (!col) return null;
               const st = cellStyle(model, row, c);

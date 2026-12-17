@@ -8,6 +8,7 @@ import org.pentaho.studio.util.Json;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,34 @@ public final class PivotBuilder {
       return l == null ? 0 : l.depth;
     };
     spec.path( "rows" ).forEach( rowLevels::add );
+  }
+
+  /**
+   * Whether {@code result} answers {@code spec}. A dashboard can hold the query of an older version of an analysis, and
+   * laying its answer out by today's fields would put numbers under the wrong names.
+   */
+  public static boolean fits( JsonNode spec, Result result ) {
+    Set<String> measures = new HashSet<>();
+    spec.path( "measures" ).forEach( m -> measures.add( measureName( m ) ) );
+    for ( List<Member> t : result.columns ) {
+      if ( t.isEmpty() || !measures.contains( t.get( t.size() - 1 ).u ) || !hierarchies( t.subList( 0, t.size() - 1 ) ).equals( axis( spec.path( "columns" ) ) ) ) {
+        return false;
+      }
+    }
+    return result.rows.isEmpty() ? spec.path( "rows" ).isEmpty() || result.values.isEmpty()
+      : result.rows.stream().allMatch( t -> hierarchies( t ).equals( axis( spec.path( "rows" ) ) ) );
+  }
+
+  private static Set<String> hierarchies( List<Member> tuple ) {
+    Set<String> out = new HashSet<>();
+    tuple.forEach( m -> out.add( m.h ) );
+    return out;
+  }
+
+  private static Set<String> axis( JsonNode levels ) {
+    Set<String> out = new HashSet<>();
+    levels.forEach( l -> out.add( text( l, "hierarchy" ) ) );
+    return out;
   }
 
   /** @param queries {@code exec.totals}; {@code results} holds their answers in the same order, null where there is none */

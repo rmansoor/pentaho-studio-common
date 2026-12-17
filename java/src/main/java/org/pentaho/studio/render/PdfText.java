@@ -1,6 +1,7 @@
 package org.pentaho.studio.render;
 
 import com.lowagie.text.Font;
+import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.FontSelector;
@@ -47,6 +48,10 @@ public final class PdfText {
       }
       return out;
     }
+  }
+
+  public static Paragraph paragraph( String text, Font font ) {
+    return new Paragraph( phrase( text, font ) );
   }
 
   /** {@code text} in {@code font}, or in fonts of the same size, style and color that have its characters. */

@@ -17,7 +17,10 @@ import java.util.List;
 
 /** Draws a {@link PivotLayout} as a PDF table (CWBA-449). Its headings, and the group a page starts in, are repeated on every page. */
 final class PivotPdf {
-  private static final float PAD = 3.5f;
+  /** A cell's padding and an average letter's width, for a font of size 1. */
+  private static final float PAD = 0.44f;
+  private static final float LETTER = 0.58f;
+  private static final float SMALLEST = 4.5f;
   private static final Color HEAD_BG = new Color( 0xE8, 0xEC, 0xFF );
   private static final Color SUBTOTAL_BG = new Color( 0xF2, 0xF4, 0xFA );
   private static final Color TOTAL_BG = new Color( 0xE1, 0xE4, 0xEF );
@@ -25,13 +28,23 @@ final class PivotPdf {
   private PivotPdf() {
   }
 
-  static PdfPTable table( PivotLayout p, int maxRows, float size ) {
+  /** @param width the room there is, or 0: a table that needs more gets smaller letters, so that its numbers stay whole */
+  static PdfPTable table( PivotLayout p, int maxRows, float most, float width ) {
+    int labels = Math.max( 1, p.labels.size() );
+    int n = labels + p.names.size();
+    float[] letters = letters( p, labels );
+    float[] widths = new float[ n ];
+    float all = 0;
+    for ( int i = 0; i < n; i++ ) {
+      widths[ i ] = letters[ i ] * LETTER + 2 * PAD;
+      all += widths[ i ];
+    }
+    float size = width <= 0 ? most : Math.min( most, Math.max( SMALLEST, width / all ) );
+    float pad = size * PAD;
     Font head = FontFactory.getFont( FontFactory.HELVETICA_BOLD, size, Font.NORMAL, TableRenderer.INK );
     Font body = FontFactory.getFont( FontFactory.HELVETICA, size, Font.NORMAL, TableRenderer.INK );
     Font soft = FontFactory.getFont( FontFactory.HELVETICA_OBLIQUE, size, Font.NORMAL, TableRenderer.SOFT );
-    int labels = Math.max( 1, p.labels.size() );
-    int n = labels + p.names.size();
-    PdfPTable table = new PdfPTable( widths( p, labels, size ) );
+    PdfPTable table = new PdfPTable( widths );
     table.setWidthPercentage( 100 );
 
     int lines = p.heads.size() + ( p.measures == null ? 0 : 1 );
@@ -40,7 +53,7 @@ final class PivotPdf {
       boolean last = line == lines - 1;
       for ( int k = 0; k < labels; k++ ) {
         // the row levels' names stand at the bottom of the headings
-        PdfPCell c = TableRenderer.cell( last && k < p.labels.size() ? p.labels.get( k ) : "", head, HEAD_BG );
+        PdfPCell c = cell( pad, last && k < p.labels.size() ? p.labels.get( k ) : "", head, HEAD_BG );
         if ( !last ) {
           c.setBorder( Rectangle.NO_BORDER );
         }
@@ -48,7 +61,7 @@ final class PivotPdf {
       }
       if ( line < p.heads.size() ) {
         for ( PivotLayout.Head h : p.heads.get( line ) ) {
-          PdfPCell c = TableRenderer.cell( h.caption, head, HEAD_BG );
+          PdfPCell c = cell( pad, h.caption, head, HEAD_BG );
           c.setColspan( h.span );
           c.setHorizontalAlignment( h.span == 1 ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT );
           c.setBorder( Rectangle.BOTTOM | Rectangle.LEFT );
@@ -56,14 +69,14 @@ final class PivotPdf {
         }
       } else {
         for ( String m : p.measures ) {
-          PdfPCell c = TableRenderer.cell( m, head, HEAD_BG );
+          PdfPCell c = cell( pad, m, head, HEAD_BG );
           c.setHorizontalAlignment( Element.ALIGN_RIGHT );
           table.addCell( c );
         }
       }
     }
 
-    PageStart pages = new PageStart( labels );
+    PageStart pages = new PageStart( labels, pad );
     int shown = 0;
     int hidden = 0;
     for ( int r = 0; r < p.rows.size(); r++ ) {
@@ -75,7 +88,7 @@ final class PivotPdf {
         continue;
       }
       if ( total && hidden > 0 ) {
-        table.addCell( more( hidden, n, soft ) );
+        table.addCell( more( hidden, n, soft, pad ) );
         hidden = 0;
       }
       shown += data ? 1 : 0;
@@ -83,7 +96,7 @@ final class PivotPdf {
       Font font = data ? body : head;
       for ( int k = 0; k < labels; k++ ) {
         String label = k < row.labels.size() ? row.labels.get( k ) : total ? "Total" : "";
-        PdfPCell c = TableRenderer.cell( k < row.repeated ? "" : label, font, bg );
+        PdfPCell c = cell( pad, k < row.repeated ? "" : label, font, bg );
         PivotLayout.Row next = r + 1 < p.rows.size() ? p.rows.get( r + 1 ) : null;
         if ( next != null && k < next.repeated ) {
           c.setBorder( Rectangle.NO_BORDER );
@@ -92,32 +105,38 @@ final class PivotPdf {
         table.addCell( c );
       }
       for ( PivotLayout.Cell v : row.cells ) {
-        PdfPCell c = TableRenderer.cell( v.text, font, v.background == null ? bg : color( v.background ) );
+        PdfPCell c = cell( pad, v.text, font, v.background == null ? bg : color( v.background ) );
         c.setHorizontalAlignment( Element.ALIGN_RIGHT );
         if ( v.bar != null ) {
           c.setCellEvent( ( cell, at, canvases ) -> bar( canvases[ PdfPTable.BACKGROUNDCANVAS ], at, color( v.bar ), v.pct == null ? 0 : v.pct.floatValue() ) );
         } else if ( v.arrow != null ) {
-          float width = ColumnText.getWidth( PdfText.phrase( v.text, font ) );
+          float textWidth = ColumnText.getWidth( PdfText.phrase( v.text, font ) );
           c.setPaddingLeft( size + 2 );
-          c.setCellEvent( ( cell, at, canvases ) -> arrow( canvases[ PdfPTable.LINECANVAS ], at.getRight() - PAD - width - size, ( at.getTop() + at.getBottom() ) / 2, size * 0.6f, v.arrow, color( v.arrowColor ) ) );
+          c.setCellEvent( ( cell, at, canvases ) -> arrow( canvases[ PdfPTable.LINECANVAS ], at.getRight() - pad - textWidth - size, ( at.getTop() + at.getBottom() ) / 2, size * 0.6f, v.arrow, color( v.arrowColor ) ) );
         }
         table.addCell( c );
       }
     }
     if ( hidden > 0 ) {
-      table.addCell( more( hidden, n, soft ) );
+      table.addCell( more( hidden, n, soft, pad ) );
     }
     return table;
   }
 
-  private static PdfPCell more( int hidden, int span, Font soft ) {
-    PdfPCell c = TableRenderer.cell( "… " + hidden + " more row" + ( hidden == 1 ? "" : "s" ), soft, null );
+  private static PdfPCell cell( float pad, String text, Font font, Color bg ) {
+    PdfPCell c = TableRenderer.cell( text, font, bg );
+    c.setPadding( pad );
+    return c;
+  }
+
+  private static PdfPCell more( int hidden, int span, Font soft, float pad ) {
+    PdfPCell c = cell( pad, "… " + hidden + " more row" + ( hidden == 1 ? "" : "s" ), soft, null );
     c.setColspan( span );
     return c;
   }
 
-  /** Columns as wide as their texts need, within limits, so that numbers don't wrap while a short column has room. */
-  private static float[] widths( PivotLayout p, int labels, float size ) {
+  /** How many letters each column needs side by side, within limits. */
+  private static float[] letters( PivotLayout p, int labels ) {
     float[] w = new float[ labels + p.names.size() ];
     Arrays.fill( w, 4 );
     for ( int k = 0; k < p.labels.size(); k++ ) {
@@ -126,7 +145,7 @@ final class PivotPdf {
     for ( int c = 0; p.measures != null && c < p.measures.size(); c++ ) {
       // a heading may wrap between words
       for ( String word : p.measures.get( c ).split( "\\s+" ) ) {
-        w[ labels + c ] = Math.max( w[ labels + c ], Math.min( 18, length( word ) ) );
+        w[ labels + c ] = Math.max( w[ labels + c ], Math.min( 18, length( word ) + 0.6f ) );
       }
     }
     for ( PivotLayout.Row row : p.rows ) {
@@ -137,9 +156,6 @@ final class PivotPdf {
         PivotLayout.Cell v = row.cells.get( c );
         w[ labels + c ] = Math.max( w[ labels + c ], Math.min( 30, length( v.text ) + ( v.arrow == null ? 0 : 2 ) ) );
       }
-    }
-    for ( int i = 0; i < w.length; i++ ) {
-      w[ i ] = w[ i ] * size * 0.56f + 2 * PAD;
     }
     return w;
   }
@@ -191,9 +207,11 @@ final class PivotPdf {
    * that is higher than the one before it is the first on its page.
    */
   private static final class PageStart {
+    private final float pad;
     private final List<Float> tops = new ArrayList<>();
 
-    PageStart( int columns ) {
+    PageStart( int columns, float pad ) {
+      this.pad = pad;
       for ( int i = 0; i < columns; i++ ) {
         tops.add( -1f );
       }
@@ -205,7 +223,7 @@ final class PivotPdf {
         tops.set( column, at.getTop() );
         if ( first && label != null ) {
           ColumnText text = new ColumnText( canvases[ PdfPTable.TEXTCANVAS ] );
-          text.setSimpleColumn( label, at.getLeft() + PAD, at.getBottom(), at.getRight() - PAD, at.getTop() - PAD + 3, label.getLeading(), Element.ALIGN_LEFT );
+          text.setSimpleColumn( label, at.getLeft() + pad, at.getBottom(), at.getRight() - pad, at.getTop() - pad + 3, label.getLeading(), Element.ALIGN_LEFT );
           try {
             text.go();
           } catch ( com.lowagie.text.DocumentException e ) {

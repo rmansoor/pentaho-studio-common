@@ -1,6 +1,9 @@
 package org.pentaho.studio.render;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.lowagie.text.Chunk;
+import com.lowagie.text.Font;
+import com.lowagie.text.FontFactory;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.DynamicTest;
@@ -112,14 +115,35 @@ class PivotPdfTest {
 
   @Test
   void namesInOtherAlphabetsPrint() throws Exception {
-    List<String> names = List.of( "Αθήνα", "Łódź", "Москва", "東京", "北京", "서울", "Zürich" );
-    TableData t = table( rows( 7, "Ελλάδα", names.toArray( new String[ 0 ] ) ) );
-    t.title = "Πωλήσεις 東京";
+    List<String> names = List.of( "Ελλάδα", "Αθήνα", "Łódź", "Москва", "Zürich" );
+    TableData t = table( rows( 5, names.toArray( new String[ 0 ] ) ) );
+    t.title = "Πωλήσεις";
     String text = String.join( "", pages( pdf( t ) ) );
+    assertTrue( text.contains( t.title ), text );
     for ( String name : names ) {
       assertTrue( text.contains( name ), name + " in " + text );
     }
-    assertTrue( text.contains( "Ελλάδα" ) && text.contains( "Πωλήσεις" ), text );
+    // the extractor can't read the standard Asian fonts, so this looks at what is drawn: every letter, in a font that has it
+    Font bold = FontFactory.getFont( FontFactory.HELVETICA_BOLD, 9 );
+    for ( String name : List.of( "東京 Tower", "东京都厅", "서울", "カテゴリー", "Łódź 東京" ) ) {
+      StringBuilder drawn = new StringBuilder();
+      for ( Object o : PdfText.phrase( name, bold ).getChunks() ) {
+        Chunk c = (Chunk) o;
+        drawn.append( c.getContent() );
+        c.getContent().codePoints().forEach( l -> assertTrue( c.getFont().getBaseFont().charExists( l ), name + ": " + new String( Character.toChars( l ) ) ) );
+        assertEquals( 9, c.getFont().getSize() );
+      }
+      assertEquals( name, drawn.toString() );
+    }
+  }
+
+  /** The widest table of the golden file has 18 columns of numbers. */
+  @Test
+  void aWideTableKeepsItsNumbersWhole() throws Exception {
+    JsonNode golden = PivotGoldenTest.golden();
+    JsonNode c = golden.path( "cases" ).get( 1 );
+    String page = pages( pdf( table( PivotGoldenTest.layout( golden, c ) ) ) ).get( 0 );
+    c.path( "layout" ).path( "rows" ).forEach( r -> r.path( "cells" ).forEach( v -> assertTrue( page.contains( v.path( "text" ).asText() ), v.path( "text" ).asText() + " in " + page ) ) );
   }
 
   @Test

@@ -1,7 +1,9 @@
 package org.pentaho.studio.mdx;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.pentaho.studio.render.PivotLayout;
 import org.pentaho.studio.util.Json;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** CWBA-449: the server lays a result out as the browser does. {@code pivotGolden.test.ts} writes what the browser shows. */
@@ -61,9 +64,23 @@ public class PivotGoldenTest {
         // through the class, so that 150 and 150.0 are one number
         PivotLayout screen = Json.MAPPER.convertValue( c.path( "layout" ), PivotLayout.class );
         assertTrue( screen.rows.size() > 0 );
+        assertTrue( PivotBuilder.fits( c.path( "spec" ), result( c.path( "results" ).get( 0 ) ) ) );
         assertEquals( Json.MAPPER.valueToTree( screen ).toPrettyString(), Json.MAPPER.valueToTree( layout( golden, c ) ).toPrettyString() );
       } ) );
     }
     return tests;
+  }
+
+  @Test
+  void theAnswerOfAnotherDefinitionIsntLaidOut() throws Exception {
+    JsonNode c = golden().path( "cases" ).get( 0 );
+    PivotBuilder.Result r = result( c.path( "results" ).get( 0 ) );
+    ObjectNode renamed = c.path( "spec" ).deepCopy();
+    ( (ObjectNode) renamed.path( "measures" ).get( 0 ) ).put( "base", "[Measures].[Cost]" );
+    assertFalse( PivotBuilder.fits( renamed, r ) );
+    ObjectNode swapped = c.path( "spec" ).deepCopy();
+    swapped.set( "rows", c.path( "spec" ).path( "columns" ) );
+    swapped.set( "columns", c.path( "spec" ).path( "rows" ) );
+    assertFalse( PivotBuilder.fits( swapped, r ) );
   }
 }
