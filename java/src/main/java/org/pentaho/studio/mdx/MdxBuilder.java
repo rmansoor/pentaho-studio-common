@@ -157,13 +157,15 @@ public final class MdxBuilder {
     return "/*@p:" + param + "*/" + paramSet( text( f, "level" ), text( f, "hierarchy" ), f.path( "members" ) ) + "/*@/p*/";
   }
 
-  private static String filteredLevelSet( JsonNode f, LocalDate today ) throws InvalidSpec {
+  /** {@code members}: the filter's member set when already made. */
+  private static String filteredLevelSet( JsonNode f, LocalDate today, String members ) throws InvalidSpec {
     String all = text( f, "level" ) + ".Members";
     String cur = text( f, "hierarchy" ) + ".CurrentMember";
     boolean include = "include".equals( text( f, "mode" ) );
     switch ( text( f, "kind" ) ) {
       case "members":
-        return include ? filterMemberSet( f ) : "Except(" + all + ", " + filterMemberSet( f ) + ")";
+        String set = members != null ? members : filterMemberSet( f );
+        return include ? set : "Except(" + all + ", " + set + ")";
       case "captions": {
         String cond = captionCondition( f, cur );
         return include ? "Filter(" + all + ", " + cond + ")" : "Filter(" + all + ", NOT (" + cond + "))";
@@ -295,8 +297,19 @@ public final class MdxBuilder {
     /** The WITH sets and members the sets use; complete once they have all been asked for. */
     final List<String> definitions = new ArrayList<>();
     private final Map<String, String> shared = new LinkedHashMap<>();
-    private final Map<String, String> named = new LinkedHashMap<>();
+    /** By host and sets: the sets are often the same strings again, whose hashes are kept, where a body would be made and hashed anew. */
+    private final Map<List<String>, String> named = new LinkedHashMap<>();
     private long work;
+    /** Each filter's own member set, made once: a filter of many members is otherwise checked and joined again at every step that repeats it. */
+    private final Map<JsonNode, String> memberSets = new java.util.IdentityHashMap<>();
+    private final Map<JsonNode, String> levelSets = new java.util.IdentityHashMap<>();
+    /** Where each filter is in the file, to name a list of them. */
+    private final Map<JsonNode, Integer> position = new java.util.IdentityHashMap<>();
+    /** What filters that only narrow (stage 0) leave of a level, with the work it took: beside asks for them again at every ranking. */
+    private final Map<String, Narrowed> narrowedSets = new java.util.HashMap<>();
+
+    private record Narrowed( String set, long work ) {
+    }
 
     FilterSets( JsonNode spec, List<Group> rowGroups, List<Group> colGroups, ToIntFunction<String> depthOf, LocalDate today, CubeModel cube, JsonNode totalsOf ) {
       this.filters = spec.path( "filters" );
@@ -304,6 +317,7 @@ public final class MdxBuilder {
       this.depthOf = depthOf;
       this.today = today;
       this.colGroups = colGroups;
+      filters.forEach( f -> position.put( f, position.size() ) );
       onAxis.addAll( rowGroups );
       onAxis.addAll( colGroups );
       shown.addAll( onAxis );
@@ -402,13 +416,14 @@ public final class MdxBuilder {
 
     /** The calculated member that aggregates these sets, on {@code host}; the same sets share one. */
     private String aggregate( String host, List<String> sets ) {
-      String body = "Aggregate(" + crossJoin( sets ) + ")";
-      String key = host + "|" + body;
+      List<String> key = new ArrayList<>( sets.size() + 1 );
+      key.add( host );
+      key.addAll( sets );
       String name = named.get( key );
       if ( name == null ) {
         name = host + ".[__f" + ( named.size() + 1 ) + "]";
         named.put( key, name );
-        definitions.add( "MEMBER " + name + " AS " + body + ", SOLVE_ORDER = -12" );
+        definitions.add( "MEMBER " + name + " AS Aggregate(" + crossJoin( sets ) + "), SOLVE_ORDER = -12" );
       }
       return name;
     }
@@ -504,6 +519,24 @@ public final class MdxBuilder {
       };
     }
 
+    private String membersOf( JsonNode f ) throws InvalidSpec {
+      String set = memberSets.get( f );
+      if ( set == null ) {
+        set = filterMemberSet( f );
+        memberSets.put( f, set );
+      }
+      return set;
+    }
+
+    private String levelSet( JsonNode f ) throws InvalidSpec {
+      String set = levelSets.get( f );
+      if ( set == null ) {
+        set = filteredLevelSet( f, today, "members".equals( text( f, "kind" ) ) ? membersOf( f ) : null );
+        levelSets.put( f, set );
+      }
+      return set;
+    }
+
     /** The members of {@code g} that its filters leave, worked out once when that takes a measure. */
     private String filtered( Group g, boolean inWhere ) throws InvalidSpec {
       List<JsonNode> fs = ordered( g.hierarchy );
@@ -513,6 +546,28 @@ public final class MdxBuilder {
 
     /** Members of level {@code d} that pass these filters on {@code h}, in this order. */
     private String apply( String h, String d, List<JsonNode> fs, boolean inWhere ) throws InvalidSpec {
+      if ( fs.isEmpty() || !fs.stream().allMatch( f -> stage( f ) == 0 ) ) {
+        return applyEach( h, d, fs, inWhere );
+      }
+      // filters that only narrow make the same set every time, and nothing else: made once, counted every time
+      StringBuilder key = new StringBuilder( h ).append( '|' ).append( d );
+      fs.forEach( f -> key.append( '|' ).append( position.get( f ) ) );
+      Narrowed n = narrowedSets.get( key.toString() );
+      if ( n == null ) {
+        long start = work;
+        String set = applyEach( h, d, fs, inWhere );
+        n = new Narrowed( set, work - start );
+        narrowedSets.put( key.toString(), n );
+        return set;
+      }
+      work += n.work();
+      if ( work > MAX_WORK ) {
+        throw new InvalidSpec( "Its filters make too large a query." );
+      }
+      return n.set();
+    }
+
+    private String applyEach( String h, String d, List<JsonNode> fs, boolean inWhere ) throws InvalidSpec {
       String cur = h + ".CurrentMember";
       int shownDepth = depthOf.applyAsInt( d );
       String set = d + ".Members";
@@ -529,12 +584,12 @@ public final class MdxBuilder {
         if ( stage( f ) == 0 ) {
           boolean include = "include".equals( text( f, "mode" ) );
           if ( below ) {
-            set = "Filter(" + set + ", Count(Intersect(Descendants(" + cur + ", " + level + "), " + filteredLevelSet( f, today ) + ")) > 0)";
+            set = "Filter(" + set + ", Count(Intersect(Descendants(" + cur + ", " + level + "), " + levelSet( f ) + ")) > 0)";
             continue;
           }
           switch ( text( f, "kind" ) ) {
             case "members":
-              set = ( include ? "Intersect" : "Except" ) + "(" + set + ", Descendants(" + filterMemberSet( f ) + ", " + d + "))";
+              set = ( include ? "Intersect" : "Except" ) + "(" + set + ", Descendants(" + membersOf( f ) + ", " + d + "))";
               break;
             case "captions": {
               String cond = captionCondition( f, anc );
@@ -612,7 +667,7 @@ public final class MdxBuilder {
         if ( fs.stream().allMatch( f -> stage( f ) == 0 && text( f, "level" ).equals( deepest( g ) ) ) ) {
           String acc = "";
           for ( JsonNode f : fs ) {
-            String one = filteredLevelSet( f, today );
+            String one = levelSet( f );
             acc = acc.isEmpty() ? one : "Intersect(" + acc + ", " + one + ")";
           }
           where.add( acc );
