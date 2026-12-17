@@ -140,7 +140,14 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
     StudioParams params = StudioParams.parse( varArgs.get( StudioParams.JOB_PARAM ) );
     String title = Json.text( f, "title", "document" );
 
-    TableData t = table( f, params );
+    TableData t;
+    try {
+      t = table( f, params );
+    } catch ( Exception e ) {
+      // the scheduler's own message only says that the action failed, so the reason is written here (CWBA-472)
+      LOG.error( label() + ": '" + title + "' couldn't run: " + e.getMessage(), e instanceof SecurityException ? null : e );
+      throw e;
+    }
     // also when an alert then stays quiet: it was decided on these rows
     ScheduleNotes.rowsMayDiffer( varArgs, t.notice != null );
     AlertRule alert = AlertRule.parse( varArgs.get( AlertRule.JOB_PARAM ) );

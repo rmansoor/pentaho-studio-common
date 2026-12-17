@@ -5,6 +5,7 @@ import { toast as helixToast, Toaster } from '@helix/ui';
 import clsx from 'clsx';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { isRefusal } from '../lib/api';
 
 export const cx = clsx;
 
@@ -278,6 +279,14 @@ export function ErrorBox({ error }: { error: unknown }) {
         <div className="font-medium">Your session has ended</div>
         <p className="mt-1 text-ink-soft">Sign in again to keep working. Unsaved changes on this page are kept until you leave it.</p>
         <a className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href={`${ctx}/Login`} target="_blank" rel="noreferrer">Sign in (new tab)</a>
+      </div>
+    );
+  }
+  // not a fault: the server's sentence says what can't be opened and who can help (CWBA-472)
+  if (isRefusal(error)) {
+    return (
+      <div role="alert" className="m-4 rounded-lg border border-line bg-surface p-4 text-sm text-ink">
+        {msg}
       </div>
     );
   }
