@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.pentaho.studio.util.Json;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Consumer;
@@ -12,6 +13,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** CWBA-446: large analyses are built too, and a stored query is only reported when its rows can differ. */
@@ -91,9 +93,28 @@ class SavedAnalysisTest {
       String[] l = LEVELS[i % LEVELS.length];
       filter( f, new String[] { "topN", "measure", "lastN" }[i % 3], l[0], l[1] );
     }
-    long start = System.nanoTime();
-    assertTrue( assertThrows( InvalidSpec.class, () -> built( f ) ).getMessage().contains( "too large a query" ) );
-    assertTrue( System.nanoTime() - start < 30_000_000_000L, "took too long" );
+    // The builder must refuse this file ("too large a query"), and quickly (CWBA-481): it is refused in about 0.1 s, so
+    // ten seconds leaves room for a busy machine, while a builder that works on (20 s before) or never stops fails.
+    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofSeconds( 10 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
+      "an endless query was not stopped" );
+    assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
+  }
+
+  /** The same with a filter of many captions: each ranking repeats its condition, made once. */
+  @Test
+  void manyCaptionsAreRefusedQuicklyToo() {
+    ObjectNode f = file();
+    ArrayNode captions = filter( f, "members", "[Product]", "[Product].[Vendor]" ).put( "kind", "captions" ).putArray( "captions" );
+    for ( int i = 0; i < 50_000; i++ ) {
+      captions.add( "Vendor " + i );
+    }
+    for ( int i = 0; i < 199; i++ ) {
+      String[] l = LEVELS[i % LEVELS.length];
+      filter( f, new String[] { "topN", "measure", "lastN" }[i % 3], l[0], l[1] );
+    }
+    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofSeconds( 10 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
+      "an endless query was not stopped" );
+    assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
   }
 
   // ------------------------------------------------------------------ what is said
