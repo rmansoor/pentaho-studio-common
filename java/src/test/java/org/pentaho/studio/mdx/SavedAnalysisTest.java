@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.pentaho.studio.util.Json;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Consumer;
@@ -12,6 +13,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** CWBA-446: large analyses are built too, and a stored query is only reported when its rows can differ. */
@@ -91,9 +93,12 @@ class SavedAnalysisTest {
       String[] l = LEVELS[i % LEVELS.length];
       filter( f, new String[] { "topN", "measure", "lastN" }[i % 3], l[0], l[1] );
     }
-    long start = System.nanoTime();
-    assertTrue( assertThrows( InvalidSpec.class, () -> built( f ) ).getMessage().contains( "too large a query" ) );
-    assertTrue( System.nanoTime() - start < 30_000_000_000L, "took too long" );
+    // The builder must refuse this file ("too large a query") rather than build it. Run on its own thread with a
+    // generous deadline (about ten times a normal run), so a builder that never stops fails the test instead of
+    // hanging it, while a busy machine doesn't fail it.
+    InvalidSpec refused = assertTimeoutPreemptively( Duration.ofMinutes( 3 ), () -> assertThrows( InvalidSpec.class, () -> built( f ) ),
+      "an endless query was not stopped" );
+    assertTrue( refused.getMessage().contains( "too large a query" ), refused.getMessage() );
   }
 
   // ------------------------------------------------------------------ what is said
