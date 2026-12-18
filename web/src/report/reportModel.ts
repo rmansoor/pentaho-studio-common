@@ -18,9 +18,38 @@ export function newReport(domain: string, model: string, modelName: string): Rep
 export const isNumeric = (dt: string) => dt === 'NUMERIC';
 export const isCalc = (c: ReportColumn) => !!c.calc;
 
+/**
+ * The total a new column gets (CWBA-511): sums and counts add up, a minimum keeps the least, a maximum the most.
+ * Averages and distinct counts get none: no figure made from the report's rows is right for them.
+ */
 export function defaultSummary(c: MetaColumn): SummaryType {
-  return isNumeric(c.dataType) && c.defaultAggregation !== 'NONE' ? 'SUM' : 'NONE';
+  if (!isNumeric(c.dataType)) return 'NONE';
+  switch (c.defaultAggregation) {
+    case 'SUM':
+    case 'COUNT':
+      return 'SUM';
+    case 'MINIMUM':
+      return 'MINIMUM';
+    case 'MAXIMUM':
+      return 'MAXIMUM';
+    default:
+      return 'NONE';
+  }
 }
+
+/**
+ * Whether a total of this kind is right for values of this aggregation (CWBA-511). Adding up or averaging averages,
+ * distinct counts, minimums or maximums gives a figure nobody asked for: the health score's average over three segments
+ * isn't the sum of their averages, nor their average. The least, the most and how many rows stay true of any values.
+ */
+export function summaryAllowed(aggregation: string, summary: SummaryType): boolean {
+  if (summary !== 'SUM' && summary !== 'AVERAGE') return true;
+  return aggregation === 'NONE' || aggregation === 'SUM' || aggregation === 'COUNT' || !aggregation;
+}
+
+/** The total a column shows: its summary, or none when that would be wrong (also for reports saved before CWBA-511). */
+export const shownSummary = (c: Pick<ReportColumn, 'aggregation' | 'summary'>): SummaryType =>
+  summaryAllowed(c.aggregation, c.summary) ? c.summary : 'NONE';
 
 /**
  * Body for POST /meta/query. Group fields come first, then the queried columns, then fields that calculated
@@ -185,8 +214,8 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
       const grp = open.pop()!;
       const depth = open.length;
       const rows = dataSince(grp.start);
-      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline)) {
-        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), c.summary)) });
+      if (spec.groups[depth]?.showSummary && spec.columns.some((c) => shownSummary(c) !== 'NONE' || c.sparkline)) {
+        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), shownSummary(c))) });
       }
     }
   };
@@ -204,9 +233,9 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
     out.push({ kind: 'data', depth: g, values: valuesOf(row, ri), rowNumber: ++n, rawIndex: ri });
   });
   closeTo(0);
-  if (spec.options.showGrandTotal && spec.columns.some((c) => c.summary !== 'NONE' || c.sparkline) && res.rows.length) {
+  if (spec.options.showGrandTotal && spec.columns.some((c) => shownSummary(c) !== 'NONE' || c.sparkline) && res.rows.length) {
     const data = out.filter((l) => l.kind === 'data');
-    out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => summarize(data.map((r) => r.values[i]), c.summary)) });
+    out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => summarize(data.map((r) => r.values[i]), shownSummary(c))) });
   }
   return out;
 }
