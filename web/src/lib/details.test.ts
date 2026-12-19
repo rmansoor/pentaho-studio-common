@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newSpec } from '../analyzer/fields';
-import { cellMembers, detailsPlan, detailsQuery, MAX_DETAIL_MEMBERS, sameNumber } from './details';
+import { cellMembers, cellTotal, detailsPlan, detailsQuery, MAX_DETAIL_MEMBERS, sameNumber } from './details';
 import { buildPivot } from './pivot';
 import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter, OlapMember } from './types';
 
@@ -89,6 +89,23 @@ it('knows what each cell of a pivot is for, subtotals and totals too', () => {
   expect(at('subtotal', 1)).toEqual(['[Markets].[NA]', cars.u]);
   expect(at('total', 0)).toEqual([cars.u]);
   expect(at('data', 1, 1)).toEqual([usa.u]); // the total column
+});
+
+it('says which total a cell shows: the cube’s, or one worked out from the rows on screen (CWBA-501)', () => {
+  const s = spec([], { rows: [{ ...level(T, 'Territory'), showSubtotals: true }, level(C, 'Country')], columns: [level(L, 'Line')] });
+  const cars = m('[Product].[Cars]', L, 1);
+  const amount: OlapMember = { u: AMOUNT, c: 'Amount', l: '[Measures].[MeasuresLevel]', h: '[Measures]', d: 0 };
+  const cs: CellSetJson = { columns: [[cars, amount]], rows: [[FRANCE]], cells: [[[1, '1']]] };
+  const build = (totals: ('AGG' | 'SUM' | 'AVG')[]) =>
+    buildPivot({ ...s, measures: [{ id: 'a', kind: 'base', base: AMOUNT, caption: 'Amount', totals }], options: { ...s.options, grandTotalRows: true, grandTotalCols: true } }, cs, depthOf);
+  const kinds = (model: ReturnType<typeof build>) => model.rows.map((r, i) => [r.kind, cellTotal(model, i, 0)?.type ?? null, cellTotal(model, i, 1)?.type ?? null]);
+  // the cube's totals
+  expect(kinds(build(['AGG']))).toEqual([['data', null, 'AGG'], ['subtotal', 'AGG', 'AGG'], ['total', 'AGG', 'AGG']]);
+  // a sum and an average of the rows on screen: subtotals show the first one, grand totals one row each
+  const shown = build(['SUM', 'AVG']);
+  expect(kinds(shown)).toEqual([['data', null, 'SUM'], ['subtotal', 'SUM', 'SUM'], ['total', 'SUM', 'SUM'], ['total', 'AVG', 'AVG']]);
+  expect(cellTotal(shown, 3, 1)?.name).toBe('average of the rows shown');
+  expect(cellTotal(build(['AGG']), 2, 1)?.name).toBe('total');
 });
 
 it('compares numbers give or take rounding', () => {
