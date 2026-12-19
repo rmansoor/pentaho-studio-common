@@ -149,7 +149,7 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
       throw e;
     }
     // also when an alert then stays quiet: it was decided on these rows
-    ScheduleNotes.rowsMayDiffer( varArgs, t.notice != null );
+    noteForOwner( t.saveAgain );
     AlertRule alert = AlertRule.parse( varArgs.get( AlertRule.JOB_PARAM ) );
     if ( alert != null ) {
       AlertRule.Outcome o = alert.evaluate( t );
@@ -183,6 +183,11 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
       return;
     }
     jobParams.put( "_SCH_EMAIL_MESSAGE", ( msg == null || String.valueOf( msg ).isBlank() ? "" : msg + "\n\n" ) + sentence );
+  }
+
+  /** The note on the Schedules page asks the owner to save the document again, so it's only for tables that need that. */
+  protected void noteForOwner( boolean saveAgain ) {
+    ScheduleNotes.rowsMayDiffer( varArgs, saveAgain );
   }
 
   /** No output bytes (the scheduler then deletes the empty file) and no email recipients. */

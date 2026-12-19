@@ -35,9 +35,20 @@ public class TableData {
   public String view;
   public final List<Row> rows = new ArrayList<>();
   public boolean truncated;
-  /** A sentence the reader must see with the rows, or null. */
+  /** What the reader must see with the rows, or null. */
   public String notice;
+  /** The notice asks to save the document again, which the schedule's owner is told too (CWBA-446). */
+  public boolean saveAgain;
   public byte[] chartPng;
+  /** Analyses: the table as the screen shows it; null when only the rows above are known. */
+  public PivotLayout pivot;
+  /** The PDF's paper (a4, letter or a3) and orientation (auto, portrait or landscape); null for the usual ones. */
+  public String paper;
+  public String orientation;
+
+  public void addNotice( String sentence ) {
+    notice = notice == null ? sentence : notice.contains( sentence ) ? notice : notice + " " + sentence;
+  }
 
   public void addRow( RowKind kind, List<String> cells, List<Object> raw ) {
     rows.add( new Row( kind, cells, raw ) );

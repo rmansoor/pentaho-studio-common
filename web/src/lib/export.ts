@@ -1,5 +1,6 @@
 import { formatNumber } from './format';
 import type { PivotModel } from './pivot';
+import { columnName } from './pivotLayout';
 
 /** Triggers a browser download of text content. */
 export function download(name: string, content: string | Blob, type = 'text/plain') {
@@ -37,7 +38,7 @@ export function toCsv(header: string[], rows: unknown[][]): string {
 export function pivotToCsv(model: PivotModel): string {
   const header = [
     ...model.rowLevels.map((l) => l.caption),
-    ...model.columns.map((c) => [...c.path.map((p) => p.caption), c.measure.caption].filter(Boolean).join(' / ')),
+    ...model.columns.map(columnName),
   ];
   const rows = model.rows.map((r) => [...r.headers.map((h) => h.caption), ...r.values.map((v) => (v === null ? '' : v))]);
   return toCsv(header, rows);
@@ -56,7 +57,7 @@ export function tableToExcelHtml(title: string, header: string[], rows: string[]
 export function pivotToExcel(title: string, model: PivotModel): string {
   const header = [
     ...model.rowLevels.map((l) => l.caption),
-    ...model.columns.map((c) => [...c.path.map((p) => p.caption), c.measure.caption].filter(Boolean).join(' / ')),
+    ...model.columns.map(columnName),
   ];
   const rows = model.rows.map((r) => [
     ...r.headers.map((h) => h.caption),

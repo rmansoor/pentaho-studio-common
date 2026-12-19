@@ -24,6 +24,9 @@ class TableBackgroundActionTest {
     return runOn( job, notice );
   }
 
+  private static boolean saveAgain;
+  private static Boolean noted;
+
   private static Map<String, Object> runOn( Map<String, Object> job, String notice ) throws Exception {
     TableBackgroundAction action = new TableBackgroundAction() {
       @Override
@@ -33,7 +36,13 @@ class TableBackgroundActionTest {
         t.numeric.add( false );
         t.addRow( TableData.RowKind.DATA, List.of( "Cars" ), List.of( "Cars" ) );
         t.notice = notice;
+        t.saveAgain = saveAgain;
         return t;
+      }
+
+      @Override
+      protected void noteForOwner( boolean again ) {
+        noted = again;
       }
 
       @Override
@@ -52,6 +61,20 @@ class TableBackgroundActionTest {
   void whatTheReaderMustKnowIsInTheEmail() throws Exception {
     assertEquals( "Rows may differ.", run( "Rows may differ.", null ).get( "_SCH_EMAIL_MESSAGE" ) );
     assertEquals( "Hello\n\nRows may differ.", run( "Rows may differ.", "Hello" ).get( "_SCH_EMAIL_MESSAGE" ) );
+  }
+
+  /** CWBA-449: "save it again" is no help when a total failed. */
+  @Test
+  void theOwnerIsAskedToSaveOnlyWhenThatHelps() throws Exception {
+    run( "Some totals could not be calculated.", null );
+    assertEquals( false, noted );
+    saveAgain = true;
+    try {
+      run( "Rows may differ.", null );
+    } finally {
+      saveAgain = false;
+    }
+    assertEquals( true, noted );
   }
 
   @Test

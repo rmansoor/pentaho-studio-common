@@ -18,6 +18,10 @@ import java.util.Set;
 public final class SavedAnalysis {
   /** What a reader is told when {@link #mayDiffer} (CWBA-446). */
   public static final String MAY_DIFFER = "These rows may not match the screen, because this analysis was last saved by an older version. To fix it, open the analysis and save it again.";
+  /** A totals query failed (CWBA-449). */
+  public static final String TOTALS_MISSING = "Some totals could not be calculated, so they are missing here.";
+  /** The table couldn't be laid out (CWBA-449). */
+  public static final String PLAIN_ROWS = "This table shows only plain rows, because it could not be laid out as on the screen. Subtotals and formatting may be missing.";
 
   private SavedAnalysis() {
   }
@@ -29,6 +33,9 @@ public final class SavedAnalysis {
    * dashboard filters besides. Whoever raises {@link MdxBuilder#BUILD} has to think this list over.
    */
   public static boolean mayDiffer( JsonNode file, JsonNode exec, Collection<String> bound ) {
+    if ( lacksTotals( file, exec ) ) {
+      return true;
+    }
     if ( exec.path( "build" ).asInt( 0 ) == MdxBuilder.BUILD ) {
       return false;
     }
@@ -51,6 +58,16 @@ public final class SavedAnalysis {
       }
     }
     return false;
+  }
+
+  /** Subtotals and total columns a stored query from before CWBA-449 doesn't have; a grand total it does. */
+  private static boolean lacksTotals( JsonNode file, JsonNode exec ) {
+    return Totals.missing( file, exec ) && ( !Totals.subtotalLevels( file ).isEmpty() || Totals.wantsColumns( file ) );
+  }
+
+  /** Whether the stored query holds all that the table on screen shows, so that the server can lay it out the same (CWBA-449). */
+  public static boolean hasWholeTable( JsonNode file, JsonNode exec ) {
+    return !Totals.missing( file, exec );
   }
 
   /** Filters that only narrow a set: one per hierarchy gives the same rows in any order. */

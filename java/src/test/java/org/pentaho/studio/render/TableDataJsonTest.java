@@ -22,6 +22,9 @@ class TableDataJsonTest {
     t.labelColumns = 1;
     t.view = "bar";
     t.truncated = true;
+    t.addNotice( "Some totals are missing." );
+    t.addNotice( "Plain rows." );
+    t.addNotice( "Plain rows." );
     t.chartPng = new byte[] { 1, 2, 3 };
     t.addRow( TableData.RowKind.GROUP, Arrays.asList( "East", null ), Arrays.asList( "East", null ) );
     t.addRow( TableData.RowKind.DATA, Arrays.asList( "East", "1,234.50" ), Arrays.asList( "East", 1234.5 ) );
@@ -36,6 +39,7 @@ class TableDataJsonTest {
     assertEquals( 1, r.labelColumns );
     assertEquals( "bar", r.view );
     assertTrue( r.truncated );
+    assertEquals( "Some totals are missing. Plain rows.", r.notice );
     assertArrayEquals( new byte[] { 1, 2, 3 }, r.chartPng );
     assertEquals( TableData.RowKind.GROUP, r.rows.get( 0 ).kind );
     assertNull( r.rows.get( 0 ).cells.get( 1 ) );

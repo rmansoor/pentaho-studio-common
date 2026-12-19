@@ -104,7 +104,7 @@ public final class MdxBuilder {
     return b.isEmpty() ? "[Measures].DefaultMember" : b;
   }
 
-  private static String text( JsonNode v, String key ) {
+  static String text( JsonNode v, String key ) {
     return Json.text( v, key, "" );
   }
 
@@ -214,8 +214,8 @@ public final class MdxBuilder {
   // ------------------------------------------------------------------ axes
 
   /** The levels on one axis that share a hierarchy (AxisHierarchy in mdx.ts). */
-  private static final class Group {
-    public final String hierarchy;
+  static final class Group {
+    final String hierarchy;
     final List<JsonNode> levels = new ArrayList<>();
     JsonNode deepest;
 
@@ -225,7 +225,7 @@ public final class MdxBuilder {
     }
   }
 
-  private static List<Group> groupByHierarchy( Iterable<JsonNode> fields, ToIntFunction<String> depthOf ) {
+  static List<Group> groupByHierarchy( Iterable<JsonNode> fields, ToIntFunction<String> depthOf ) {
     List<Group> out = new ArrayList<>();
     for ( JsonNode f : fields ) {
       Group g = null;
@@ -282,7 +282,7 @@ public final class MdxBuilder {
    * The sets a report's filters make (CWBA-409), the same as filterSets in mdx.ts, whose comment says which filters a
    * ranking sees. Both number their calculated members as they come up, so they must ask in the same order.
    */
-  private static final class FilterSets {
+  static final class FilterSets {
     private final JsonNode filters;
     private final JsonNode measures;
     private final ToIntFunction<String> depthOf;
@@ -299,7 +299,7 @@ public final class MdxBuilder {
     private final Map<String, String> shared = new LinkedHashMap<>();
     /** By host and sets: the sets are often the same strings again, whose hashes are kept, where a body would be made and hashed anew. */
     private final Map<List<String>, String> named = new LinkedHashMap<>();
-    private long work;
+    long work;
     /** Each filter's own member set, made once: a filter of many members is otherwise checked and joined again at every step that repeats it. */
     private final Map<JsonNode, String> memberSets = new java.util.IdentityHashMap<>();
     private final Map<JsonNode, String> levelSets = new java.util.IdentityHashMap<>();
@@ -690,7 +690,7 @@ public final class MdxBuilder {
     }
   }
 
-  private static String crossJoin( List<String> sets ) {
+  static String crossJoin( List<String> sets ) {
     String acc = "";
     for ( String s : sets ) {
       acc = acc.isEmpty() ? s : "CrossJoin(" + acc + ", " + s + ")";
@@ -808,6 +808,34 @@ public final class MdxBuilder {
 
   // ------------------------------------------------------------------ the statement
 
+  /** The WITH entries of the calculated measures, and the row sets they count over (measureDefinitions in mdx.ts). */
+  static List<String> measureDefinitions( Iterable<JsonNode> measures, List<Group> rowGroups, String rowSet, boolean showEmpty, FilterSets sets ) throws InvalidSpec {
+    List<String> withs = new ArrayList<>();
+    boolean needsRowsSet = false;
+    List<String> baseNames = new ArrayList<>();
+    for ( JsonNode m : measures ) {
+      String kind = text( m, "kind" );
+      needsRowsSet |= "pctOf".equals( kind ) || "rank".equals( kind ) || "runningSum".equals( kind ) || "pctRunningSum".equals( kind );
+      if ( "base".equals( kind ) ) {
+        baseNames.add( measureName( m ) );
+      }
+    }
+    if ( !rowSet.isEmpty() && needsRowsSet ) {
+      withs.add( "SET [__rows] AS " + ( showEmpty ? rowSet : "NonEmpty(" + rowSet + ", {" + ( baseNames.isEmpty() ? "[Measures].DefaultMember" : list( baseNames, ", " ) ) + "})" ) );
+    }
+    for ( JsonNode m : measures ) {
+      if ( "base".equals( text( m, "kind" ) ) ) {
+        continue;
+      }
+      if ( "rank".equals( text( m, "kind" ) ) && !rowSet.isEmpty() ) {
+        withs.add( "SET [__ranked_" + text( m, "id" ) + "] AS Order([__rows], " + sets.acrossColumns( base( m ) ) + ", BDESC)" );
+      }
+      String fmt = formatString( m );
+      withs.add( "MEMBER " + measureName( m ) + " AS " + derivedExpression( m, rowGroups ) + ( fmt != null ? ", FORMAT_STRING = " + mdxString( fmt ) : "" ) );
+    }
+    return withs;
+  }
+
   /** One MDX statement for the spec; {@code depthOf} gives a level's depth in its hierarchy, {@code today} counts relative dates. */
   public static String build( JsonNode spec, String cubeName, ToIntFunction<String> depthOf, LocalDate today, CubeModel cube, JsonNode totalsOf ) throws InvalidSpec {
     JsonNode measures = spec.path( "measures" );
@@ -831,28 +859,7 @@ public final class MdxBuilder {
     String rowSet = crossJoin( rowSets );
     String colSet = crossJoin( colSets );
 
-    boolean needsRowsSet = false;
-    List<String> baseNames = new ArrayList<>();
-    for ( JsonNode m : measures ) {
-      String kind = text( m, "kind" );
-      needsRowsSet |= "pctOf".equals( kind ) || "rank".equals( kind ) || "runningSum".equals( kind ) || "pctRunningSum".equals( kind );
-      if ( "base".equals( kind ) ) {
-        baseNames.add( measureName( m ) );
-      }
-    }
-    if ( !rowSet.isEmpty() && needsRowsSet ) {
-      withs.add( "SET [__rows] AS " + ( showEmpty ? rowSet : "NonEmpty(" + rowSet + ", {" + ( baseNames.isEmpty() ? "[Measures].DefaultMember" : list( baseNames, ", " ) ) + "})" ) );
-    }
-    for ( JsonNode m : measures ) {
-      if ( "base".equals( text( m, "kind" ) ) ) {
-        continue;
-      }
-      if ( "rank".equals( text( m, "kind" ) ) && !rowSet.isEmpty() ) {
-        withs.add( "SET [__ranked_" + text( m, "id" ) + "] AS Order([__rows], " + sets.acrossColumns( base( m ) ) + ", BDESC)" );
-      }
-      String fmt = formatString( m );
-      withs.add( "MEMBER " + measureName( m ) + " AS " + derivedExpression( m, rowGroups ) + ( fmt != null ? ", FORMAT_STRING = " + mdxString( fmt ) : "" ) );
-    }
+    withs.addAll( measureDefinitions( measures, rowGroups, rowSet, showEmpty, sets ) );
 
     List<String> names = new ArrayList<>();
     measures.forEach( m -> names.add( measureName( m ) ) );
@@ -934,54 +941,13 @@ public final class MdxBuilder {
     }
   }
 
-  private static boolean onRows( JsonNode spec, String hierarchy ) {
-    for ( JsonNode l : spec.path( "rows" ) ) {
-      if ( hierarchy.equals( text( l, "hierarchy" ) ) ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   /** A measure in the grand total query (totalled in exec.ts): periods counted outright, and NULL where there's no total. */
   private static void totalled( ObjectNode m, JsonNode spec, CubeModel meta ) {
     JsonNode window = m.path( "window" );
-    if ( !text( window, "set" ).isEmpty() && onRows( spec, text( window, "hierarchy" ) ) ) {
+    if ( !text( window, "set" ).isEmpty() && Totals.uses( spec.path( "rows" ), text( window, "hierarchy" ) ) ) {
       m.put( "expression", "Aggregate(" + text( window, "set" ) + ", " + text( m, "base" ) + ")" );
-    } else if ( !hasTotal( m, spec, meta, List.of() ) ) {
+    } else if ( !Totals.has( m, spec, meta, Totals.GRAND, false ) ) {
       m.put( "kind", "calc" ).put( "expression", "NULL" );
-    }
-  }
-
-  /** Whether a measure has a grand total (hasCubeTotal in totals.ts, for the grand total row). */
-  private static boolean hasTotal( JsonNode m, JsonNode spec, CubeModel meta, List<String> seen ) {
-    switch ( text( m, "kind" ) ) {
-      case "base":
-        return true;
-      case "calc": {
-        String id = text( m, "id" );
-        if ( seen.contains( id ) ) {
-          return false;
-        }
-        List<String> now = new ArrayList<>( seen );
-        now.add( id );
-        String expression = text( m, "expression" ).toLowerCase( java.util.Locale.ROOT );
-        for ( JsonNode x : spec.path( "measures" ) ) {
-          if ( !"base".equals( text( x, "kind" ) ) && !id.equals( text( x, "id" ) ) && expression.contains( measureName( x ).toLowerCase( java.util.Locale.ROOT ) )
-            && !hasTotal( x, spec, meta, now ) ) {
-            return false;
-          }
-        }
-        return true;
-      }
-      case "pctOf": {
-        String aggregator = meta.measureAggregators.getOrDefault( text( m, "base" ), "" ).toUpperCase( java.util.Locale.ROOT );
-        return "SUM".equals( aggregator ) || "COUNT".equals( aggregator );
-      }
-      case "trend":
-        return !onRows( spec, text( m.path( "trend" ), "hierarchy" ) );
-      default:
-        return false;
     }
   }
 
@@ -1035,6 +1001,9 @@ public final class MdxBuilder {
       out.put( "totalsMdx", build( totals, cubeName, depthOf, today, meta, s.path( "rows" ) ) );
     } else {
       out.putNull( "totalsMdx" );
+    }
+    if ( Totals.wanted( s ) ) {
+      out.set( "totals", Totals.queries( s, meta, cubeName, depthOf, today ) );
     }
     ObjectNode captions = out.putObject( "measureCaptions" );
     for ( JsonNode m : s.path( "measures" ) ) {

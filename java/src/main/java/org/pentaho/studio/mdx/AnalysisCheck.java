@@ -55,7 +55,7 @@ public final class AnalysisCheck {
     for ( String axis : new String[] { "rows", "columns" } ) {
       JsonNode list = spec.path( axis );
       if ( !list.isArray() || list.size() > max.levels() ) {
-        throw new InvalidSpec( "A chart has at most " + max.levels() + " levels on its " + axis + "." );
+        throw new InvalidSpec( "There can be at most " + max.levels() + " levels on its " + axis + "." );
       }
       for ( JsonNode l : list ) {
         level( Json.text( l, "level", "" ), Json.text( l, "hierarchy", "" ), cube );
@@ -65,7 +65,7 @@ public final class AnalysisCheck {
     }
     JsonNode measures = spec.path( "measures" );
     if ( !measures.isArray() || measures.size() == 0 || measures.size() > max.measures() ) {
-      throw new InvalidSpec( "A chart has one to " + max.measures() + " measures." );
+      throw new InvalidSpec( "There can be one to " + max.measures() + " measures." );
     }
     Set<String> ids = new HashSet<>();
     for ( JsonNode m : measures ) {
@@ -73,7 +73,7 @@ public final class AnalysisCheck {
     }
     JsonNode filters = spec.path( "filters" );
     if ( !filters.isArray() || filters.size() > max.filters() ) {
-      throw new InvalidSpec( "A chart has at most " + max.filters() + " filters." );
+      throw new InvalidSpec( "There can be at most " + max.filters() + " filters." );
     }
     ids.clear();
     for ( JsonNode f : filters ) {

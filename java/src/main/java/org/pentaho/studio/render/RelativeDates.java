@@ -88,6 +88,8 @@ public final class RelativeDates {
       return new Run( exec, periods );
     }
     ObjectNode out = exec.deepCopy();
+    List<ObjectNode> holders = new ArrayList<>( List.of( out ) );
+    out.path( "totals" ).forEach( q -> holders.add( (ObjectNode) q ) );
     List<String> fixed = new ArrayList<>();
     for ( JsonNode f : dates ) {
       LocalDate asOf = date( Json.text( f, "asOf", "" ) );
@@ -104,24 +106,26 @@ public final class RelativeDates {
       Pattern saved = savedSet( f );
       String found = null;
       String end = null;
-      for ( String key : new String[] { "mdx", "totalsMdx" } ) {
-        String mdx = Json.text( out, key, null );
-        if ( mdx == null ) {
-          continue;
-        }
-        Matcher m = saved.matcher( mdx );
-        StringBuilder sb = new StringBuilder();
-        while ( m.find() ) {
-          String now = m.group();
-          if ( !fixed.contains( now ) ) {
-            String period = today == null ? m.group( 1 ) : format( Json.text( f, "dateFormat", "" ), today );
-            now = set( f, period );
-            found = now;
-            end = end( period );
+      for ( ObjectNode holder : holders ) {
+        for ( String key : new String[] { "mdx", "totalsMdx" } ) {
+          String mdx = Json.text( holder, key, null );
+          if ( mdx == null ) {
+            continue;
           }
-          m.appendReplacement( sb, Matcher.quoteReplacement( now ) );
+          Matcher m = saved.matcher( mdx );
+          StringBuilder sb = new StringBuilder();
+          while ( m.find() ) {
+            String now = m.group();
+            if ( !fixed.contains( now ) ) {
+              String period = today == null ? m.group( 1 ) : format( Json.text( f, "dateFormat", "" ), today );
+              now = set( f, period );
+              found = now;
+              end = end( period );
+            }
+            m.appendReplacement( sb, Matcher.quoteReplacement( now ) );
+          }
+          holder.put( key, m.appendTail( sb ).toString() );
         }
-        out.put( key, m.appendTail( sb ).toString() );
       }
       periods.add( new Period( describe( f ), found, end ) );
     }

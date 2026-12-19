@@ -1,12 +1,14 @@
 package org.pentaho.studio.render;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.pentaho.studio.util.Json;
 
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** CWBA-407: the dates of "relative to today" filters move with the day a saved query runs. */
@@ -37,6 +39,18 @@ class RelativeDatesTest {
     assertEquals( "Month: last 3", run.periods.get( 0 ).text );
     assertEquals( "2026 QTR4 Dec", run.periods.get( 0 ).end );
     assertEquals( "SELECT A ON 0 FROM [C] WHERE {{[Time].[2005].[QTR2].[May].Lag(2) : [Time].[2005].[QTR2].[May]}}", f.path( "exec" ).path( "mdx" ).asText(), "the file isn't changed" );
+  }
+
+  /** CWBA-449: subtotals and total columns are for the same dates as the rows. */
+  @Test
+  void theTotalsMoveToo() {
+    ObjectNode f = old( "{[Time].[2005].[QTR2].[May].Lag(2) : [Time].[2005].[QTR2].[May]}", filter( 3, true, "[yyyy].['QTR'q].[MMM]", null ) ).deepCopy();
+    ObjectNode exec = (ObjectNode) f.path( "exec" );
+    exec.putArray( "totals" ).addObject().put( "rows", "data" ).put( "mdx", exec.path( "mdx" ).asText() );
+    exec.withArray( "totals" ).addObject().put( "rows", 0 ).putNull( "mdx" );
+    JsonNode out = RelativeDates.run( f, DEC ).exec;
+    assertEquals( out.path( "mdx" ), out.path( "totals" ).get( 0 ).path( "mdx" ) );
+    assertTrue( out.path( "totals" ).get( 1 ).path( "mdx" ).isNull() );
   }
 
   @Test

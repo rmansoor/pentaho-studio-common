@@ -89,6 +89,9 @@ export const subtotalLevels = (spec: AnalysisSpec): number[] => spec.rows.flatMa
 
 export const wantsColumnTotals = (spec: AnalysisSpec) => spec.options.grandTotalCols && spec.columns.length > 0;
 
+/** Whether the table shows any total. */
+export const wantsTotals = (spec: AnalysisSpec) => subtotalLevels(spec).length > 0 || wantsColumnTotals(spec) || (spec.options.grandTotalRows && spec.rows.length > 0);
+
 /** The queries a report's totals need, in no particular order; none when nothing asks for a total. */
 export function totalsQueries(spec: AnalysisSpec, meta: CubeMeta, depthOf: (level: string) => number): TotalsQuery[] {
   if (!spec.measures.length) return [];

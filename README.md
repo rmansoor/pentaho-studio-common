@@ -21,6 +21,7 @@ Nothing here is deployed on its own: each plugin bundles it at build time.
   differently) and read-only, rolled-back JDBC connections. Studio Reporting's `QueryGuard` and Studio Models'
   `SqlGuard` call them; add a function to the deny-list here and both plugins refuse it.
 - `common.ExtensionRegistrar` — registers a plugin's file extensions with the repository.
+- `mdx.PivotBuilder`, `render.PivotLayout` — an analysis's table as on screen, with subtotals and total columns, for the PDF and CSV (a Java copy of `web/src/lib/pivot.ts` and `pivotLayout.ts`; `pivot-golden.json` keeps the two equal).
 - `common.TableBackgroundAction` — base scheduler action (alerts, PDF/CSV) for documents that run as a table.
 - `common.ScheduleNotes` — what a schedule's owner should know about its last run, kept in their user setting
   `studio.schedule-notes`; the console's Schedules page shows it.

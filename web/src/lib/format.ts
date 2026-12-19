@@ -113,10 +113,15 @@ export const COND_LABELS: Record<CondFormat, string> = {
 
 /** The text colour for Mondrian's style=… (CWBA-476): the theme's red, green and yellow, else a plain CSS colour. */
 export function styleColor(style: string | null | undefined): string | undefined {
-  if (!style) return undefined;
-  const s = style.trim().toLowerCase();
+  const s = plainColor(style);
   if (s === 'red') return 'var(--color-danger-fg)';
   if (s === 'green') return 'var(--color-success-fg)';
   if (s === 'yellow' || s === 'orange') return 'var(--color-warning-fg)';
-  return /^(#[0-9a-f]{3,8}|[a-z]+)$/.test(s) ? s : undefined;
+  return s;
+}
+
+/** A style that is nothing but a color, in lower case. */
+export function plainColor(style: string | null | undefined): string | undefined {
+  const s = style?.trim().toLowerCase();
+  return s && /^(#[0-9a-f]{3,8}|[a-z]+)$/.test(s) ? s : undefined;
 }
