@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowRight } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { styleColor } from '../lib/format';
+import { isTotalColumn } from '../lib/details';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import { cellStyle, cellText, headerSpans, labelSpans, measureHeading, showsMeasures } from '../lib/pivotLayout';
 import type { LevelField, MeasureField } from '../lib/types';
@@ -121,7 +122,8 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                   style={{ background: st.background, color: row.kind === 'data' ? styleColor(row.styles?.[c]) : undefined }}
                   onClick={() => h.onCellClick?.(r, c)}
                   onContextMenu={(e) => {
-                    if (!h.onCellMenu || row.kind !== 'data') return;
+                    // details of every number, totals too (CWBA-501); a total that doesn't exist has none
+                    if (!h.onCellMenu || ((row.kind !== 'data' || isTotalColumn(col)) && row.values[c] === null)) return;
                     e.preventDefault();
                     h.onCellMenu(r, c, e);
                   }}

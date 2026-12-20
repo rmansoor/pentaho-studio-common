@@ -1,6 +1,7 @@
 import { bracket, crossJoin, filterSets, groupByHierarchy } from './mdx';
 import type { PivotModel } from './pivot';
-import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, OlapFilter, OlapMember } from './types';
+import { defaultTotals } from './totals';
+import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, OlapFilter, OlapMember, TotalType } from './types';
 
 /**
  * The query behind Show details (CWBA-408): the clicked cell with every filter of the report as the viewer sees it, so
@@ -55,6 +56,28 @@ export function cellMembers(model: Pick<PivotModel, 'rows' | 'columns'>, r: numb
   for (const { member: m } of [...headers, ...model.columns[c].path]) if (m && m.d >= (deepest.get(m.h)?.d ?? -1)) deepest.set(m.h, m);
   return [...deepest.values()];
 }
+
+/** What a total cell shows (CWBA-501): the cube's total, or a number worked out from the rows on screen. */
+export interface CellTotal {
+  type: TotalType;
+  /** "total", "sum of the rows shown", … */
+  name: string;
+}
+
+const SHOWN: Record<TotalType, string> = { AGG: 'total', SUM: 'sum of the rows shown', AVG: 'average of the rows shown', MIN: 'smallest of the rows shown', MAX: 'largest of the rows shown' };
+
+/** Which total a cell is, as buildPivot made it; null for an ordinary cell. */
+export function cellTotal(model: Pick<PivotModel, 'rows' | 'columns'>, r: number, c: number): CellTotal | null {
+  const row = model.rows[r];
+  const col = model.columns[c];
+  if (row.kind === 'data' && !isTotalColumn(col)) return null;
+  const chosen = defaultTotals(col.measure);
+  // subtotal rows and total columns show one total per measure: the cube's, else the first one chosen
+  const type = row.kind === 'total' && row.totalType !== 'AGG' ? row.totalType : chosen.includes('AGG') ? 'AGG' : chosen[0];
+  return type ? { type, name: SHOWN[type] } : null;
+}
+
+export const isTotalColumn = (col: { key: string }) => col.key.startsWith('coltotal-');
 
 /** @param source the analysis as the viewer sees it, with the viewer's own prompt choices */
 export function detailsPlan(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string) => number, measure: string, members: OlapMember[]): DetailsPlan {
