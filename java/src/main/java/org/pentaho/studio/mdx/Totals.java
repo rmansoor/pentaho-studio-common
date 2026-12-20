@@ -28,6 +28,8 @@ import static org.pentaho.studio.mdx.MdxBuilder.text;
  */
 final class Totals {
   static final String ROW_TOTAL = "__rt";
+  /** Marks an average that a totals query works out from its sum and count; see {@link #totalName}. */
+  static final String AVERAGE = "__avg__";
   static final String COL_TOTAL = "__ct";
   /** Which rows a query totals: an index into the rows (that level's subtotals), or one of these. */
   static final int GRAND = -1;
@@ -37,6 +39,31 @@ final class Totals {
   }
 
   /** {@code rows} as the browser writes it. */
+  /**
+   * An average's subtotals the cube works out group by group, with one database query each, and it can't total more
+   * than mondrian.rolap.maxConstraints members at all (CWBA-416, CWBA-520). Its sum and count roll up like any sum, so
+   * where the cube has both for the same column, totals ask for them instead. As totals.ts.
+   */
+  private static String[] averageOf( JsonNode m, CubeModel meta ) {
+    return "base".equals( text( m, "kind" ) ) ? meta.averageOf.get( text( m, "base" ) ) : null;
+  }
+
+  /** The measure a totals query asks for: the measure itself, or its average worked out from sum and count. */
+  private static String totalName( JsonNode m, CubeModel meta ) {
+    if ( averageOf( m, meta ) == null ) {
+      return measureName( m );
+    }
+    List<String> segs = PivotBuilder.segments( text( m, "base" ) );
+    return "[Measures]." + bracket( AVERAGE + segs.get( segs.size() - 1 ) );
+  }
+
+  /** The measure a totals result is for, whichever way the query asked for it. */
+  static String resultMeasure( String u ) {
+    List<String> segs = PivotBuilder.segments( u );
+    String name = segs.isEmpty() ? "" : segs.get( segs.size() - 1 );
+    return name.startsWith( AVERAGE ) ? "[Measures]." + bracket( name.substring( AVERAGE.length() ) ) : u;
+  }
+
   static int rows( JsonNode query ) {
     JsonNode r = query.path( "rows" );
     return r.isInt() ? r.asInt() : "grand".equals( r.asText() ) ? GRAND : DATA;
@@ -318,7 +345,13 @@ final class Totals {
 
     // ----- columns -----
     List<String> names = new ArrayList<>();
-    measures.forEach( m -> names.add( measureName( m ) ) );
+    for ( JsonNode m : measures ) {
+      String[] of = averageOf( m, meta );
+      if ( of != null ) {
+        withs.add( "MEMBER " + totalName( m, meta ) + " AS IIf(IsEmpty(" + of[ 1 ] + ") OR " + of[ 1 ] + " = 0, NULL, " + of[ 0 ] + " / " + of[ 1 ] + ")" );
+      }
+      names.add( totalName( m, meta ) );
+    }
     String measureSet = "{" + String.join( ", ", names ) + "}";
     List<String> columnSets = new ArrayList<>();
     if ( rows != DATA ) {

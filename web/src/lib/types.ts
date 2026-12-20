@@ -69,6 +69,8 @@ export interface MeasureMeta {
   calculated: boolean;
   formatString?: string;
   description?: string;
+  /** For an average: the cube's sum and count of the same column, which make it too (CWBA-416). */
+  averageOf?: { sum: string; count: string };
 }
 export interface CubeMeta {
   catalog: string;
