@@ -183,7 +183,7 @@ public final class PivotBuilder {
     spec.path( "columns" ).forEach( l -> hierarchies.add( text( l, "hierarchy" ) ) );
     StringBuilder out = new StringBuilder();
     hierarchies.forEach( h -> out.append( memberKey( of( tuple, h ) ) ).append( SEP ) );
-    return out.append( tuple.isEmpty() ? "" : tuple.get( tuple.size() - 1 ).u ).toString();
+    return out.append( tuple.isEmpty() ? "" : Totals.resultMeasure( tuple.get( tuple.size() - 1 ).u ) ).toString();
   }
 
   private static String of( List<Member> tuple, String hierarchy ) {
@@ -203,7 +203,7 @@ public final class PivotBuilder {
       Member m = first == null ? null : member( t, first.hierarchy );
       List<String> segs = m == null ? List.of() : segments( m.u );
       boolean total = m != null && ( !m.l.equals( text( first.deepest, "level" ) ) || !segs.isEmpty() && Totals.COL_TOTAL.equals( segs.get( segs.size() - 1 ) ) );
-      columns.add( total ? "T" + SEP + t.get( t.size() - 1 ).u : "C" + SEP + columnKey( t ) );
+      columns.add( total ? "T" + SEP + Totals.resultMeasure( t.get( t.size() - 1 ).u ) : "C" + SEP + columnKey( t ) );
     }
     int last = rows == Totals.DATA ? rowLevels.size() - 1 : rows;
     for ( int i = 0; i < r.values.size(); i++ ) {

@@ -15,6 +15,8 @@ public final class CubeModel {
   public final Set<String> measures = new HashSet<>();
   public final Map<String, String> measureCaptions = new HashMap<>();
   public final Map<String, String> measureAggregators = new HashMap<>();
+  /** For an average: the cube's sum and count of the same column, which make it too (CWBA-416). */
+  public final Map<String, String[]> averageOf = new HashMap<>();
   public final Map<String, String> levelHierarchy = new HashMap<>();
   public final Map<String, Level> levels = new HashMap<>();
   /** The levels in the order the cube lists them (dimension, hierarchy, level). */
@@ -32,6 +34,10 @@ public final class CubeModel {
       }
       if ( m.path( "aggregator" ).isTextual() ) {
         measureAggregators.put( u, m.path( "aggregator" ).asText() );
+      }
+      JsonNode of = m.path( "averageOf" );
+      if ( of.path( "sum" ).isTextual() && of.path( "count" ).isTextual() ) {
+        averageOf.put( u, new String[] { of.path( "sum" ).asText(), of.path( "count" ).asText() } );
       }
     }
     for ( JsonNode d : meta.path( "dimensions" ) ) {

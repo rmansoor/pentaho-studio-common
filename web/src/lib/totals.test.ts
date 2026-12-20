@@ -93,6 +93,27 @@ describe('totals in the pivot', () => {
     expect(p.rows.filter((r) => r.kind !== 'data').map((r) => r.values[0])).toEqual([0.36, 0.1, 0.2]);
   });
 
+  it('works an average out from the sum and count of its column, where the cube has both (CWBA-416)', () => {
+    const meta: CubeMeta = { ...META, measures: META.measures.map((m) => (m.name === 'Average' ? { ...m, averageOf: { sum: '[Measures].[Amount]', count: '[Measures].[Amounts]' } } : m)) };
+    const s2 = spec({ rows: [country], columns: [years], measures: [base('Average'), base('Amount')], filters: [members(C, '[Markets]', '[Markets].[EMEA].[France]', '[Markets].[NA].[USA]')] }, { grandTotalRows: true, grandTotalCols: true });
+    const queries = totalsQueries(s2, meta, depthOf);
+    for (const q of queries) {
+      expect(q.mdx).toContain('MEMBER [Measures].[__avg__Average] AS IIf(IsEmpty([Measures].[Amounts]) OR [Measures].[Amounts] = 0, NULL, [Measures].[Amount] / [Measures].[Amounts])');
+      expect(q.mdx).toContain('{[Measures].[__avg__Average], [Measures].[Amount]}');
+    }
+    // without the pair, the average itself
+    expect(totalsQueries(s2, META, depthOf).every((q) => !q.mdx?.includes('__avg__'))).toBe(true);
+    // the answers are read back as the average's
+    const avg = mem('[Measures].[__avg__Average]', '[Measures].[MeasuresLevel]', '[Measures]', 0);
+    const main2: CellSetJson = { columns: [[year('2003'), meas('Average')], [year('2003'), meas('Amount')]], rows: [[ctry('EMEA', 'France')], [ctry('NA', 'USA')]], cells: cells([10, 20], [30, 60]) };
+    const results = queries.map((q): CellSetJson => {
+      const cols = q.rows === 'data' ? [[mem('[Time].[__ct]', Y, '[Time]', 1), avg], [mem('[Time].[__ct]', Y, '[Time]', 1), meas('Amount')]] : [[year('2003'), avg], [year('2003'), meas('Amount')]];
+      return q.rows === 'data' ? { columns: cols, rows: main2.rows, cells: cells([11, 22], [33, 66]) } : { columns: cols, rows: [], cells: cells([25, 80]) };
+    });
+    const p = buildPivot(s2, main2, depthOf, { meta, queries, results });
+    expect(p.rows.map((r) => r.values)).toEqual([[10, 20, 11, 22], [30, 60, 33, 66], [25, 80, null, null]]);
+  });
+
   it.each(['Amount', 'Average', 'Buyers', 'Margin'])('never adds up %s when the cube’s totals aren’t passed in, loaded, or whole', (name) => {
     const spec2 = spec({ columns: [years], measures: [base(name)] }, { grandTotalCols: true });
     const cs: CellSetJson = { columns: [[year('2003'), meas(name)], [year('2004'), meas(name)]], rows: main.rows, cells: cells([4, 3], [2, 1], [5, 6]) };
