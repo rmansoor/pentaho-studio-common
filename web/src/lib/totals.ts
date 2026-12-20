@@ -1,5 +1,5 @@
 import { bracket, crossJoin, filterSets, groupByHierarchy, measureDefinitions, measureName, splitUniqueName, type AxisHierarchy } from './mdx';
-import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, OlapMember, TotalType } from './types';
+import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, MeasureMeta, OlapMember, TotalType } from './types';
 
 /**
  * Totals from the cube (CWBA-406).
@@ -16,6 +16,8 @@ import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, Ola
  */
 
 const ROW_TOTAL = '__rt';
+/** Marks an average that a totals query works out from its sum and count; see {@link totalName}. */
+const AVERAGE = '__avg__';
 const COL_TOTAL = '__ct';
 /** Below every measure's solve order (0): a ratio is worked out from aggregated parts, not aggregated itself. */
 const ROW_SOLVE = 'SOLVE_ORDER = -10';
@@ -184,7 +186,11 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
   }
 
   // ----- columns -----
-  const measureSet = '{' + measures.map(measureName).join(', ') + '}';
+  for (const m of measures) {
+    const of = averageOf(m, meta);
+    if (of) withs.push(`MEMBER ${totalName(m, meta)} AS IIf(IsEmpty(${of.count}) OR ${of.count} = 0, NULL, ${of.sum} / ${of.count})`);
+  }
+  const measureSet = '{' + measures.map((m) => totalName(m, meta)).join(', ') + '}';
   const columnSets: string[] = [];
   if (colTotals) {
     const aggregate = colGroups.some((g) => filtered(g.hierarchy) || !hasAll(g.hierarchy));
@@ -209,6 +215,27 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
   return `${mdx}\nFROM ${bracket(meta.cube)}${where}`;
 }
 
+/**
+ * An average's subtotals the cube works out group by group, with one database query each, and it can't total more than
+ * mondrian.rolap.maxConstraints members at all (CWBA-416, CWBA-520). Its sum and count roll up like any sum, so where
+ * the cube has both for the same column, totals ask for them instead. A count counts the column's values, as an
+ * average does, so empty values change neither.
+ */
+function averageOf(m: MeasureField, meta: CubeMeta): MeasureMeta['averageOf'] {
+  return m.kind === 'base' ? meta.measures.find((x) => x.uniqueName === m.base)?.averageOf : undefined;
+}
+
+/** The measure a totals query asks for: the measure itself, or its average worked out from sum and count. */
+function totalName(m: MeasureField, meta: CubeMeta): string {
+  return averageOf(m, meta) ? `[Measures].${bracket(AVERAGE + splitUniqueName(m.base!).pop())}` : measureName(m);
+}
+
+/** The measure a totals result is for, whichever way the query asked for it. */
+const resultMeasure = (u: string) => {
+  const name = splitUniqueName(u).pop() ?? '';
+  return name.startsWith(AVERAGE) ? `[Measures].${bracket(name.slice(AVERAGE.length))}` : u;
+};
+
 // ---------------- reading the results ----------------
 
 const SEP = '\u0001';
@@ -224,7 +251,7 @@ export function rowKey(spec: AnalysisSpec, depthOf: (level: string) => number, l
 
 const columnKey = (spec: AnalysisSpec, tuple: OlapMember[]) => {
   const levels = [...new Set(spec.columns.map((l) => l.hierarchy))].map((h) => memberKey(tuple.find((t) => t.h === h)?.u ?? ''));
-  return [...levels, tuple[tuple.length - 1]?.u ?? ''].join(SEP);
+  return [...levels, resultMeasure(tuple[tuple.length - 1]?.u ?? '')].join(SEP);
 };
 
 export interface TotalsLookup {
@@ -246,7 +273,7 @@ export function totalsLookup(spec: AnalysisSpec, depthOf: (level: string) => num
     const cs = results[i];
     if (!cs) return;
     const last = q.rows === 'data' ? spec.rows.length - 1 : q.rows === 'grand' ? -1 : q.rows;
-    const columns = cs.columns.map((t) => (isTotalColumn(t) ? `T${SEP}${t[t.length - 1].u}` : `C${SEP}${columnKey(spec, t)}`));
+    const columns = cs.columns.map((t) => (isTotalColumn(t) ? `T${SEP}${resultMeasure(t[t.length - 1].u)}` : `C${SEP}${columnKey(spec, t)}`));
     cs.cells.forEach((row, r) => {
       const key = rowKey(spec, depthOf, last, (g) => cs.rows[r]?.find((m) => m.h === g.hierarchy)?.u);
       row.forEach((cell, c) => cells.set(`${q.rows}${SEP}${key}${SEP}${columns[c]}`, typeof cell?.[0] === 'number' ? cell[0] : null));
