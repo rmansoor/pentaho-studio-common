@@ -22,7 +22,7 @@ export function CantWriteQueries() {
 }
 
 /** The connections or catalogs an administrator approved for reports. One the report has and that isn't approved is shown as such. */
-export function ApprovedSourceSelect({ label, value, onChange, approved, loading = false, disabled = false, what }: {
+export function ApprovedSourceSelect({ label, value, onChange, approved, loading = false, disabled = false, what, heading = false }: {
   label: string;
   value: string;
   onChange: (name: string) => void;
@@ -31,9 +31,11 @@ export function ApprovedSourceSelect({ label, value, onChange, approved, loading
   disabled?: boolean;
   /** "connections", "catalogs" */
   what: string;
+  /** The label looks like the one of a `Field` beside it. */
+  heading?: boolean;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-ink-soft">{label}
+    <label className="flex flex-col gap-1 text-xs text-ink-soft"><span className={heading ? 'font-medium uppercase tracking-wide' : ''}>{label}</span>
       <select aria-label={label} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink disabled:bg-sunken disabled:text-ink-soft" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {!value && <option value="">Choose…</option>}
         {approved.map((a) => <option key={a.name} value={a.name}>{a.label || a.name}</option>)}
