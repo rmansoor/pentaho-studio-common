@@ -21,7 +21,8 @@ const area = () => host.querySelector('textarea')!;
 const status = () => host.querySelector('output')!.textContent;
 const button = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name);
 const option = (name: string) => [...host.querySelectorAll<HTMLElement>('[role=option]')].find((b) => b.textContent === name)!;
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+// in steps: React applies what a timer or an answer changed only when an act ends
+const settle = async () => { for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); };
 
 beforeEach(() => {
   check = vi.fn(async (): Promise<FormulaCheck> => ({ ok: true }));
