@@ -38,7 +38,6 @@ final class Totals {
   private Totals() {
   }
 
-  /** {@code rows} as the browser writes it. */
   /**
    * An average's subtotals the cube works out group by group, with one database query each, and it can't total more
    * than mondrian.rolap.maxConstraints members at all (CWBA-416, CWBA-520). Its sum and count roll up like any sum, so
@@ -64,6 +63,7 @@ final class Totals {
     return name.startsWith( AVERAGE ) ? "[Measures]." + bracket( name.substring( AVERAGE.length() ) ) : u;
   }
 
+  /** {@code rows} as the browser writes it. */
   static int rows( JsonNode query ) {
     JsonNode r = query.path( "rows" );
     return r.isInt() ? r.asInt() : "grand".equals( r.asText() ) ? GRAND : DATA;

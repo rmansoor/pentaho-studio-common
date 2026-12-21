@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportSpec } from '../lib/types';
 import type { ReportLine } from './reportModel';
-import { evaluateRules, threshold } from './rules';
+import { evaluateRules, ruleEffects, ruleGroups, threshold } from './rules';
 
 const spec = (rules: ReportSpec['columns'][number]['rules'], showSummary = true) =>
   ({
@@ -50,5 +50,20 @@ describe('conditional formatting preview', () => {
     // APAC has a negative value, so lengths run from the minimum to the maximum; -50 still shows a sliver
     expect(fx.get('1:0')?.bar?.length).toBe(0.04);
     expect(fx.get('2:0')?.bar?.length).toBe(1);
+  });
+});
+
+describe('rules on values that are compared with each other (CWBA-382)', () => {
+  it('counts empty values neither in ranks nor as a match', () => {
+    const fx = ruleEffects([{ id: 'a', kind: 'rank', rank: { dir: 'bottom', n: 1, percent: false }, style: { bold: true } }], [null, 5, 2, null]);
+    expect(fx.map((e) => !!e.bold)).toEqual([false, false, true, false]);
+  });
+  it('the upper rule wins for each style', () => {
+    const rule = (id: string, style: object) => ({ id, kind: 'value' as const, op: 'GT' as const, values: [0], style });
+    expect(ruleEffects([rule('a', { color: '#111111' }), rule('b', { color: '#222222', bold: true })], [1])).toEqual([{ color: '#111111', bold: true }]);
+  });
+  it('the groups values are compared within are those that show totals', () => {
+    expect(ruleGroups(spec([]), lines)).toEqual([[1, 2, 3, 4], [6, 7, 8, 9]]);
+    expect(ruleGroups(spec([], false), lines)).toEqual([[1, 2, 3, 4, 6, 7, 8, 9]]);
   });
 });
