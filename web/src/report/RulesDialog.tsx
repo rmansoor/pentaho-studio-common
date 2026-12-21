@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Bold, Italic, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, IconButton, Modal, Select, inputCls } from '../components/ui';
+import { Button, IconButton, Modal, inputCls } from '../components/ui';
 import { uid } from '../lib/history';
 import type { CondRule } from '../lib/types';
 import { ruleEffects } from './rules';
@@ -57,11 +57,16 @@ const SHOWN = 8;
 /** The server compiles no more for one column (ConditionalFormats.MAX_RULES). */
 const MAX_RULES = 10;
 
+/** A named list as wide as its text, so that a rule stays on one line. */
+function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  return <select aria-label={label} className={`${inputCls} !w-auto`} value={value} onChange={(e) => onChange(e.target.value as T)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+}
+
 /** A number being typed: empty or unfinished text isn't turned into 0. */
 function NumberBox({ value, onChange, label, min, className }: { value: number | undefined; onChange: (n: number) => void; label: string; min?: number; className?: string }) {
   const [text, setText] = useState(value === undefined || Number.isNaN(value) ? '' : String(value));
   useEffect(() => { if (value !== undefined && !Number.isNaN(value)) setText((t) => (t !== '' && Number(t) === value ? t : String(value))); }, [value]);
-  return <input type="number" step="any" min={min} aria-label={label} className={`${inputCls} ${className ?? 'w-28'}`} value={text} onChange={(e) => { setText(e.target.value); onChange(e.target.value === '' ? NaN : Number(e.target.value)); }} />;
+  return <input type="number" step="any" min={min} aria-label={label} className={`${inputCls} ${className ?? '!w-28'}`} value={text} onChange={(e) => { setText(e.target.value); onChange(e.target.value === '' ? NaN : Number(e.target.value)); }} />;
 }
 
 /**
@@ -112,16 +117,16 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
         {rules.map((r, i) => (
           <li key={r.id} className="space-y-2 rounded-md border border-line p-2 text-xs" data-testid="cf-rule">
             <div className="flex flex-wrap items-center gap-1.5">
-              {r.kind === 'bar' ? <span>Data bar</span> : <Select value={r.kind} onChange={(k) => patch(i, { op: undefined, values: undefined, rank: undefined, scale: undefined, icons: undefined, style: undefined, ...newRule(k), id: r.id })} options={KINDS} />}
+              {r.kind === 'bar' ? <span>Data bar</span> : <Choice label="Rule" value={r.kind} onChange={(k) => patch(i, { op: undefined, values: undefined, rank: undefined, scale: undefined, icons: undefined, style: undefined, ...newRule(k), id: r.id })} options={KINDS} />}
               {r.kind === 'value' && <>
-                <Select value={r.op ?? 'GT'} onChange={(op) => patch(i, { op, values: op === 'BETWEEN' ? [r.values?.[0] ?? 0, r.values?.[1] ?? 100] : [r.values?.[0] ?? 0] })} options={OPS} />
+                <Choice label="Comparison" value={r.op ?? 'GT'} onChange={(op) => patch(i, { op, values: op === 'BETWEEN' ? [r.values?.[0] ?? 0, r.values?.[1] ?? 100] : [r.values?.[0] ?? 0] })} options={OPS} />
                 <NumberBox label="Value" value={r.values?.[0]} onChange={(v) => patch(i, { values: [v, ...(r.values?.slice(1) ?? [])] })} />
                 {r.op === 'BETWEEN' && <>and <NumberBox label="And" value={r.values?.[1]} onChange={(v) => patch(i, { values: [r.values?.[0] ?? 0, v] })} /></>}
               </>}
               {r.kind === 'rank' && <>
-                <Select value={r.rank?.dir ?? 'top'} onChange={(dir) => patch(i, { rank: { n: 10, percent: true, ...r.rank, dir } })} options={[{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }]} />
-                <NumberBox label="How many" min={1} className="w-20" value={r.rank?.n} onChange={(n) => patch(i, { rank: { dir: 'top', percent: true, ...r.rank, n } })} />
-                <Select value={r.rank?.percent ? 'percent' : 'rows'} onChange={(u) => patch(i, { rank: { dir: 'top', n: 10, ...r.rank, percent: u === 'percent' } })} options={[{ value: 'percent', label: '% of the rows' }, { value: 'rows', label: 'rows' }]} />
+                <Choice label="Top or bottom" value={r.rank?.dir ?? 'top'} onChange={(dir) => patch(i, { rank: { n: 10, percent: true, ...r.rank, dir } })} options={[{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }]} />
+                <NumberBox label="How many" min={1} className="!w-20" value={r.rank?.n} onChange={(n) => patch(i, { rank: { dir: 'top', percent: true, ...r.rank, n } })} />
+                <Choice label="Counted in" value={r.rank?.percent ? 'percent' : 'rows'} onChange={(u) => patch(i, { rank: { dir: 'top', n: 10, ...r.rank, percent: u === 'percent' } })} options={[{ value: 'percent', label: '% of the rows' }, { value: 'rows', label: 'rows' }]} />
               </>}
               {r.kind === 'scale' && <>
                 <label className="flex items-center gap-1">Low <input type="color" aria-label="Low color" value={r.scale?.low ?? '#fde0dc'} onChange={(e) => patch(i, { scale: { high: r.scale?.high ?? '#c8e6c9', low: e.target.value } })} /></label>
