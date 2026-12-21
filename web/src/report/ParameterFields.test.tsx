@@ -12,12 +12,15 @@ function Page() {
   const [v, setV] = useState<ParameterSettings>({ label: 'Region', control: 'own-control', multi: true, required: false, formula: '' });
   return <><output>{JSON.stringify(v)}</output><ParameterFields value={v} onChange={(p) => setV({ ...v, ...p })} controls={[['dropdown', 'Drop-down']]} checkFormula={check} /></>;
 }
-const type = (text: string) => act(async () => {
-  const box = host.querySelector<HTMLInputElement>('input[aria-label="Default formula"]')!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text);
-  box.dispatchEvent(new Event('input', { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 500));
-});
+const type = async (text: string) => {
+  await act(async () => {
+    const box = host.querySelector<HTMLInputElement>('input[aria-label="Default formula"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // in steps: React applies what a timer or an answer changed only when an act ends
+  for (let i = 0; i < 12; i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+};
 beforeEach(async () => {
   check.mockReset();
   host = document.body.appendChild(document.createElement('div'));
