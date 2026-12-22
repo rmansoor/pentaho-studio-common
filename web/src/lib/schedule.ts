@@ -1,5 +1,6 @@
 import { CONTEXT, pluginApi, send } from './api';
 import type { FileKind, ParamValue, ScheduleFormat } from './types';
+import { commonTexts as t } from '../i18n/common';
 
 /**
  * Scheduler plugin REST (v1): POST {ctx}/plugin/scheduler-plugin/api/scheduler/job.
@@ -102,8 +103,8 @@ export function studioJobParams(defs: ScheduleParamDef[], values: Record<string,
 
 export function alertProblem(a: AlertForm): string | null {
   if (!a.enabled) return null;
-  if (a.scope !== 'rows' && !a.key) return 'Choose what the alert checks.';
-  if (a.value.trim() === '' || !Number.isFinite(Number(a.value))) return 'The alert threshold must be a number.';
+  if (a.scope !== 'rows' && !a.key) return t('schedule.problem.alertWhat');
+  if (a.value.trim() === '' || !Number.isFinite(Number(a.value))) return t('schedule.problem.alertNumber');
   return null;
 }
 
@@ -155,14 +156,14 @@ export function buildScheduleRequest(f: ScheduleForm, inputFile: string, owner: 
 }
 
 export function scheduleProblem(f: ScheduleForm): string | null {
-  if (!f.name.trim()) return 'Give the schedule a name.';
-  if (/[\\/:*?"<>|]/.test(f.name)) return 'The name cannot contain \\ / : * ? " < > |';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.startDate) || !/^\d{2}:\d{2}$/.test(f.time)) return 'Choose a start date and time.';
-  if (f.repeat === 'weekly' && !f.weekdays.length) return 'Pick at least one day of the week.';
-  if (f.repeat === 'monthly' && !(f.dayOfMonth >= 1 && f.dayOfMonth <= 31)) return 'Day of month must be 1–31.';
-  if (!f.outputFolder.startsWith('/')) return 'Choose an output folder.';
+  if (!f.name.trim()) return t('schedule.problem.name');
+  if (/[\\/:*?"<>|]/.test(f.name)) return t('schedule.problem.nameChars');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.startDate) || !/^\d{2}:\d{2}$/.test(f.time)) return t('schedule.problem.start');
+  if (f.repeat === 'weekly' && !f.weekdays.length) return t('schedule.problem.weekday');
+  if (f.repeat === 'monthly' && !(f.dayOfMonth >= 1 && f.dayOfMonth <= 31)) return t('schedule.problem.dayOfMonth');
+  if (!f.outputFolder.startsWith('/')) return t('schedule.problem.folder');
   if (f.email.enabled && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+(\s*[,;]\s*[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)*$/.test(f.email.to.trim()))
-    return 'Enter one or more valid email addresses.';
+    return t('schedule.problem.email');
   return null;
 }
 

@@ -3,6 +3,9 @@ import { ArrowUp, FileBarChart, FileSpreadsheet, Folder, Home, LayoutDashboard, 
 import { useEffect, useState } from 'react';
 import { homeFolder, listFolder, type RepoFile } from '../lib/repo';
 import { Button, Modal, Spinner, cx, inputCls } from './ui';
+import { commonTexts } from '../i18n/common';
+
+const t = commonTexts;
 
 const ICON: Record<string, React.ReactNode> = {
   xview: <FileBarChart size={16} className="text-accent" />,
@@ -73,10 +76,10 @@ export function FileDialog({ open, onOpenChange, mode, extensions, title, initia
       width={640}
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => onOpenChange(false)}>{t('fileDialog.cancel')}</Button>
           {mode === 'save' ? (
             <Button variant="primary" disabled={!fullSavePath()} onClick={() => fullSavePath() && onChoose(fullSavePath()!)}>
-              Save
+              {t('fileDialog.save')}
             </Button>
           ) : (
             <>
@@ -86,7 +89,7 @@ export function FileDialog({ open, onOpenChange, mode, extensions, title, initia
                 </Button>
               )}
               <Button variant="primary" disabled={!selected} onClick={() => selected && onChoose(selected)}>
-                {openLabel ?? 'Open'}
+                {openLabel ?? t('fileDialog.open')}
               </Button>
             </>
           )}
@@ -95,20 +98,20 @@ export function FileDialog({ open, onOpenChange, mode, extensions, title, initia
     >
       <div className="mb-2 flex items-center gap-1">
         <Button size="sm" variant="ghost" onClick={up} disabled={!folder || folder === '/'}>
-          <ArrowUp size={14} /> Up
+          <ArrowUp size={14} /> {t('fileDialog.up')}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => homeFolder().then(setFolder)}>
-          <Home size={14} /> Home
+          <Home size={14} /> {t('fileDialog.home')}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setFolder('/public')}>
-          <Folder size={14} /> Public
+          <Folder size={14} /> {t('fileDialog.public')}
         </Button>
         <div className="ml-2 truncate font-mono text-xs text-ink-soft">{folder}</div>
       </div>
       <div className="h-72 overflow-auto rounded-md border border-line">
         {list.isLoading && (
           <div className="p-3">
-            <Spinner label="Loading…" />
+            <Spinner label={t('fileDialog.loading')} />
           </div>
         )}
         {list.error && <div className="p-3 text-sm text-danger">{(list.error as Error).message}</div>}
@@ -130,12 +133,12 @@ export function FileDialog({ open, onOpenChange, mode, extensions, title, initia
             </button>
           );
         })}
-        {list.data && visible.length === 0 && <div className="p-3 text-sm text-ink-faint">Empty folder</div>}
+        {list.data && visible.length === 0 && <div className="p-3 text-sm text-ink-faint">{t('fileDialog.empty')}</div>}
       </div>
       {mode === 'save' && (
         <div className="mt-3">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-soft">File name</span>
-          <input autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={`My file.${ext}`} />
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-soft">{t('fileDialog.fileName')}</span>
+          <input autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('fileDialog.placeholder', { ext })} />
         </div>
       )}
     </Modal>
