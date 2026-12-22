@@ -169,4 +169,22 @@ class TableBackgroundActionTest {
     assertNull( action.getFailureReason() );
     assertNull( ForPeople.reasonIn( null ) );
   }
+
+  @Test
+  void countsAgainstItsOwnersLimitOfBackgroundRuns() throws Exception {
+    // CWBA-482: the scheduler looks the method up by name on the public class, reflectively
+    java.lang.reflect.Method m = TableBackgroundAction.class.getMethod( "isLimitedPerPerson" );
+    assertEquals( boolean.class, m.getReturnType() );
+    assertEquals( Boolean.TRUE, m.invoke( new TableBackgroundAction() {
+      @Override
+      protected TableData table( JsonNode file, StudioParams params ) {
+        return null;
+      }
+
+      @Override
+      protected String label() {
+        return "test";
+      }
+    } ) );
+  }
 }
