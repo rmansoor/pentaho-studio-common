@@ -12,7 +12,7 @@ import { CONTEXT } from './api';
  * {count, plural, one {…} other {…}} with # for the number.
  */
 
-/** A language code: "en", "de", … (the first part of a locale, lower case). */
+/** A language code: "en", "de", "zh-CN", … (see languageOf). */
 export type Language = string;
 
 /** Nested texts: every leaf is a string. */
@@ -27,10 +27,23 @@ export type Values = Record<string, string | number | null | undefined>;
 
 const LOCALE = /^[a-z]{2,3}([_-][A-Za-z0-9]+)*$/i;
 
-/** "de-DE", "de_AT", "de" -> "de"; "" or nonsense -> "en". */
+/** The pseudo-locale for layout checks (CWBA-54): texts made from English, longer and accented. Never in a menu. */
+export const PSEUDO = 'qps';
+
+/**
+ * "de-DE", "de_AT", "de" -> "de"; "" or nonsense -> "en". Chinese is Simplified Chinese ("zh-CN") for zh, zh-CN,
+ * zh-SG and zh-Hans; Traditional Chinese (zh-TW, zh-HK, zh-Hant) has no texts yet and gets English (its locale still
+ * formats numbers). "qps", "qps-ploc" -> the pseudo-locale.
+ */
 export function languageOf(locale: string | null | undefined): Language {
   const l = (locale ?? '').trim();
-  return LOCALE.test(l) ? l.split(/[-_]/)[0]!.toLowerCase() : 'en';
+  if (!LOCALE.test(l)) return 'en';
+  const parts = l.toLowerCase().split(/[-_]/);
+  const first = parts[0]!;
+  if (first === 'zh') {
+    return parts.some((p) => p === 'tw' || p === 'hk' || p === 'mo' || p === 'hant') ? 'en' : 'zh-CN';
+  }
+  return first;
 }
 
 let language: Language = 'en';
@@ -51,6 +64,7 @@ export function setLanguage(next: string): Language {
   } catch {
     // keep the language alone
   }
+  if (language === PSEUDO) resolved = 'en-US';
   locale = resolved.includes('-') ? resolved : (new Intl.Locale(resolved).maximize().toString() || resolved);
   if (typeof document !== 'undefined') document.documentElement.lang = language;
   return language;
@@ -142,8 +156,10 @@ export function format(text: string, values: Values = {}, forLocale = locale): s
  * `others` holds one object per language ({de: …}), each with the English one's shape.
  */
 export function texts<T extends Catalog>(en: T, others: { readonly [language: string]: Shape<T> }) {
-  const t = (key: TextKey<T>, values?: Values): string =>
-    format(lookup(others[language] as Catalog | undefined, key) ?? lookup(en, key) ?? key, values);
+  const t = (key: TextKey<T>, values?: Values): string => {
+    if (language === PSEUDO) return format(pseudo(lookup(en, key) ?? key), values);
+    return format(lookup(others[language] as Catalog | undefined, key) ?? lookup(en, key) ?? key, values);
+  };
   return Object.assign(t, { en: en as Catalog, others: others as { readonly [language: string]: Catalog } });
 }
 
@@ -184,4 +200,57 @@ export function placeholderMismatches(en: Catalog, other: Catalog, prefix = ''):
     }
   }
   return out;
+}
+
+const ACCENTS: Record<string, string> = {
+  a: 'á', b: 'ƀ', c: 'ç', d: 'ď', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'í', j: 'ĵ', k: 'ķ', l: 'ľ', m: 'ɱ', n: 'ñ',
+  o: 'ó', p: 'þ', r: 'ŕ', s: 'š', t: 'ţ', u: 'ú', w: 'ŵ', y: 'ý', z: 'ž',
+  A: 'Á', C: 'Ç', D: 'Ď', E: 'É', G: 'Ĝ', H: 'Ĥ', I: 'Í', L: 'Ľ', N: 'Ñ', O: 'Ó', R: 'Ŕ', S: 'Š', T: 'Ţ', U: 'Ú',
+  Y: 'Ý', Z: 'Ž',
+};
+
+/** Accents the letters of a text, leaving {name} placeholders and plural syntax alone; plural branches are accented. */
+function accent(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('{', i);
+    const plain = open < 0 ? text.slice(i) : text.slice(i, open);
+    out += [...plain].map((c) => ACCENTS[c] ?? c).join('');
+    if (open < 0) break;
+    const end = closing(text, open);
+    if (end < 0) {
+      out += text.slice(open);
+      break;
+    }
+    const inner = text.slice(open + 1, end);
+    const plural = /^\s*\w+\s*,\s*plural\s*,/.exec(inner);
+    if (plural) {
+      let rest = inner.slice(plural[0].length);
+      let rebuilt = plural[0];
+      for (;;) {
+        const m = /^\s*(=\d+|zero|one|two|few|many|other)\s*\{/.exec(rest);
+        if (!m) break;
+        const start = m[0].length - 1;
+        const stop = closing(rest, start);
+        if (stop < 0) break;
+        rebuilt += `${m[0]}${accent(rest.slice(start + 1, stop))}}`;
+        rest = rest.slice(stop + 1);
+      }
+      out += `{${rebuilt}${rest}}`;
+    } else {
+      out += text.slice(open, end + 1);
+    }
+    i = end + 1;
+  }
+  return out;
+}
+
+/**
+ * The pseudo-locale's text for an English one (CWBA-54): letters accented, about 40% longer ("~" padding), and wrapped
+ * in ⟦ ⟧, so clipped and hard-coded texts stand out. Placeholders and plurals still work.
+ */
+export function pseudo(text: string): string {
+  const visible = text.replace(/\{[^{}]*\}/g, '').length;
+  return `⟦${accent(text)}${'~'.repeat(Math.ceil(visible * 0.4))}⟧`;
 }

@@ -69,4 +69,7 @@ The Studio pages show texts in the language the user chose in the Helix console,
 - A plugin test checks that every text has a translation and that each translation uses the same placeholders:
   `missingTexts(t.en, t.others.de)` and `placeholderMismatches(t.en, t.others.de)` must both be `[]`.
 - The shared components (header, Helix bar, file dialog, schedule dialog, error box) use `web/src/i18n/common.ts`.
-- Adding a language means adding its object next to `de`. Nothing else changes.
+- The languages are English, German (`de`), Spanish (`es`), French (`fr`) and Simplified Chinese (`zh-CN`) (CWBA-54). `languageOf` maps zh, zh-CN, zh-SG and zh-Hans to `zh-CN`; Traditional Chinese gets English texts with its own number formats.
+- Layout: `src/i18n/<area>.ts` holds the English object and the `texts(en, { de, es, fr, 'zh-CN': zhCN })` call; `src/i18n/<language>/<area>.ts` holds one language, typed `Shape<typeof en>`.
+- A machine-translated file starts with `// Machine translation, <date>. Not reviewed (CWBA-54).` and exports `reviewed = false`. A reviewer sets it to `true`.
+- Pseudo-locale: a user locale of `qps` (or `qps-ploc`) shows every text made from English by `pseudo()`: accented, about 40% longer, inside ⟦ ⟧. Clipped text and text that isn't translatable stand out. It isn't offered in any menu.
