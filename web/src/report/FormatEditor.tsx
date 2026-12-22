@@ -1,7 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Field, Modal, cx, inputCls } from '../components/ui';
+import { commonTexts } from '../i18n/common';
+import { reportTexts } from '../i18n/report';
+import { reportEditorTexts as t } from '../i18n/reportEditors';
 import { PRESETS, messageSamples, today, type FormatKind, type FormatPreset } from './formatPatterns';
+
+/** The message syntax, shown as it is in every language. */
+const MESSAGE_EXAMPLES = '$(FIELD), $(FIELD, number, #,##0.00), $(FIELD, date, MMMM dd, yyyy)';
 
 export interface FormatPreviewRequest { kind: FormatKind; pattern: string; sample?: string; values?: Record<string, string>; nullText?: string }
 export interface FormatPreview {
@@ -64,40 +70,40 @@ export function FormatEditor({ open, kind, pattern, nullText, preview: show, pre
   const patternError = refused ?? preview.data?.find((r) => r.patternError)?.patternError ?? preview.data?.find((r) => !r.ok)?.error;
   return (
     <Modal open={open} onOpenChange={(o) => { if (!o) onCancel(); }} width={640}
-      title={title ?? (kind === 'message' ? 'Message' : kind === 'number' ? 'Number format' : 'Date format')}
-      description={kind === 'message' ? 'Text with fields: $(FIELD), $(FIELD, number, #,##0.00), $(FIELD, date, MMMM dd, yyyy)' : 'Patterns as Report Designer writes them (Java number and date patterns).'}
+      title={title ?? t(kind === 'message' ? 'format.message' : kind === 'number' ? 'format.numberFormat' : 'format.dateFormat')}
+      description={kind === 'message' ? t('format.messageHelp', { examples: MESSAGE_EXAMPLES }) : t('format.patternHelp')}
       footer={<>
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button disabled={!!refused || !!preview.data?.some((r) => !r.ok)} onClick={() => onSave(p, n)}>Save</Button>
+        <Button variant="ghost" onClick={onCancel}>{commonTexts('fileDialog.cancel')}</Button>
+        <Button disabled={!!refused || !!preview.data?.some((r) => !r.ok)} onClick={() => onSave(p, n)}>{commonTexts('fileDialog.save')}</Button>
       </>}>
       <div className="grid grid-cols-[minmax(0,1fr)_200px] gap-4">
         <div>
-          <Field label={kind === 'message' ? 'Message' : 'Pattern'}>
-            <input aria-label="Pattern" className={cx(inputCls, 'font-mono')} value={p} onChange={(e) => setP(e.target.value)} />
+          <Field label={t(kind === 'message' ? 'format.message' : 'format.pattern')}>
+            <input aria-label={t('format.pattern')} className={cx(inputCls, 'font-mono')} value={p} onChange={(e) => setP(e.target.value)} />
           </Field>
           {nullText !== undefined && (
-            <Field label="Null text" hint="Shown when the value is empty (and when the pattern can't be used).">
-              <input aria-label="Null text" className={inputCls} value={n} onChange={(e) => setN(e.target.value)} />
+            <Field label={t('format.nullText')} hint={t('format.nullTextHint')}>
+              <input aria-label={t('format.nullText')} className={inputCls} value={n} onChange={(e) => setN(e.target.value)} />
             </Field>
           )}
           {patternError && <div role="alert" className="mb-2 text-xs text-danger">{patternError}</div>}
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Preview</div>
-          <table aria-label="Preview" className="mt-1 w-full text-xs">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('format.preview')}</div>
+          <table aria-label={t('format.preview')} className="mt-1 w-full text-xs">
             <tbody>
               {kind === 'message' ? (
                 <>
                   {Object.keys(values).map((k) => (
                     <tr key={k}><td className="pr-2 font-mono text-ink-soft">{k}</td>
-                      <td><input aria-label={`Sample ${k}`} className={cx(inputCls, 'h-6')} value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} /></td></tr>
+                      <td><input aria-label={t('format.sampleField', { field: k })} className={cx(inputCls, 'h-6')} value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} /></td></tr>
                   ))}
-                  <tr><td className="pr-2 text-ink-soft">Shows</td><td className="py-1 font-medium" data-preview="0">{preview.data?.[0]?.text ?? '…'}</td></tr>
+                  <tr><td className="pr-2 text-ink-soft">{t('format.shows')}</td><td className="py-1 font-medium" data-preview="0">{preview.data?.[0]?.text ?? '…'}</td></tr>
                 </>
               ) : rows.map((_s, i) => (
                 <tr key={i}>
                   <td className="w-1/2 py-0.5 pr-2">
                     {i < samples.length
-                      ? <input aria-label={`Sample ${i + 1}`} className={cx(inputCls, 'h-6 font-mono')} value={samples[i]} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? e.target.value : x)))} />
-                      : <span className="text-ink-faint">(empty)</span>}
+                      ? <input aria-label={t('format.sample', { number: String(i + 1) })} className={cx(inputCls, 'h-6 font-mono')} value={samples[i]} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? e.target.value : x)))} />
+                      : <span className="text-ink-faint">{reportTexts('formula.empty')}</span>}
                   </td>
                   <td className={cx('py-0.5 font-medium', preview.data?.[i]?.null && 'italic text-ink-soft')} data-preview={i}>{preview.data?.[i]?.text ?? '…'}</td>
                 </tr>
@@ -106,7 +112,7 @@ export function FormatEditor({ open, kind, pattern, nullText, preview: show, pre
           </table>
         </div>
         <div>
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Common formats</div>
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('format.commonFormats')}</div>
           <ul className="flex flex-col gap-0.5">
             {presets.map((x) => (
               <li key={x.pattern}><button className="w-full rounded px-1.5 py-1 text-left text-xs hover:bg-sunken" onClick={() => setP(x.pattern)}>

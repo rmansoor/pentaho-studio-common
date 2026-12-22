@@ -1,9 +1,11 @@
 import { formatValue } from '../lib/format';
 import type { MetaQueryResult, ReportSpec } from '../lib/types';
 import { cx } from '../components/ui';
+import { analysisTexts } from '../i18n/analysis';
+import { reportTexts } from '../i18n/report';
 import { pivot } from './crosstab';
 
-const label = (v: unknown) => (v === null || v === undefined ? '(empty)' : typeof v === 'number' && Number.isInteger(v) ? String(v) : String(v));
+const label = (v: unknown) => (v === null || v === undefined ? reportTexts('formula.empty') : typeof v === 'number' && Number.isInteger(v) ? String(v) : String(v));
 
 /** The live crosstab (CWBA-100), laid out as the engine does it: column headers by level, a total column per measure. */
 export function CrosstabTable({ spec, data }: { spec: ReportSpec; data: MetaQueryResult }) {
@@ -26,7 +28,7 @@ export function CrosstabTable({ spec, data }: { spec: ReportSpec; data: MetaQuer
                   {label(k[level])}
                 </th>
               ))}
-              {totals && level === 0 && <th rowSpan={x.columns.length} colSpan={nm} style={{ textAlign: 'center', verticalAlign: 'bottom' }}>Total</th>}
+              {totals && level === 0 && <th rowSpan={x.columns.length} colSpan={nm} style={{ textAlign: 'center', verticalAlign: 'bottom' }}>{analysisTexts('pivot.total')}</th>}
             </tr>
           ))}
           <tr>

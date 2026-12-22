@@ -1,6 +1,7 @@
 import { Lock, Play } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { Button, cx } from '../components/ui';
+import { reportEditorTexts as t } from '../i18n/reportEditors';
 
 /** The first rows of a query, or why it couldn't run. */
 export interface QueryRowsResult {
@@ -18,8 +19,12 @@ export const mdxParameter = (name: string, numeric: boolean) => `Parameter("${na
 
 /** What people without the permission to write report queries are told (the server refuses their queries). */
 export function CantWriteQueries() {
-  return <p role="note" className="mb-2 flex gap-1 text-xs text-[#7a5300]"><Lock size={12} className="mt-0.5 shrink-0" /> Writing report queries needs the Write Report Queries permission; ask an administrator. Queries are shown read-only.</p>;
+  return <p role="note" className="mb-2 flex gap-1 text-xs text-[#7a5300]"><Lock size={12} className="mt-0.5 shrink-0" /> {t('query.cantWrite')}</p>;
 }
+
+/** "No connections are approved…": a whole sentence for the kinds the editors have, in the user's language. */
+const noneApproved = (what: string) =>
+  what === 'connections' ? t('query.noConnections') : what === 'catalogs' ? t('query.noCatalogs') : t('query.noneApproved', { what });
 
 /** The connections or catalogs an administrator approved for reports. One the report has and that isn't approved is shown as such. */
 export function ApprovedSourceSelect({ label, value, onChange, approved, loading = false, disabled = false, what, heading = false }: {
@@ -37,12 +42,12 @@ export function ApprovedSourceSelect({ label, value, onChange, approved, loading
   return (
     <label className="flex flex-col gap-1 text-xs text-ink-soft"><span className={heading ? 'font-medium uppercase tracking-wide' : ''}>{label}</span>
       <select aria-label={label} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink disabled:bg-sunken disabled:text-ink-soft" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        {!value && <option value="">Choose…</option>}
+        {!value && <option value="">{t('query.choose')}</option>}
         {approved.map((a) => <option key={a.name} value={a.name}>{a.label || a.name}</option>)}
-        {value && !loading && !approved.some((a) => a.name === value) && <option value={value}>{value} (not approved)</option>}
+        {value && !loading && !approved.some((a) => a.name === value) && <option value={value}>{t('query.notApproved', { name: value })}</option>}
         {value && loading && !approved.some((a) => a.name === value) && <option value={value}>{value}</option>}
       </select>
-      {!approved.length && !loading && <span className="text-[11px] text-ink-faint">No {what} are approved for reports; an administrator approves them.</span>}
+      {!approved.length && !loading && <span className="text-[11px] text-ink-faint">{noneApproved(what)}</span>}
     </label>
   );
 }
@@ -81,7 +86,7 @@ export function QueryPanel({ language, text, onChange, parameters = [], readOnly
         className="w-full rounded-md border border-line bg-surface p-2 font-mono text-xs text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:bg-sunken"
         value={text} onChange={(e) => onChange(e.target.value)} />
       {parameters.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 text-xs text-ink-soft">Insert a parameter:
+        <div className="flex flex-wrap items-center gap-1 text-xs text-ink-soft">{t('query.insertParameter')}
           {parameters.map((p) => <button key={p.name} type="button" title={p.insert} disabled={readOnly} className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] hover:bg-sunken disabled:opacity-40" onClick={() => insert(p.insert)}>{p.name}</button>)}
         </div>
       )}
@@ -95,7 +100,7 @@ export function QueryPanel({ language, text, onChange, parameters = [], readOnly
 export function QueryRun({ onRun, running, canRun, hint }: { onRun: () => void; running: boolean; canRun: boolean; hint?: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" disabled={!canRun || running} onClick={onRun}><Play size={13} /> {running ? 'Running…' : 'Run query'}</Button>
+      <Button size="sm" disabled={!canRun || running} onClick={onRun}><Play size={13} /> {running ? t('query.running') : t('query.run')}</Button>
       {hint && <span className="text-xs text-ink-faint">{hint}</span>}
     </div>
   );
@@ -112,7 +117,7 @@ export function QueryRows({ result, maxHeight = 'max-h-64' }: { result: QueryRow
       {result.columns && !result.error && (
         <>
           <div className={cx(maxHeight, 'overflow-auto rounded border border-line')}>
-            <table aria-label="Query rows" className="w-full border-collapse text-xs">
+            <table aria-label={t('query.rows')} className="w-full border-collapse text-xs">
               <thead className="sticky top-0 bg-sunken"><tr>{result.columns.map((c) => <th key={c.name} className="border-b border-line px-2 py-1 text-left font-semibold" title={c.type}>{c.name}</th>)}</tr></thead>
               <tbody>{rows.map((row, i) => (
                 <tr key={i} className="odd:bg-surface even:bg-sunken/40">
@@ -121,7 +126,7 @@ export function QueryRows({ result, maxHeight = 'max-h-64' }: { result: QueryRow
               ))}</tbody>
             </table>
           </div>
-          <p className="text-[11px] text-ink-faint">{rows.length} row{rows.length === 1 ? '' : 's'}{result.more ? ' shown; the query returns more' : ''}.</p>
+          <p className="text-[11px] text-ink-faint">{t(result.more ? 'query.countMore' : 'query.count', { count: rows.length, n: String(rows.length) })}</p>
         </>
       )}
     </>
