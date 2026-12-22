@@ -14,7 +14,7 @@ import java.util.Locale;
  * <p>A {@link SecurityException}, so that it is a 403 at the plugins' endpoints and crosses the plugin boundary with
  * its message (see {@link PluginQueries}).</p>
  */
-public final class NoDataAccess extends SecurityException {
+public final class NoDataAccess extends SecurityException implements ForPeople {
   private static final int LONGEST_NAME = 100;
 
   /** @param name the model, catalog or cube as the document or the request names it, never one found on the server */

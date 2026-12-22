@@ -14,6 +14,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TableBackgroundActionTest {
   private static Map<String, Object> run( String notice, String message ) throws Exception {
@@ -126,5 +128,45 @@ class TableBackgroundActionTest {
     action.setOutputStream( out );
     action.execute();
     return out.toString( StandardCharsets.UTF_8 ).replace( "\uFEFF", "" );
+  }
+
+  private static TableBackgroundAction failing( Exception e ) {
+    TableBackgroundAction action = new TableBackgroundAction() {
+      @Override
+      protected TableData table( JsonNode file, StudioParams params ) throws Exception {
+        throw e;
+      }
+
+      @Override
+      protected String label() {
+        return "Test";
+      }
+    };
+    action.setVarArgs( new HashMap<>( Map.of( "outputFormat", "csv" ) ) );
+    action.setInputStream( new ByteArrayInputStream( "{\"title\":\"T\"}".getBytes( StandardCharsets.UTF_8 ) ) );
+    action.setOutputStream( new ByteArrayOutputStream() );
+    return action;
+  }
+
+  /** CWBA-504: the scheduler shows the schedule's owner why a run failed, when the reason is for people. */
+  @Test
+  void aFailedRunSaysWhyInPlainWords() {
+    TableBackgroundAction action = failing( new IllegalStateException( "wrapped", new NoDataAccess( "SALES" ) ) );
+    assertThrows( IllegalStateException.class, action::execute );
+    assertEquals( new NoDataAccess( "SALES" ).getMessage(), action.getFailureReason() );
+  }
+
+  @Test
+  void otherFailuresGiveNoReason() {
+    TableBackgroundAction action = failing( new java.sql.SQLException( "select * from secret at jdbc:h2:mem:x" ) );
+    assertThrows( java.sql.SQLException.class, action::execute );
+    assertNull( action.getFailureReason() );
+  }
+
+  @Test
+  void aRunThatWorkedHasNoReason() throws Exception {
+    TableBackgroundAction action = failing( null );
+    assertNull( action.getFailureReason() );
+    assertNull( ForPeople.reasonIn( null ) );
   }
 }
