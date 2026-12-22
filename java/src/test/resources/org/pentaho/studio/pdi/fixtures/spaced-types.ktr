@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <step>
+    <name>Java</name>
+    <type>
+      UserDefinedJavaClass
+    </type>
+  </step>
+  <step>
+    <name>Sub</name>
+    <type>TransExecutor</type>
+  </step>
+</transformation>

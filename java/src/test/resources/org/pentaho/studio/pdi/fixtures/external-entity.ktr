@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE transformation [ <!ENTITY secret SYSTEM "file:///etc/passwd"> ]>
+<transformation>
+  <step>
+    <name>&secret;</name>
+    <type>ExecProcess</type>
+  </step>
+</transformation>
