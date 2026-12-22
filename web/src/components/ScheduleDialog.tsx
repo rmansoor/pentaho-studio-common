@@ -21,16 +21,17 @@ import {
 } from '../lib/schedule';
 import type { ParamValue, ScheduleFormat } from '../lib/types';
 import { Button, Field, Modal, Select, Spinner, Toggle, cx, inputCls, toast } from './ui';
+import { commonTexts as tx } from '../i18n/common';
 
 const DAYS = [
-  { v: 2, l: 'Mon' },
-  { v: 3, l: 'Tue' },
-  { v: 4, l: 'Wed' },
-  { v: 5, l: 'Thu' },
-  { v: 6, l: 'Fri' },
-  { v: 7, l: 'Sat' },
-  { v: 1, l: 'Sun' },
-];
+  { v: 2, l: 'mon' },
+  { v: 3, l: 'tue' },
+  { v: 4, l: 'wed' },
+  { v: 5, l: 'thu' },
+  { v: 6, l: 'fri' },
+  { v: 7, l: 'sat' },
+  { v: 1, l: 'sun' },
+] as const;
 const LIST_OPS = new Set(['IN', 'NOT_IN', 'EQUAL', 'NOT_EQUAL']);
 const OPS: { value: AlertOp; label: string }[] = [
   { value: 'GT', label: '>' },
@@ -105,8 +106,8 @@ export function ScheduleDialog({
   const emptyParam = params.find((p) => !p.allowAll && !(values[p.name] ?? p.values).length);
   const invalidParam = params.map((p) => p.validate?.((values[p.name] ?? p.values).map((v) => v.u)) ?? null).find(Boolean) ?? null;
   const problem = !path
-    ? 'Save the file first: schedules run the saved version.'
-    : scheduleProblem(f) ?? (emptyParam ? `Pick at least one value for ${emptyParam.label}.` : null) ?? invalidParam ?? (alertFields ? alertProblem(alert) : null);
+    ? tx('schedule.saveFirst')
+    : scheduleProblem(f) ?? (emptyParam ? tx('schedule.pickValue', { label: emptyParam.label }) : null) ?? invalidParam ?? (alertFields ? alertProblem(alert) : null);
   const alertValueUntouched = !valueTouched && alert.enabled && alert.value.trim() === '' && problem === (alertFields ? alertProblem(alert) : null);
   const shownProblem = alertValueUntouched ? null : problem;
   const set = (p: Partial<ScheduleForm>) => setF((x) => ({ ...x, ...p }));
@@ -121,9 +122,9 @@ export function ScheduleDialog({
       const body = buildScheduleRequest(f, path, owner, `${f.name}.${ext}`, extra);
       await createSchedule(body);
       toast(
-        alert.enabled && alertFields
-          ? `Alert “${f.name}” created. It delivers to ${f.outputFolder}${f.email.enabled ? ' and by email' : ''} only when the condition holds.`
-          : `Scheduled “${f.name}”. Output goes to ${f.outputFolder}${f.email.enabled ? ' and by email' : ''}.`,
+        tx(alert.enabled && alertFields
+          ? (f.email.enabled ? 'schedule.alertCreatedEmail' : 'schedule.alertCreated')
+          : (f.email.enabled ? 'schedule.scheduledEmail' : 'schedule.scheduled'), { name: f.name, folder: f.outputFolder }),
       );
       onClose();
     } catch (e) {
@@ -137,38 +138,38 @@ export function ScheduleDialog({
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title="Schedule"
-      description="Runs this file on the server on a timetable and saves the result, optionally emailing it. Manage schedules in the console’s Schedules page."
+      title={tx('schedule.title')}
+      description={tx('schedule.description')}
       width={600}
       footer={
         <>
           <span className="mr-auto self-center text-xs text-danger">{shownProblem}</span>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!!problem || busy} onClick={submit}>{busy ? 'Scheduling…' : alert.enabled && alertFields ? 'Create alert' : 'Create schedule'}</Button>
+          <Button onClick={onClose}>{tx('schedule.cancel')}</Button>
+          <Button variant="primary" disabled={!!problem || busy} onClick={submit}>{busy ? tx('schedule.scheduling') : alert.enabled && alertFields ? tx('schedule.createAlert') : tx('schedule.create')}</Button>
         </>
       }
     >
-      <Field label="Schedule name"><input className={inputCls} value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+      <Field label={tx('schedule.name')}><input className={inputCls} value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Repeat">
-          <Select value={f.repeat} onChange={(repeat: Repeat) => set({ repeat })} options={[{ value: 'once', label: 'Once' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]} />
+        <Field label={tx('schedule.repeat')}>
+          <Select value={f.repeat} onChange={(repeat: Repeat) => set({ repeat })} options={[{ value: 'once', label: tx('schedule.once') }, { value: 'daily', label: tx('schedule.daily') }, { value: 'weekly', label: tx('schedule.weekly') }, { value: 'monthly', label: tx('schedule.monthly') }]} />
         </Field>
-        <Field label={f.repeat === 'once' ? 'Date' : 'Starting'}><input className={inputCls} type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
-        <Field label="Time"><input className={inputCls} type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></Field>
+        <Field label={f.repeat === 'once' ? tx('schedule.date') : tx('schedule.starting')}><input className={inputCls} type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
+        <Field label={tx('schedule.time')}><input className={inputCls} type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></Field>
       </div>
       {f.repeat === 'weekly' && (
-        <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Days of the week">
+        <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label={tx('schedule.days')}>
           {DAYS.map((d) => (
             <button key={d.v} className={cx('rounded-full border px-3 py-1 text-xs font-medium', f.weekdays.includes(d.v) ? 'border-accent bg-accent text-white' : 'border-line hover:bg-sunken')} onClick={() => set({ weekdays: f.weekdays.includes(d.v) ? f.weekdays.filter((x) => x !== d.v) : [...f.weekdays, d.v] })}>
-              {d.l}
+              {tx(`schedule.weekday.${d.l}`)}
             </button>
           ))}
         </div>
       )}
-      {f.repeat === 'monthly' && <Field label="Day of month"><input className={cx(inputCls, 'w-24')} inputMode="numeric" value={f.dayOfMonth} onChange={(e) => set({ dayOfMonth: Number(e.target.value) || 0 })} /></Field>}
+      {f.repeat === 'monthly' && <Field label={tx('schedule.dayOfMonth')}><input className={cx(inputCls, 'w-24')} inputMode="numeric" value={f.dayOfMonth} onChange={(e) => set({ dayOfMonth: Number(e.target.value) || 0 })} /></Field>}
       <div className={cx('grid gap-2', format && onFormat ? 'grid-cols-[1fr_140px]' : 'grid-cols-1')}>
-        <Field label="Save output to folder"><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
-        {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={formats} /></Field>}
+        <Field label={tx('schedule.outputFolder')}><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
+        {format && onFormat && <Field label={tx('schedule.format')}><Select value={format} onChange={onFormat} options={formats} /></Field>}
       </div>
       {toggles.filter((t) => toggleShown(t, format)).map((t) => (
         <div key={t.param} className="mb-3">
@@ -178,10 +179,10 @@ export function ScheduleDialog({
       ))}
 
       {params.length > 0 && (
-        <section className="mb-3 rounded-lg border border-line p-3" aria-label="Parameters">
+        <section className="mb-3 rounded-lg border border-line p-3" aria-label={tx('schedule.parameters')}>
           <div className="mb-2 flex items-baseline justify-between">
-            <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">Values for this schedule</span>
-            <button className="text-xs text-ink-soft hover:text-accent" onClick={() => setValues(Object.fromEntries(params.map((p) => [p.name, p.values])))}>Reset to saved</button>
+            <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">{tx('schedule.valuesForSchedule')}</span>
+            <button className="text-xs text-ink-soft hover:text-accent" onClick={() => setValues(Object.fromEntries(params.map((p) => [p.name, p.values])))}>{tx('schedule.resetToSaved')}</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {params.map((p) => (
@@ -198,40 +199,37 @@ export function ScheduleDialog({
       )}
 
       {alertFields && (
-        <section className="mb-3 rounded-lg border border-line p-3" aria-label="Alert">
-          <Toggle checked={alert.enabled} onChange={(enabled) => setAlert((a) => ({ ...a, enabled }))} label="Only deliver when a condition is met (alert)" />
+        <section className="mb-3 rounded-lg border border-line p-3" aria-label={tx('schedule.alert')}>
+          <Toggle checked={alert.enabled} onChange={(enabled) => setAlert((a) => ({ ...a, enabled }))} label={tx('schedule.alertToggle')} />
           {alert.enabled && (
             <>
               <div className="mt-2 grid grid-cols-[1.4fr_1.2fr_70px_1fr] gap-2">
-                <Field label="Check">
-                  <Select value={alert.scope} onChange={(scope: AlertScope) => setAlert((a) => ({ ...a, scope }))} options={[{ value: 'any', label: 'Any row' }, { value: 'all', label: 'Every row' }, { value: 'total', label: 'Grand total' }, { value: 'rows', label: 'Number of rows' }]} />
+                <Field label={tx('schedule.check')}>
+                  <Select value={alert.scope} onChange={(scope: AlertScope) => setAlert((a) => ({ ...a, scope }))} options={[{ value: 'any', label: tx('schedule.anyRow') }, { value: 'all', label: tx('schedule.everyRow') }, { value: 'total', label: tx('schedule.grandTotal') }, { value: 'rows', label: tx('schedule.numberOfRows') }]} />
                 </Field>
                 {alert.scope !== 'rows' ? (
-                  <Field label="Of">
+                  <Field label={tx('schedule.of')}>
                     <Select value={alert.key} onChange={(key: string) => setAlert((a) => ({ ...a, key }))} options={alertFields.map((x) => ({ value: x.key, label: x.label }))} />
                   </Field>
                 ) : (
                   <div />
                 )}
-                <Field label="Is"><Select value={alert.op} onChange={(op: AlertOp) => setAlert((a) => ({ ...a, op }))} options={OPS} /></Field>
-                <Field label="Value"><input className={inputCls} inputMode="decimal" value={alert.value} onChange={(e) => setAlert((a) => ({ ...a, value: e.target.value }))} onBlur={() => setValueTouched(true)} placeholder="0" /></Field>
+                <Field label={tx('schedule.is')}><Select value={alert.op} onChange={(op: AlertOp) => setAlert((a) => ({ ...a, op }))} options={OPS} /></Field>
+                <Field label={tx('schedule.value')}><input className={inputCls} inputMode="decimal" value={alert.value} onChange={(e) => setAlert((a) => ({ ...a, value: e.target.value }))} onBlur={() => setValueTouched(true)} placeholder="0" /></Field>
               </div>
-              <p className="text-xs text-ink-faint">
-                Each run checks the data first. When the condition is not met, nothing is saved or emailed. When it is, the result is delivered as usual
-                and the email starts with which rows matched.
-              </p>
+              <p className="text-xs text-ink-faint">{tx('schedule.alertExplained')}</p>
             </>
           )}
         </section>
       )}
 
       <div className="rounded-lg border border-line p-3">
-        <Toggle checked={f.email.enabled} onChange={(enabled) => set({ email: { ...f.email, enabled } })} label="Also email the result" />
+        <Toggle checked={f.email.enabled} onChange={(enabled) => set({ email: { ...f.email, enabled } })} label={tx('schedule.emailToggle')} />
         {f.email.enabled && (
           <div className="mt-2">
-            <Field label="To" hint="Separate several addresses with commas. Uses the server’s mail settings."><input className={inputCls} value={f.email.to} onChange={(e) => set({ email: { ...f.email, to: e.target.value } })} placeholder="team@example.com" /></Field>
-            <Field label="Subject"><input className={inputCls} value={f.email.subject} onChange={(e) => set({ email: { ...f.email, subject: e.target.value } })} placeholder={f.name} /></Field>
-            <Field label="Message"><textarea className={cx(inputCls, 'h-16 py-1.5')} value={f.email.message} onChange={(e) => set({ email: { ...f.email, message: e.target.value } })} /></Field>
+            <Field label={tx('schedule.to')} hint={tx('schedule.toHint')}><input className={inputCls} value={f.email.to} onChange={(e) => set({ email: { ...f.email, to: e.target.value } })} placeholder="team@example.com" /></Field>
+            <Field label={tx('schedule.subject')}><input className={inputCls} value={f.email.subject} onChange={(e) => set({ email: { ...f.email, subject: e.target.value } })} placeholder={f.name} /></Field>
+            <Field label={tx('schedule.message')}><textarea className={cx(inputCls, 'h-16 py-1.5')} value={f.email.message} onChange={(e) => set({ email: { ...f.email, message: e.target.value } })} /></Field>
           </div>
         )}
       </div>
@@ -244,7 +242,7 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
   const src = def.source;
   const listOp = !def.op || LIST_OPS.has(def.op);
   const message = def.validate?.(value.map((v) => v.u)) ?? null;
-  const formulaNote = def.defaultFormula ? <span className="mt-1 block text-[11px] text-ink-faint">Default: {def.defaultFormula} — evaluated at each run unless you set a value here.</span> : null;
+  const formulaNote = def.defaultFormula ? <span className="mt-1 block text-[11px] text-ink-faint">{tx('schedule.defaultFormula', { formula: def.defaultFormula })}</span> : null;
   if (def.control === 'date' || def.control === 'datetime') {
     return (
       <label className="block">
@@ -267,7 +265,7 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
     enabled: !!src && listOp,
     staleTime: 10 * 60_000,
   });
-  const label = `${def.label}${def.mode === 'exclude' ? ' (excluded)' : ''}`;
+  const label = def.mode === 'exclude' ? tx('schedule.excluded', { label: def.label }) : def.label;
   const all = useMemo(() => {
     // keep saved / chosen values visible even if the member list no longer has them
     const list = [...(choices.data ?? [])];
@@ -284,7 +282,7 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
           className={inputCls}
           value={value.map((v) => v.c).join(', ')}
           onChange={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean).map((s) => ({ u: s, c: s })))}
-          placeholder={def.allowAll ? 'All' : 'Comma-separated values'}
+          placeholder={def.allowAll ? tx('schedule.all') : tx('schedule.commaSeparated')}
           aria-label={label}
         />
       </div>
@@ -295,14 +293,14 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
     <div>
       <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-ink">
         {label}
-        <span className="font-normal text-ink-faint">{value.length ? `${value.length} selected` : def.allowAll ? 'All' : 'none'}</span>
+        <span className="font-normal text-ink-faint">{value.length ? tx('schedule.selected', { count: value.length }) : def.allowAll ? tx('schedule.all') : tx('schedule.none')}</span>
       </span>
       <div className="rounded-md border border-line">
-        {all.length > 8 && <input className="w-full border-b border-line bg-transparent px-2 py-1 text-xs outline-none" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${def.label}`} />}
+        {all.length > 8 && <input className="w-full border-b border-line bg-transparent px-2 py-1 text-xs outline-none" placeholder={tx('schedule.search')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tx('schedule.searchIn', { label: def.label })} />}
         <div className="max-h-32 overflow-auto px-2 py-1">
           {choices.isLoading && <Spinner />}
           {def.allowAll && (
-            <label className="flex cursor-pointer items-center gap-2 py-0.5 text-xs"><input type="checkbox" checked={!value.length} onChange={() => onChange([])} /> All</label>
+            <label className="flex cursor-pointer items-center gap-2 py-0.5 text-xs"><input type="checkbox" checked={!value.length} onChange={() => onChange([])} /> {tx('schedule.all')}</label>
           )}
           {shown.map((v) => (
             <label key={v.u} className="flex cursor-pointer items-center gap-2 py-0.5 text-xs">

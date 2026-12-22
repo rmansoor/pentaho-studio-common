@@ -1,13 +1,13 @@
 import { House, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONTEXT } from '../lib/api';
+import { languageOf, type Language } from '../lib/i18n';
+import { commonTexts } from '../i18n/common';
 
-const TEXTS = {
-  en: { label: 'Helix console', home: 'Home', open: 'Open in console' },
-  de: { label: 'Helix-Konsole', home: 'Startseite', open: 'In der Konsole öffnen' },
-};
-type Language = keyof typeof TEXTS;
-const languageOf = (locale: string): Language => (/^de\b/i.test(locale.replace('_', '-')) ? 'de' : 'en');
+type BarTexts = { label: string; home: string; open: string };
+/** The bar's texts in a language, English when it has none. */
+const textsIn = (language: Language): BarTexts =>
+  ((commonTexts.others[language]?.helixBar ?? commonTexts.en.helixBar) as BarTexts);
 
 /** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
 export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = window.location, pageTitle = document.title) {
@@ -44,10 +44,10 @@ function Bar() {
   const refresh = (e: SyntheticEvent<HTMLAnchorElement>) => {
     e.currentTarget.href = consoleUrl();
   };
-  const text = TEXTS[language];
+  const text = textsIn(language);
   const link = 'flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-ink-soft no-underline hover:bg-sunken hover:text-ink';
   return (
-    <nav aria-label={text.label} lang={language} className="no-print flex h-8 shrink-0 items-center gap-1 border-b border-line bg-surface px-3">
+    <nav aria-label={text.label} lang={commonTexts.others[language] ? language : 'en'} className="no-print flex h-8 shrink-0 items-center gap-1 border-b border-line bg-surface px-3">
       <a href={`${CONTEXT}/console/home`} className={link}>
         <House size={14} aria-hidden="true" /> {text.home}
       </a>

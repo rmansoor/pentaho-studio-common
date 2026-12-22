@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { studioUrl } from '../lib/route';
 import { PRODUCT, type FileKind } from '../lib/types';
 import { Divider, IconButton, Menu, cx, type MenuItem } from './ui';
+import { commonTexts as t } from '../i18n/common';
 
-export const KIND_META: Record<FileKind, { label: string; icon: ReactNode }> = {
-  analysis: { label: 'Analysis', icon: <FileBarChart size={18} className="text-accent" /> },
-  report: { label: 'Report', icon: <FileSpreadsheet size={18} className="text-ok" /> },
-  dashboard: { label: 'Dashboard', icon: <LayoutDashboard size={18} className="text-[#7c4dce]" /> },
+export const KIND_META: Record<FileKind, { readonly label: string; icon: ReactNode }> = {
+  analysis: { get label() { return t('kind.analysis'); }, icon: <FileBarChart size={18} className="text-accent" /> },
+  report: { get label() { return t('kind.report'); }, icon: <FileSpreadsheet size={18} className="text-ok" /> },
+  dashboard: { get label() { return t('kind.dashboard'); }, icon: <LayoutDashboard size={18} className="text-[#7c4dce]" /> },
 };
 
 export function AppHeader({
@@ -79,19 +80,19 @@ export function AppHeader({
                   setEditing(false);
                 }
               }}
-              aria-label="Title"
+              aria-label={t('header.title')}
             />
           ) : (
             <button
               className={cx('block max-w-[28rem] truncate text-left text-[15px] font-semibold text-ink', onTitle && mode === 'edit' && 'hover:text-accent')}
               onClick={() => onTitle && mode === 'edit' && setEditing(true)}
-              title={onTitle && mode === 'edit' ? 'Rename' : title}
+              title={onTitle && mode === 'edit' ? t('header.rename') : title}
             >
               {title}
-              {dirty && <span className="ml-1.5 text-accent" title="Unsaved changes">•</span>}
+              {dirty && <span className="ml-1.5 text-accent" title={t('header.unsavedChanges')}>•</span>}
             </button>
           )}
-          <div className="truncate text-[11px] text-ink-faint max-sm:hidden">{path ?? `Unsaved ${KIND_META[kind].label.toLowerCase()}`}</div>
+          <div className="truncate text-[11px] text-ink-faint max-sm:hidden">{path ?? t(`header.unsaved.${kind}`)}</div>
         </div>
       </div>
       <span className="contents max-sm:hidden">
@@ -99,29 +100,29 @@ export function AppHeader({
       <Menu
         items={[
           ...(Object.keys(KIND_META) as FileKind[]).map((k) => ({
-            label: `New ${KIND_META[k].label.toLowerCase()}`,
+            label: t(`header.newKind.${k}`),
             icon: KIND_META[k].icon,
             onSelect: () => window.location.assign(studioUrl(k)),
           })),
           ...(newItems?.length ? [{ separator: true }, ...newItems] : []),
         ]}
         trigger={
-          <IconButton label="New">
+          <IconButton label={t('header.new')}>
             <FilePlus2 size={17} />
           </IconButton>
         }
       />
-      <IconButton label="Open…" onClick={onOpen}>
+      <IconButton label={t('header.open')} onClick={onOpen}>
         <FolderOpen size={17} />
       </IconButton>
       </span>
       {mode === 'edit' && (
         <>
-          <IconButton label="Save (Ctrl+S)" onClick={onSave}>
+          <IconButton label={t('header.save')} onClick={onSave}>
             <Save size={17} />
           </IconButton>
           <span className="contents max-sm:hidden">
-            <IconButton label="Save as…" onClick={onSaveAs}>
+            <IconButton label={t('header.saveAs')} onClick={onSaveAs}>
               <SaveAll size={17} />
             </IconButton>
           </span>
@@ -131,7 +132,7 @@ export function AppHeader({
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {onSchedule && (
           <span className="contents max-sm:hidden">
-            <IconButton label="Schedule…" onClick={onSchedule}>
+            <IconButton label={t('header.schedule')} onClick={onSchedule}>
               <CalendarClock size={17} />
             </IconButton>
           </span>
@@ -140,10 +141,10 @@ export function AppHeader({
         {onMode && (
           <div className="ml-2 flex rounded-lg bg-sunken p-0.5 max-sm:ml-0">
             <button className={cx('flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium', mode === 'view' ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft')} onClick={() => onMode('view')}>
-              <Eye size={13} /> <span className="max-sm:sr-only">View</span>
+              <Eye size={13} /> <span className="max-sm:sr-only">{t('header.view')}</span>
             </button>
             <button className={cx('flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium', mode === 'edit' ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft')} onClick={() => onMode('edit')}>
-              <Pencil size={13} /> <span className="max-sm:sr-only">Edit</span>
+              <Pencil size={13} /> <span className="max-sm:sr-only">{t('header.edit')}</span>
             </button>
           </div>
         )}

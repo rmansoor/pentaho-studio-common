@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { isRefusal } from '../lib/api';
+import { commonTexts } from '../i18n/common';
 
 export const cx = clsx;
 
@@ -179,7 +180,7 @@ export function Modal({
               )}
             </div>
             <Dialog.Close asChild>
-              <IconButton label="Close">
+              <IconButton label={commonTexts('ui.close')}>
                 <X size={16} />
               </IconButton>
             </Dialog.Close>
@@ -276,9 +277,9 @@ export function ErrorBox({ error }: { error: unknown }) {
     const ctx = window.location.pathname.split(/\/(?:api|content|plugin)\//)[0] || '/pentaho';
     return (
       <div className="m-4 rounded-lg border border-line bg-surface p-4 text-sm text-ink">
-        <div className="font-medium">Your session has ended</div>
-        <p className="mt-1 text-ink-soft">Sign in again to keep working. Unsaved changes on this page are kept until you leave it.</p>
-        <a className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href={`${ctx}/Login`} target="_blank" rel="noreferrer">Sign in (new tab)</a>
+        <div className="font-medium">{commonTexts('ui.sessionEnded')}</div>
+        <p className="mt-1 text-ink-soft">{commonTexts('ui.signInAgain')}</p>
+        <a className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href={`${ctx}/Login`} target="_blank" rel="noreferrer">{commonTexts('ui.signIn')}</a>
       </div>
     );
   }
@@ -292,7 +293,7 @@ export function ErrorBox({ error }: { error: unknown }) {
   }
   return (
     <div className="m-4 rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
-      <div className="font-medium">Something went wrong</div>
+      <div className="font-medium">{commonTexts('ui.wentWrong')}</div>
       <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs opacity-90">{msg}</div>
     </div>
   );

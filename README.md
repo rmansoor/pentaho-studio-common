@@ -57,3 +57,16 @@ TanStack Query, and import `@studio/common/index.css`.
 ```sh
 cd web && npm install && npm run typecheck && npm test
 ```
+
+### Languages (`web/src/lib/i18n.ts`, CWBA-451)
+
+The Studio pages show texts in the language the user chose in the Helix console, which is the user's Pentaho locale (`GET /api/system/locale`). Languages without texts show English.
+
+- A plugin's `main.tsx` calls `await loadLanguage()` once, before it renders.
+- Texts are plain objects. English comes first, then one object per other language with the same shape:
+  `export const t = texts(en, { de })`, then `t('area.key', { name })`.
+- A text can hold `{name}` and `{count, plural, one {# row} other {# rows}}`.
+- A plugin test checks that every text has a translation and that each translation uses the same placeholders:
+  `missingTexts(t.en, t.others.de)` and `placeholderMismatches(t.en, t.others.de)` must both be `[]`.
+- The shared components (header, Helix bar, file dialog, schedule dialog, error box) use `web/src/i18n/common.ts`.
+- Adding a language means adding its object next to `de`. Nothing else changes.
