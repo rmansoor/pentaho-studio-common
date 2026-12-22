@@ -9,7 +9,7 @@ import { chartColors, chartOption, groupSpans } from './reportCharts';
 import { Sparkline } from '../components/Sparkline';
 import { drillHref } from './drill';
 import { cx } from '../components/ui';
-import { displaySpec, layoutReport, paginate, queryBody, type CalcResult, type ReportLine } from './reportModel';
+import { displaySpec, layoutReport, paginate, queryBody, totalsQueries, type CalcResult, type ReportLine, type ReportTotals } from './reportModel';
 import { evaluateRules } from './rules';
 
 export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[], path?: string | null) {
@@ -38,9 +38,19 @@ export function useReportResult(spec: ReportSpec | null | undefined, promptValue
     retry: false,
   });
   const calcData = calcCols.length ? calc.data ?? null : null;
-  const lines = useMemo(() => (q.data && effective ? layoutReport(displaySpec(effective), q.data, calcData) : []), [q.data, effective, calcData]);
+  // Exact totals of averages and distinct counts (CWBA-522): the database's own figure for each group level.
+  const totalsBodies = useMemo(() => (effective && body ? totalsQueries(effective, promptValues) : []), [effective, body, promptValues]);
+  const totals = useQuery({
+    queryKey: ['report-totals', totalsBodies, path ?? null, q.dataUpdatedAt],
+    queryFn: ({ signal }) => Promise.all(totalsBodies.map(async (t): Promise<ReportTotals> => ({ depth: t.depth, result: await metaApi.query(t.body, signal) }))),
+    enabled: !!q.data && totalsBodies.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const totalsData = totalsBodies.length ? totals.data ?? null : null;
+  const lines = useMemo(() => (q.data && effective ? layoutReport(displaySpec(effective), q.data, calcData, totalsData) : []), [q.data, effective, calcData, totalsData]);
   return {
-    body, data: q.data, lines, loading: q.isFetching || calc.isFetching, error: (q.error ?? calc.error) as Error | null, refetch: q.refetch, effective, updatedAt: q.dataUpdatedAt,
+    body, data: q.data, lines, loading: q.isFetching || calc.isFetching || totals.isFetching, error: (q.error ?? calc.error ?? totals.error) as Error | null, refetch: q.refetch, effective, updatedAt: q.dataUpdatedAt,
     calcErrors: calcData?.errors ?? {},
   };
 }
