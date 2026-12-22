@@ -1,3 +1,4 @@
+import { labelTexts } from '../i18n/labels';
 import type { CalcError, MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
 
 export function newReport(domain: string, model: string, modelName: string): ReportSpec {
@@ -359,42 +360,17 @@ export function paginate(lines: ReportLine[], pageSize: number, groups: ReportGr
   return pages.length ? pages : [[]];
 }
 
-export const SUMMARY_LABEL: Record<SummaryType, string> = {
-  NONE: 'None',
-  SUM: 'Sum',
-  AVERAGE: 'Average',
-  COUNT: 'Count',
-  COUNT_DISTINCT: 'Count distinct',
-  MINIMUM: 'Minimum',
-  MAXIMUM: 'Maximum',
-};
-export const AGG_LABEL: Record<string, string> = {
-  NONE: 'None (detail rows)',
-  SUM: 'Sum',
-  AVERAGE: 'Average',
-  COUNT: 'Count',
-  COUNT_DISTINCT: 'Count distinct',
-  MINIMUM: 'Minimum',
-  MAXIMUM: 'Maximum',
-};
+/** An id → display name table whose names follow the user's language (CWBA-54); the ids stay as they are. */
+function translated<K extends string>(area: 'summary' | 'aggregation' | 'operators', ids: K[]): Record<K, string> {
+  const table = {} as Record<K, string>;
+  for (const id of ids) Object.defineProperty(table, id, { enumerable: true, get: () => labelTexts(`${area}.${id}` as Parameters<typeof labelTexts>[0]) });
+  return table;
+}
 
-export const OP_LABEL: Record<string, string> = {
-  EQUAL: 'equals',
-  NOT_EQUAL: 'does not equal',
-  IN: 'is one of',
-  NOT_IN: 'is not one of',
-  GT: 'greater than',
-  GTE: 'at least',
-  LT: 'less than',
-  LTE: 'at most',
-  BETWEEN: 'between',
-  CONTAINS: 'contains',
-  NOT_CONTAINS: 'does not contain',
-  BEGINS_WITH: 'begins with',
-  ENDS_WITH: 'ends with',
-  IS_NULL: 'is empty',
-  NOT_NULL: 'is not empty',
-};
+export const SUMMARY_LABEL: Record<SummaryType, string> = translated('summary', ['NONE', 'SUM', 'AVERAGE', 'COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM']);
+export const AGG_LABEL: Record<string, string> = translated('aggregation', ['NONE', 'SUM', 'AVERAGE', 'COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM']);
+
+export const OP_LABEL: Record<string, string> = translated('operators', ['EQUAL', 'NOT_EQUAL', 'IN', 'NOT_IN', 'GT', 'GTE', 'LT', 'LTE', 'BETWEEN', 'CONTAINS', 'NOT_CONTAINS', 'BEGINS_WITH', 'ENDS_WITH', 'IS_NULL', 'NOT_NULL']);
 
 /** The query's `aggregation` for a filter on a total (CWBA-175); row filters carry none. */
 function aggOf(f: ReportFilter): { aggregation?: string } {
@@ -433,9 +409,9 @@ export function opsFor(dataType: string): string[] {
 
 export function describeReportFilter(f: ReportFilter): string {
   const caption = filterCaption(f);
-  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return `${caption} ${OP_LABEL[f.op]}`;
+  if (f.op === 'IS_NULL' || f.op === 'NOT_NULL') return labelTexts('filter.describedEmpty', { caption, op: OP_LABEL[f.op] ?? f.op });
   const vals = f.op === 'BETWEEN' ? `${f.values[0] ?? '…'} and ${f.values[1] ?? '…'}` : f.values.slice(0, 3).join(', ') + (f.values.length > 3 ? ` +${f.values.length - 3}` : '');
-  return `${caption} ${OP_LABEL[f.op]} ${vals || '(any)'}`;
+  return labelTexts('filter.described', { caption, op: OP_LABEL[f.op] ?? f.op, values: vals || labelTexts('filter.any') });
 }
 
 export type { ReportColumn, ReportGroup };

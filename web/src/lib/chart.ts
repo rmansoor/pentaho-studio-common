@@ -3,6 +3,7 @@ import { formatNumber } from './format';
 import type { PivotModel, PivotRow } from './pivot';
 import { getMapNames, toMapName, toUsStateName } from './geo';
 import { isAdditive } from './totals';
+import { labelTexts } from '../i18n/labels';
 import type { AnalysisOptions, AnalysisSpec, ChartType, CubeMeta } from './types';
 
 /**
@@ -20,36 +21,49 @@ export const PALETTES: Record<string, string[]> = {
 
 export interface ChartTypeInfo {
   id: ChartType;
-  label: string;
+  /** The type's name in the user's language (CWBA-54). */
+  readonly label: string;
+  /** The group's id; its name in the user's language is `groupLabel`. */
   group: 'Table' | 'Bar & column' | 'Line & area' | 'Part-to-whole' | 'Relationship' | 'Other';
+  readonly groupLabel: string;
 }
+const chartType = (id: ChartType, group: ChartTypeInfo['group']): ChartTypeInfo => ({
+  id,
+  group,
+  get label() {
+    return labelTexts(`chartTypes.${id}`);
+  },
+  get groupLabel() {
+    return labelTexts(`chartGroups.${group}`);
+  },
+});
 export const CHART_TYPES: ChartTypeInfo[] = [
-  { id: 'table', label: 'Pivot table', group: 'Table' },
-  { id: 'column', label: 'Column', group: 'Bar & column' },
-  { id: 'stackedColumn', label: 'Stacked column', group: 'Bar & column' },
-  { id: 'pctColumn', label: '100% stacked column', group: 'Bar & column' },
-  { id: 'bar', label: 'Bar', group: 'Bar & column' },
-  { id: 'stackedBar', label: 'Stacked bar', group: 'Bar & column' },
-  { id: 'pctBar', label: '100% stacked bar', group: 'Bar & column' },
-  { id: 'combo', label: 'Column-line combo', group: 'Bar & column' },
-  { id: 'waterfall', label: 'Waterfall', group: 'Bar & column' },
-  { id: 'line', label: 'Line', group: 'Line & area' },
-  { id: 'area', label: 'Area', group: 'Line & area' },
-  { id: 'stackedArea', label: 'Stacked area', group: 'Line & area' },
-  { id: 'radar', label: 'Radar', group: 'Line & area' },
-  { id: 'pie', label: 'Pie', group: 'Part-to-whole' },
-  { id: 'donut', label: 'Donut', group: 'Part-to-whole' },
-  { id: 'treemap', label: 'Tree map', group: 'Part-to-whole' },
-  { id: 'sunburst', label: 'Sunburst', group: 'Part-to-whole' },
-  { id: 'funnel', label: 'Funnel', group: 'Part-to-whole' },
-  { id: 'scatter', label: 'Scatter', group: 'Relationship' },
-  { id: 'bubble', label: 'Bubble', group: 'Relationship' },
-  { id: 'heatmap', label: 'Heat grid', group: 'Relationship' },
-  { id: 'boxplot', label: 'Box plot', group: 'Relationship' },
-  { id: 'geomap', label: 'Geo map (countries)', group: 'Other' },
-  { id: 'usmap', label: 'Geo map (US states)', group: 'Other' },
-  { id: 'gauge', label: 'Gauge', group: 'Other' },
-  { id: 'kpi', label: 'KPI tiles', group: 'Other' },
+  chartType('table', 'Table'),
+  chartType('column', 'Bar & column'),
+  chartType('stackedColumn', 'Bar & column'),
+  chartType('pctColumn', 'Bar & column'),
+  chartType('bar', 'Bar & column'),
+  chartType('stackedBar', 'Bar & column'),
+  chartType('pctBar', 'Bar & column'),
+  chartType('combo', 'Bar & column'),
+  chartType('waterfall', 'Bar & column'),
+  chartType('line', 'Line & area'),
+  chartType('area', 'Line & area'),
+  chartType('stackedArea', 'Line & area'),
+  chartType('radar', 'Line & area'),
+  chartType('pie', 'Part-to-whole'),
+  chartType('donut', 'Part-to-whole'),
+  chartType('treemap', 'Part-to-whole'),
+  chartType('sunburst', 'Part-to-whole'),
+  chartType('funnel', 'Part-to-whole'),
+  chartType('scatter', 'Relationship'),
+  chartType('bubble', 'Relationship'),
+  chartType('heatmap', 'Relationship'),
+  chartType('boxplot', 'Relationship'),
+  chartType('geomap', 'Other'),
+  chartType('usmap', 'Other'),
+  chartType('gauge', 'Other'),
+  chartType('kpi', 'Other'),
 ];
 
 // ---------- charts that add values up (CWBA-417) ----------
