@@ -230,6 +230,14 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
     return ok ? null : failureReason;
   }
 
+  /**
+   * Counts this run against its owner's limit of background runs going at once on the server (CWBA-482), so one
+   * person's many slow runs can't take every scheduler thread. The scheduler finds this method by its name.
+   */
+  public boolean isLimitedPerPerson() {
+    return true;
+  }
+
   @Override
   public boolean isExecutionSuccessful() {
     return ok;
