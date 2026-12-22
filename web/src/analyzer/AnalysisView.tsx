@@ -7,6 +7,7 @@ import { buildChart, needsSums, sumsOnly, type ChartPointRef } from '../lib/char
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
 import { PivotTable, type PivotHandlers } from './PivotTable';
+import { analysisTexts as t } from '../i18n/analysis';
 
 /** Renders a pivot model as a table, chart or KPI tiles. Shared by the editor and dashboard widgets. */
 export function AnalysisView({
@@ -85,7 +86,7 @@ export function AnalysisView({
       </div>
     );
   }
-  if (isMap && mapReady !== view) return <div className="flex h-full items-center justify-center"><Spinner label="Loading map…" /></div>;
+  if (isMap && mapReady !== view) return <div className="flex h-full items-center justify-center"><Spinner label={t('view.loadingMap')} /></div>;
   // a saved chart keeps its type: it says why it can't be drawn rather than show shares of a total that doesn't exist
   const problem = sumsOnly(view, needsSums(view) ? model.columns.filter((c) => !c.key.startsWith('coltotal-') && !c.measure.hideInChart).map((c) => ({ name: c.measure.caption, adds: !!c.additive })) : []);
   if (problem) return <div role="status" className="flex h-full items-center justify-center p-4 text-center text-sm text-ink-soft"><p className="max-w-md">{problem}</p></div>;

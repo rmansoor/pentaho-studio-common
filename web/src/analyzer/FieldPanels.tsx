@@ -6,6 +6,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { ChevronDown, ChevronRight, Filter, Layers, MoreHorizontal, Ruler, Search, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Menu, cx, inputCls, type MenuItem } from '../components/ui';
+import { analysisTexts as t } from '../i18n/analysis';
 import type { AnalysisSpec, CubeMeta, LevelMeta, MeasureMeta } from '../lib/types';
 import type { DragItem, Zone } from './fields';
 
@@ -31,7 +32,7 @@ function DraggableField({
         {...attributes}
         {...listeners}
         role="button"
-        title="Drag onto the layout, or double-click to add"
+        title={t('fieldList.dragTitle')}
         onDoubleClick={onDefault}
         className="flex min-w-0 flex-1 cursor-grab items-center gap-2 px-2 py-1 text-left text-[13px] text-ink"
       >
@@ -41,7 +42,7 @@ function DraggableField({
         items={menu}
         align="end"
         trigger={
-          <button className="mr-1 rounded p-0.5 text-ink-faint opacity-0 hover:bg-black/5 hover:text-ink focus:opacity-100 group-hover:opacity-100" aria-label="Field actions">
+          <button className="mr-1 rounded p-0.5 text-ink-faint opacity-0 hover:bg-black/5 hover:text-ink focus:opacity-100 group-hover:opacity-100" aria-label={t('fieldList.actions')}>
             <MoreHorizontal size={14} />
           </button>
         }
@@ -69,19 +70,19 @@ export function FieldList({
   const levelMenu = (l: LevelMeta, hierarchy: string): MenuItem[] => {
     const item: DragItem = { from: 'list', kind: 'level', level: l, hierarchy };
     return [
-      { label: 'Add to rows', onSelect: () => onAdd(item, 'rows') },
-      { label: 'Add to columns', onSelect: () => onAdd(item, 'columns') },
-      { label: 'Filter…', icon: <Filter size={14} />, onSelect: () => onAdd(item, 'filters') },
+      { label: t('fieldList.addToRows'), onSelect: () => onAdd(item, 'rows') },
+      { label: t('fieldList.addToColumns'), onSelect: () => onAdd(item, 'columns') },
+      { label: t('fieldList.filter'), icon: <Filter size={14} />, onSelect: () => onAdd(item, 'filters') },
     ];
   };
   const measureMenu = (m: MeasureMeta): MenuItem[] => [
-    { label: 'Add to measures', onSelect: () => onAdd({ from: 'list', kind: 'measure', measure: m }, 'measures') },
+    { label: t('fieldList.addToMeasures'), onSelect: () => onAdd({ from: 'list', kind: 'measure', measure: m }, 'measures') },
   ];
 
   const groups = [
     {
       key: '__measures',
-      caption: 'Measures',
+      caption: t('fieldList.measures'),
       items: meta.measures.filter((m) => match(m.caption)).map((m) => (
         <DraggableField key={m.uniqueName} id={`list:${m.uniqueName}`} item={{ from: 'list', kind: 'measure', measure: m }} menu={measureMenu(m)} onDefault={() => onAdd({ from: 'list', kind: 'measure', measure: m }, 'measures')}>
           <Ruler size={14} className="shrink-0 text-accent" />
@@ -112,13 +113,13 @@ export function FieldList({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="px-3 pb-2 pt-3">
-        <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Fields</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('fieldList.fields')}</div>
         <div className="truncate text-sm font-medium text-ink" title={`${meta.catalog} · ${meta.cube}`}>
           {meta.caption || meta.cube}
         </div>
         <div className="relative mt-2">
           <Search size={14} className="absolute left-2 top-2 text-ink-faint" />
-          <input className={cx(inputCls, 'pl-7')} placeholder="Find a field" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a field" />
+          <input className={cx(inputCls, 'pl-7')} placeholder={t('fieldList.find')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('fieldList.find')} />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2 pb-3">
@@ -134,7 +135,7 @@ export function FieldList({
             {(!closed[g.key] || q) && <div className="pl-2">{g.items}</div>}
           </div>
         ))}
-        <p className="mt-3 px-2 text-xs text-ink-faint">Drag fields onto the layout, double-click to add, or use ⋯ for more.</p>
+        <p className="mt-3 px-2 text-xs text-ink-faint">{t('fieldList.help')}</p>
       </div>
     </div>
   );
@@ -193,12 +194,12 @@ function Chip({
           items={menu}
           align="end"
           trigger={
-            <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={`${label} options`}>
+            <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={t('layout.options', { label })}>
               <ChevronDown size={14} />
             </button>
           }
         />
-        <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={t('layout.remove', { label })} onClick={onRemove}>
           <X size={13} />
         </button>
       </div>
@@ -231,17 +232,17 @@ export function LayoutPanel({
     (sort || sub) && <span className="text-[10px] font-semibold text-ink-soft">{[sort === 'ASC' ? 'A→Z' : sort === 'DESC' ? 'Z→A' : '', sub ? 'Σ' : ''].filter(Boolean).join(' ')}</span>;
   return (
     <div className="h-full overflow-auto p-3">
-      <DropZone zone="rows" title={chartMode ? 'X-axis (rows)' : 'Rows'} hint="Drop levels here" empty={!spec.rows.length}>
+      <DropZone zone="rows" title={t(chartMode ? 'layout.xAxis' : 'layout.rows')} hint={t('layout.dropLevels')} empty={!spec.rows.length}>
         {spec.rows.map((l, i) => (
           <Chip key={l.level} id={`rows:${l.level}`} item={{ from: 'rows', kind: 'level', index: i }} label={l.caption} kind="level" menu={levelMenu(l.level, 'rows')} onRemove={() => onRemoveLevel(l.level)} badge={levelBadge(l.sort, l.showSubtotals)} />
         ))}
       </DropZone>
-      <DropZone zone="columns" title={chartMode ? 'Series (columns)' : 'Columns'} hint="Drop levels here" empty={!spec.columns.length}>
+      <DropZone zone="columns" title={t(chartMode ? 'layout.series' : 'layout.columns')} hint={t('layout.dropLevels')} empty={!spec.columns.length}>
         {spec.columns.map((l, i) => (
           <Chip key={l.level} id={`columns:${l.level}`} item={{ from: 'columns', kind: 'level', index: i }} label={l.caption} kind="level" menu={levelMenu(l.level, 'columns')} onRemove={() => onRemoveLevel(l.level)} badge={levelBadge(l.sort)} />
         ))}
       </DropZone>
-      <DropZone zone="measures" title="Measures" hint="Drop measures here" empty={!spec.measures.length}>
+      <DropZone zone="measures" title={t('layout.measures')} hint={t('layout.dropMeasures')} empty={!spec.measures.length}>
         {spec.measures.map((m, i) => (
           <Chip
             key={m.id}
@@ -255,7 +256,7 @@ export function LayoutPanel({
           />
         ))}
       </DropZone>
-      <DropZone zone="filters" title="Filters" hint="Drop a level to filter it" empty={!spec.filters.length}>
+      <DropZone zone="filters" title={t('layout.filters')} hint={t('layout.dropFilter')} empty={!spec.filters.length}>
         {spec.filters.map((f) => (
           <Chip key={f.id} id={`filters:${f.id}`} item={{ from: 'filters', kind: 'level', index: 0 }} label={filterLabel(f.id)} kind="filter" menu={filterMenu(f.id)} onRemove={() => onRemoveFilter(f.id)} />
         ))}

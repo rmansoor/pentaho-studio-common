@@ -1,5 +1,6 @@
 import { ApiError, CONTEXT, getJson, send } from './api';
 import { KIND_BY_EXT, PLUGIN, type FileKind } from './types';
+import { sharedTexts as tx } from '../i18n/shared';
 
 /** Repository path "/public/Steel Wheels/x.xview" -> path id ":public:Steel Wheels:x.xview" (encoded). */
 export function pathId(path: string): string {
@@ -46,7 +47,7 @@ async function failure(res: Response, fallback: string): Promise<ApiError> {
 
 export async function readFile(path: string): Promise<string> {
   const res = await fetch(fileUrl(path), { credentials: 'same-origin', cache: 'no-store' });
-  if (!res.ok) throw await failure(res, res.status === 404 ? `File not found: ${path}` : `Could not open ${path}`);
+  if (!res.ok) throw await failure(res, res.status === 404 ? tx('file.notFound', { path }) : tx('file.cannotOpen', { path }));
   return res.text();
 }
 
@@ -55,7 +56,7 @@ export async function readJsonFile<T>(path: string): Promise<T> {
   try {
     return JSON.parse(t) as T;
   } catch {
-    throw new Error(`${path} is not a valid Studio file`);
+    throw new Error(tx('file.notStudioFile', { path }));
   }
 }
 
@@ -68,7 +69,7 @@ async function ensureExtensions(path: string): Promise<void> {
   if (!kind) return;
   try {
     const s = await getJson<{ extensionsReady: boolean; extensions: string }>(`${CONTEXT}/plugin/${PLUGIN[kind]}/api/system/status`);
-    if (!s.extensionsReady) throw new ApiError(500, `The server cannot store Studio files yet: ${s.extensions}`);
+    if (!s.extensionsReady) throw new ApiError(500, tx('file.cannotStore', { detail: s.extensions }));
   } catch (e) {
     if (e instanceof ApiError && e.status === 500) throw e;
     /* older backend without the status endpoint: try the save anyway */
@@ -81,7 +82,7 @@ export async function saveFile(path: string, content: string): Promise<void> {
     headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
     body: content,
   });
-  if (!res.ok) throw await failure(res, `Saving failed (${res.status})`);
+  if (!res.ok) throw await failure(res, tx('file.saveFailed', { status: String(res.status) }));
   // Let PUC refresh its file browser if we're inside it.
   try {
     const top = window.top as unknown as { mantle_refreshRepository?: () => void };

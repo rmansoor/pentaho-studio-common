@@ -4,6 +4,8 @@ import type { PivotModel, PivotRow } from './pivot';
 import { getMapNames, toMapName, toUsStateName } from './geo';
 import { isAdditive } from './totals';
 import { labelTexts } from '../i18n/labels';
+import { analysisTexts as t } from '../i18n/analysis';
+import { onLanguageChange } from './i18n';
 import type { AnalysisOptions, AnalysisSpec, ChartType, CubeMeta } from './types';
 
 /**
@@ -77,17 +79,20 @@ export interface ChartMeasure {
   adds: boolean;
 }
 
-/** Beside a chart type that can't show the chosen measures, where the person picks it. */
-export const NEEDS_SUMS_HINT = 'needs a sum or count';
+/** Beside a chart type that can't show the chosen measures, where the person picks it; in the user's language. */
+// a live binding: a plugin that imports it reads the text in the current language
+export let NEEDS_SUMS_HINT = 'needs a sum or count';
+onLanguageChange(() => {
+  NEEDS_SUMS_HINT = t('chart.needsSumsHint');
+});
 
 /** Why this chart can't show these measures, in plain words, or null. A waterfall draws only the first one. */
 export function sumsOnly(type: ChartType, measures: ChartMeasure[]): string | null {
   if (!needsSums(type)) return null;
   const names = [...new Set((type === 'waterfall' ? measures.slice(0, 1) : measures).filter((m) => !m.adds).map((m) => m.name))];
   if (!names.length) return null;
-  const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-  const chart = type === 'waterfall' ? 'A waterfall chart adds its bars up to a total' : 'A 100% stacked chart shows each part as a share of a total';
-  return `${chart}, and ${what} can’t be added up. Choose another chart type, or a measure that is a plain sum or count.`;
+  const what = names.length > 1 ? t('chart.and', { list: names.slice(0, -1).join(', '), last: names[names.length - 1] }) : names[0];
+  return t(type === 'waterfall' ? 'chart.waterfallSums' : 'chart.stackedSums', { what });
 }
 
 /** The measures a cube chart draws, for {@link sumsOnly} and {@link chartChoices}; none until the cube is known. */
@@ -107,7 +112,7 @@ function dataRows(model: PivotModel): { row: PivotRow; index: number }[] {
   return model.rows.map((row, index) => ({ row, index })).filter((x) => x.row.kind === 'data');
 }
 
-const label = (r: PivotRow) => r.headers.map((h) => h.caption).filter(Boolean).join(' / ') || 'All';
+const label = (r: PivotRow) => r.headers.map((h) => h.caption).filter(Boolean).join(' / ') || t('chart.all');
 
 export interface BuiltChart {
   option: EChartsOption;
@@ -259,13 +264,13 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
           legend: { show: false },
           tooltip: { trigger: 'axis', confine: true, valueFormatter: (v) => (typeof v === 'number' ? fmt(v) : '') },
           grid,
-          xAxis: { type: 'category', data: withTotal(categories, 'Total'), axisLabel: { color: textColor } },
+          xAxis: { type: 'category', data: withTotal(categories, t('chart.total')), axisLabel: { color: textColor } },
           yAxis: { type: 'value', axisLabel: { color: textColor } },
           series: [
             { type: 'bar', stack: 'w', itemStyle: { color: 'transparent' }, data: withTotal(helper, 0), silent: true },
-            { name: 'Increase', type: 'bar', stack: 'w', data: withTotal(up, '-'), itemStyle: { color: '#2e9d57' }, label: labelOpt() },
-            { name: 'Decrease', type: 'bar', stack: 'w', data: withTotal(down, '-'), itemStyle: { color: '#d14343' }, label: labelOpt() },
-            { name: 'Total', type: 'bar', stack: 'w', data: withTotal(vals.map((): number | string => '-'), total ?? '-'), itemStyle: { color: palette[0] } },
+            { name: t('chart.increase'), type: 'bar', stack: 'w', data: withTotal(up, '-'), itemStyle: { color: '#2e9d57' }, label: labelOpt() },
+            { name: t('chart.decrease'), type: 'bar', stack: 'w', data: withTotal(down, '-'), itemStyle: { color: '#d14343' }, label: labelOpt() },
+            { name: t('chart.total'), type: 'bar', stack: 'w', data: withTotal(vals.map((): number | string => '-'), total ?? '-'), itemStyle: { color: palette[0] } },
           ] as EChartsOption['series'],
         },
         resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows[p.dataIndex]?.index ?? null : null, columnIndex: x?.index ?? null }),
@@ -427,7 +432,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
       const groups = new Map<string, number[]>();
       const order: string[] = [];
       rows.forEach((r) => {
-        const k = r.row.headers[0]?.caption ?? 'All';
+        const k = r.row.headers[0]?.caption ?? t('chart.all');
         if (!groups.has(k)) {
           groups.set(k, []);
           order.push(k);
@@ -464,7 +469,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
           yAxis: { type: 'value', axisLabel: { color: textColor }, scale: true },
           series: [{ type: 'boxplot', data: boxes, itemStyle: { color: palette[0] + '33', borderColor: palette[0] } }] as EChartsOption['series'],
         },
-        resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows.find((r) => (r.row.headers[0]?.caption ?? 'All') === order[p.dataIndex!])?.index ?? null : null, columnIndex: null }),
+        resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows.find((r) => (r.row.headers[0]?.caption ?? t('chart.all')) === order[p.dataIndex!])?.index ?? null : null, columnIndex: null }),
       };
     }
     case 'geomap':
@@ -492,7 +497,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         option: {
           ...base,
           legend: { show: false },
-          title: unmatched.length ? { text: `Not on the map: ${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}`, left: 'center', bottom: 0, textStyle: { fontSize: 11, color: textColor, fontWeight: 'normal' } } : undefined,
+          title: unmatched.length ? { text: t('chart.notOnMap', { names: `${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}` }), left: 'center', bottom: 0, textStyle: { fontSize: 11, color: textColor, fontWeight: 'normal' } } : undefined,
           tooltip: { trigger: 'item', confine: true, formatter: (p: unknown) => {
             const q = p as { name: string; value: number };
             return Number.isFinite(q.value) ? `${q.name}<br/><b>${fmt(q.value)}</b>` : q.name;
@@ -537,7 +542,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
               axisLabel: { color: textColor, formatter: (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}K` : String(v)) },
               detail: { valueAnimation: true, color: textColor, formatter: (v: number) => fmt(v), fontSize: 20 },
               title: { color: textColor },
-              data: [{ value: shown, name: rows.length > 1 ? `Top ${label(rows[0]?.row ?? ({} as PivotRow))} of total` : x ? seriesName(x.c) : '' }],
+              data: [{ value: shown, name: rows.length > 1 ? t('chart.topOfTotal', { label: label(rows[0]?.row ?? ({} as PivotRow)) }) : x ? seriesName(x.c) : '' }],
             },
           ] as EChartsOption['series'],
         },

@@ -4,9 +4,15 @@ import { useHistory } from './history';
 import { readJsonFile, saveFile, setPageKind } from './repo';
 import { setRouteToFile } from './route';
 import { EXT, type AnySpec, type FileKind } from './types';
+import { sharedTexts as tx } from '../i18n/shared';
+import { onLanguageChange } from './i18n';
 
-/** Why a document that was opened without its query can't be saved. */
-export const QUERY_HIDDEN = 'This report runs a query that isn’t shown to you, so you can’t save a copy here. Use Copy in Files instead.';
+/** Why a document that was opened without its query can't be saved; in the user's language. */
+// a live binding: a plugin that imports it reads the text in the current language
+export let QUERY_HIDDEN = 'This report runs a query that isn’t shown to you, so you can’t save a copy here. Use Copy in Files instead.';
+onLanguageChange(() => {
+  QUERY_HIDDEN = tx('file.queryHidden');
+});
 
 /**
  * Document lifecycle shared by the three editors: load from the repository, undo/redo,
@@ -39,7 +45,7 @@ export function useFileDocument<T extends AnySpec>(
     readJsonFile<unknown>(initialPath)
       .then((raw) => {
         if (!alive) return;
-        if ((raw as { kind?: unknown } | null)?.kind !== kind) throw new Error(`${initialPath} is not a Studio ${kind}`);
+        if ((raw as { kind?: unknown } | null)?.kind !== kind) throw new Error(tx(`file.notKind.${kind}`, { path: initialPath }));
         const spec = migrate ? migrate(raw) : (raw as T);
         doc.replace(spec);
         setSavedAt(0);
@@ -86,7 +92,7 @@ export function useFileDocument<T extends AnySpec>(
         setPath(target);
         setSavedAt(value === doc.value ? doc.dirtyCount : doc.dirtyCount + 1);
         setRouteToFile(target, 'edit');
-        toast(`Saved ${target.split('/').pop()}`);
+        toast(tx('file.saved', { name: target.split('/').pop() }));
       } catch (e) {
         toast((e as Error).message, 'error');
       }

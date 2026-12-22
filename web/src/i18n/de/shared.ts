@@ -1,0 +1,34 @@
+// Machine translation, 2026-12-22. Not reviewed (CWBA-54).
+import type { Shape } from '../../lib/i18n';
+import type { en } from '../shared';
+
+export const shared: Shape<typeof en> = {
+  chart: {
+    selectArea: 'Bereich auswählen',
+    lasso: 'Lasso',
+    selectRange: 'Spanne auswählen',
+    clearSelection: 'Auswahl aufheben',
+  },
+  sparkline: 'Verlauf von {count} Werten',
+  value: { yes: 'Ja', no: 'Nein' },
+  file: {
+    queryHidden: 'Dieser Bericht führt eine Abfrage aus, die Ihnen nicht angezeigt wird, daher können Sie hier keine Kopie speichern. Verwenden Sie stattdessen „Kopieren“ unter „Dateien“.',
+    saved: '{name} gespeichert',
+    notKind: {
+      analysis: '{path} ist keine Studio-Analyse',
+      report: '{path} ist kein Studio-Bericht',
+      dashboard: '{path} ist kein Studio-Dashboard',
+    },
+    notFound: 'Datei nicht gefunden: {path}',
+    cannotOpen: '{path} konnte nicht geöffnet werden',
+    notStudioFile: '{path} ist keine gültige Studio-Datei',
+    cannotStore: 'Der Server kann noch keine Studio-Dateien speichern: {detail}',
+    saveFailed: 'Speichern fehlgeschlagen ({status})',
+  },
+  schedule: {
+    failed: 'Planen fehlgeschlagen ({status})',
+    exportFailed: 'Export fehlgeschlagen ({status})',
+  },
+};
+
+export const reviewed = false;

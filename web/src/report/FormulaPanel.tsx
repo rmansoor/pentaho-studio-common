@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Play, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, cx } from '../components/ui';
+import { reportTexts as tx } from '../i18n/report';
 
 export interface FormulaFunctionInfo {
   name: string;
@@ -66,10 +67,20 @@ export function useFormulaCheck(text: string, open: boolean, check: (formula: st
   return {
     check: answer,
     checking: q.isFetching || !now,
-    problem: !text.trim() ? 'Enter a formula.'
-      : answer ? (answer.ok ? null : answer.error?.message ?? 'The formula isn’t valid.')
-        : now && q.error ? `The formula couldn’t be checked: ${q.error.message}` : 'Checking…',
+    problem: !text.trim() ? tx('formula.enter')
+      : answer ? (answer.ok ? null : answer.error?.message ?? tx('formula.invalid'))
+        : now && q.error ? tx('formula.notChecked', { error: q.error.message }) : tx('formula.checking'),
   };
+}
+
+/** "The formula is valid; uses …; reads …." */
+function validText(check: FormulaCheck): string {
+  const functions = check.functions?.length ? check.functions.join(', ') : '';
+  const fields = check.references?.length ? check.references.map((r) => `[${r}]`).join(', ') : '';
+  if (functions && fields) return tx('formula.validUsesReads', { functions, fields });
+  if (functions) return tx('formula.validUses', { functions });
+  if (fields) return tx('formula.validReads', { fields });
+  return tx('formula.valid');
 }
 
 const signature = (f: FormulaFunctionInfo) => `${f.name}(${f.parameters.map((p) => (p.mandatory ? p.name : `[${p.name}]`)).join('; ')}${f.repeats ? '; …' : ''})`;
@@ -133,40 +144,40 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <textarea ref={area} aria-label="Formula" aria-invalid={check?.ok === false} spellCheck={false} rows={rows} value={text} onChange={(e) => onChange(e.target.value)}
+        <textarea ref={area} aria-label={tx('formula.formula')} aria-invalid={check?.ok === false} spellCheck={false} rows={rows} value={text} onChange={(e) => onChange(e.target.value)}
           className={cx('w-full rounded-md border bg-surface p-2 font-mono text-[13px] leading-5 outline-none focus:ring-2', check?.ok === false ? 'border-danger focus:ring-danger/20' : 'border-line focus:ring-accent/20')} />
         <div aria-live="polite" className="min-h-[2.5rem] text-xs">
-          {checking && text.trim() !== '' && <span className="text-ink-faint">Checking…</span>}
+          {checking && text.trim() !== '' && <span className="text-ink-faint">{tx('formula.checking')}</span>}
           {check?.error && (
             <div role="alert" className="text-danger" data-testid="formula-error">
               <div>{check.error.message}</div>
               {check.error.start !== undefined && <ErrorMark text={text} start={check.error.start} end={check.error.end ?? check.error.start + 1} />}
             </div>
           )}
-          {check?.ok && <span className="text-ok">The formula is valid{check.functions?.length ? `; uses ${check.functions.join(', ')}` : ''}{check.references?.length ? `; reads ${check.references.map((r) => `[${r}]`).join(', ')}` : ''}.</span>}
+          {check?.ok && <span className="text-ok">{validText(check)}</span>}
           {check?.notes?.map((n) => <div key={n} className="text-[#7a5300]">{n}</div>)}
         </div>
         {evaluate && (
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" disabled={!check?.ok || running} onClick={() => void run()}><Play size={14} /> {running ? 'Evaluating…' : "Evaluate against the report's first row"}</Button>
+            <Button size="sm" variant="ghost" disabled={!check?.ok || running} onClick={() => void run()}><Play size={14} /> {running ? tx('formula.evaluating') : tx('formula.evaluate')}</Button>
           </div>
         )}
         {result && (
           <div className={cx('rounded-md p-2 text-xs', result.ok ? 'bg-sunken' : 'bg-danger/10 text-danger')}>
-            {result.ok ? <>Result: <b className="font-mono">{result.value ?? '(empty)'}</b> <span className="text-ink-faint">{result.type}</span></>
+            {result.ok ? <>{tx('formula.result')} <b className="font-mono">{result.value ?? tx('formula.empty')}</b> <span className="text-ink-faint">{result.type}</span></>
               : typeof result.error === 'string' ? result.error : result.error?.message}
             {result.row && Object.keys(result.row).length > 0 && (
-              <details className="mt-1 text-ink-soft"><summary>Row used</summary>
+              <details className="mt-1 text-ink-soft"><summary>{tx('formula.rowUsed')}</summary>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3">{Object.entries(result.row).slice(0, 40).map(([k, v]) => <div key={k} className="contents"><dt className="font-mono">{k}</dt><dd className="truncate">{String(v)}</dd></div>)}</dl>
               </details>
             )}
-            {result.row && Object.keys(result.row).length === 0 && <div className="mt-1 text-ink-soft">The report's data returned no row (or its data source isn't run on the web), so fields were empty.</div>}
+            {result.row && Object.keys(result.row).length === 0 && <div className="mt-1 text-ink-soft">{tx('formula.noRow')}</div>}
           </div>
         )}
-        <section aria-label="Fields">
+        <section aria-label={tx('formula.fields')}>
           <div className="mb-1 flex items-center justify-between gap-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Fields</h3>
-            {fields.length > 12 && <input aria-label="Find a field" placeholder="Find a field" value={findField} onChange={(e) => setFindField(e.target.value)} className="h-6 w-40 rounded-md border border-line bg-surface px-2 text-xs" />}
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{tx('formula.fields')}</h3>
+            {fields.length > 12 && <input aria-label={tx('formula.findField')} placeholder={tx('formula.findField')} value={findField} onChange={(e) => setFindField(e.target.value)} className="h-6 w-40 rounded-md border border-line bg-surface px-2 text-xs" />}
           </div>
           {fieldsError && <div className="text-xs text-danger">{fieldsError}</div>}
           <div className="flex max-h-32 flex-wrap gap-1 overflow-auto">
@@ -176,22 +187,22 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
                 {f.label ?? f.name}
               </button>
             ))}
-            {fq && !shown.length && <span className="text-xs text-ink-faint">No field matches.</span>}
+            {fq && !shown.length && <span className="text-xs text-ink-faint">{tx('formula.noFieldMatches')}</span>}
           </div>
         </section>
       </div>
       <div className="flex min-h-0 flex-col gap-2">
         <label className="relative block">
           <Search size={13} className="absolute left-2 top-2 text-ink-faint" aria-hidden="true" />
-          <input aria-label="Find a function" placeholder="Find a function" value={find} onChange={(e) => setFind(e.target.value)} className="h-7 w-full rounded-md border border-line bg-surface pl-7 pr-2 text-xs" />
+          <input aria-label={tx('formula.findFunction')} placeholder={tx('formula.findFunction')} value={find} onChange={(e) => setFind(e.target.value)} className="h-7 w-full rounded-md border border-line bg-surface pl-7 pr-2 text-xs" />
         </label>
         {!find && (
-          <select aria-label="Category" className="h-7 rounded-md border border-line bg-surface px-1 text-xs" value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="">All categories ({catalog?.count ?? 0})</option>
+          <select aria-label={tx('formula.category')} className="h-7 rounded-md border border-line bg-surface px-1 text-xs" value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">{tx('formula.allCategories', { count: String(catalog?.count ?? 0) })}</option>
             {(catalog?.categories ?? []).map((k) => <option key={k.name} value={k.name}>{k.name} ({k.functions.length})</option>)}
           </select>
         )}
-        <ul role="listbox" aria-label="Functions" className="max-h-56 overflow-auto rounded-md border border-line">
+        <ul role="listbox" aria-label={tx('formula.functions')} className="max-h-56 overflow-auto rounded-md border border-line">
           {fns.map((f) => (
             <li key={`${f.category}-${f.name}`} role="option" aria-selected={picked === f.name} tabIndex={0}
               onClick={() => setPicked(f.name)} onDoubleClick={() => { if (!f.restricted) insertFn(f); }}
@@ -207,7 +218,7 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
             <p className="mt-1 text-ink-soft">{info.description}</p>
             {info.restricted && <p className="mt-1 text-danger">{info.restricted}</p>}
             {info.note && <p className="mt-1 text-[#7a5300]">{info.note}</p>}
-            {!info.restricted && <Button size="sm" variant="ghost" className="mt-1" onClick={() => insertFn(info)}>Insert</Button>}
+            {!info.restricted && <Button size="sm" variant="ghost" className="mt-1" onClick={() => insertFn(info)}>{tx('formula.insert')}</Button>}
           </div>
         )}
       </div>

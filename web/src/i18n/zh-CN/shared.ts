@@ -1,0 +1,34 @@
+// Machine translation, 2026-12-22. Not reviewed (CWBA-54).
+import type { Shape } from '../../lib/i18n';
+import type { en } from '../shared';
+
+export const shared: Shape<typeof en> = {
+  chart: {
+    selectArea: '选择区域',
+    lasso: '套索',
+    selectRange: '选择范围',
+    clearSelection: '清除选择',
+  },
+  sparkline: '{count} 个值的趋势',
+  value: { yes: '是', no: '否' },
+  file: {
+    queryHidden: '此报表运行的查询不向您显示，因此无法在此保存副本。请改用“文件”中的“复制”。',
+    saved: '已保存 {name}',
+    notKind: {
+      analysis: '{path} 不是 Studio 分析',
+      report: '{path} 不是 Studio 报表',
+      dashboard: '{path} 不是 Studio 仪表板',
+    },
+    notFound: '未找到文件：{path}',
+    cannotOpen: '无法打开 {path}',
+    notStudioFile: '{path} 不是有效的 Studio 文件',
+    cannotStore: '服务器尚不能存储 Studio 文件：{detail}',
+    saveFailed: '保存失败（{status}）',
+  },
+  schedule: {
+    failed: '计划失败（{status}）',
+    exportFailed: '导出失败（{status}）',
+  },
+};
+
+export const reviewed = false;

@@ -1,6 +1,7 @@
 import { bracket, crossJoin, filterSets, groupByHierarchy } from './mdx';
 import type { PivotModel } from './pivot';
 import { defaultTotals } from './totals';
+import { analysisTexts as tx } from '../i18n/analysis';
 import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, OlapFilter, OlapMember, TotalType } from './types';
 
 /**
@@ -50,7 +51,7 @@ export interface DetailsQuery {
 export function cellMembers(model: Pick<PivotModel, 'rows' | 'columns'>, r: number, c: number): OlapMember[] {
   const row = model.rows[r];
   const above = row.kind === 'subtotal' ? model.rows.slice(0, r).reverse().find((x) => x.kind === 'data') : undefined;
-  if (row.kind === 'subtotal' && !above) throw new Error('This subtotal has no rows above it');
+  if (row.kind === 'subtotal' && !above) throw new Error(tx('noRowsAbove'));
   const headers = above ? above.headers.slice(0, (row.depth ?? 0) + 1) : row.kind === 'data' ? row.headers : [];
   const deepest = new Map<string, OlapMember>();
   for (const { member: m } of [...headers, ...model.columns[c].path]) if (m && m.d >= (deepest.get(m.h)?.d ?? -1)) deepest.set(m.h, m);
@@ -64,8 +65,6 @@ export interface CellTotal {
   name: string;
 }
 
-const SHOWN: Record<TotalType, string> = { AGG: 'total', SUM: 'sum of the rows shown', AVG: 'average of the rows shown', MIN: 'smallest of the rows shown', MAX: 'largest of the rows shown' };
-
 /** Which total a cell is, as buildPivot made it; null for an ordinary cell. */
 export function cellTotal(model: Pick<PivotModel, 'rows' | 'columns'>, r: number, c: number): CellTotal | null {
   const row = model.rows[r];
@@ -74,7 +73,7 @@ export function cellTotal(model: Pick<PivotModel, 'rows' | 'columns'>, r: number
   const chosen = defaultTotals(col.measure);
   // subtotal rows and total columns show one total per measure: the cube's, else the first one chosen
   const type = row.kind === 'total' && row.totalType !== 'AGG' ? row.totalType : chosen.includes('AGG') ? 'AGG' : chosen[0];
-  return type ? { type, name: SHOWN[type] } : null;
+  return type ? { type, name: tx(`shown.${type}`) } : null;
 }
 
 export const isTotalColumn = (col: { key: string }) => col.key.startsWith('coltotal-');

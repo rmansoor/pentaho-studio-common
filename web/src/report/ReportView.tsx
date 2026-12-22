@@ -11,6 +11,7 @@ import { drillHref } from './drill';
 import { cx } from '../components/ui';
 import { displaySpec, layoutReport, paginate, queryBody, totalsQueries, type CalcResult, type ReportLine, type ReportTotals } from './reportModel';
 import { evaluateRules } from './rules';
+import { reportTexts as tx } from '../i18n/report';
 
 export function useReportResult(spec: ReportSpec | null | undefined, promptValues?: Record<string, string[]>, extraFilters?: ReportFilter[], path?: string | null) {
   const effective = useMemo(() => (spec && extraFilters?.length ? { ...spec, filters: [...spec.filters.filter((f) => !extraFilters.some((x) => x.column === f.column)), ...extraFilters] } : spec), [spec, extraFilters]);
@@ -160,7 +161,7 @@ export function ReportTable({
     list.length ? (
       <tr key={key} className="subreport-row">
         <td colSpan={n} className="text-xs italic text-ink-soft" data-testid="subreport-placeholder">
-          {list.map((s) => `Sub-report: ${s.target.split('/').pop()?.replace(/\.xtable$/, '')}`).join(' · ')} — shown in Print layout and exports
+          {tx('view.subreports', { list: list.map((s) => tx('view.subreport', { name: s.target.split('/').pop()?.replace(/\.xtable$/, '') })).join(' · ') })}
         </td>
       </tr>
     ) : null;

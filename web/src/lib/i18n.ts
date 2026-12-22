@@ -67,7 +67,20 @@ export function setLanguage(next: string): Language {
   if (language === PSEUDO) resolved = 'en-US';
   locale = resolved.includes('-') ? resolved : (new Intl.Locale(resolved).maximize().toString() || resolved);
   if (typeof document !== 'undefined') document.documentElement.lang = language;
+  for (const fn of listeners) fn();
   return language;
+}
+
+const listeners = new Set<() => void>();
+
+/**
+ * Runs `fn` now and each time the language changes (CWBA-54). For an exported string constant that plugins read
+ * (`export let X`): the module sets it here, so an import sees the text in the current language.
+ */
+export function onLanguageChange(fn: () => void): () => void {
+  listeners.add(fn);
+  fn();
+  return () => listeners.delete(fn);
 }
 
 // English until a page calls loadLanguage(): a page that doesn't yet has no texts in other languages, and shouldn't

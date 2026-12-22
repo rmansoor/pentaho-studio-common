@@ -2,6 +2,7 @@ import * as echarts from 'echarts';
 import { useEffect, useRef } from 'react';
 import type { EChartsOption } from 'echarts';
 import type { BrushMode } from '../lib/chart';
+import { sharedTexts as tx } from '../i18n/shared';
 
 export type { BrushMode };
 
@@ -43,7 +44,7 @@ export function brushOption(mode: BrushMode): EChartsOption {
       feature: {
         brush: {
           type: types as ('rect' | 'polygon' | 'lineX' | 'lineY' | 'clear')[],
-          title: { rect: 'Select an area', polygon: 'Lasso', lineX: 'Select a range', lineY: 'Select a range', clear: 'Clear the selection' },
+          title: { rect: tx('chart.selectArea'), polygon: tx('chart.lasso'), lineX: tx('chart.selectRange'), lineY: tx('chart.selectRange'), clear: tx('chart.clearSelection') },
         },
       },
     },

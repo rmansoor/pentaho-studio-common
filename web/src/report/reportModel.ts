@@ -1,4 +1,5 @@
 import { labelTexts } from '../i18n/labels';
+import { reportTexts as tx } from '../i18n/report';
 import type { CalcError, MetaColumn, MetaQueryResult, ParamValue, ReportColumn, ReportFilter, ReportGroup, ReportSpec, SummaryType } from '../lib/types';
 
 export function newReport(domain: string, model: string, modelName: string): ReportSpec {
@@ -267,7 +268,11 @@ export function displaySpec(spec: ReportSpec): ReportSpec {
 }
 
 /** A group footer's label: the group's footerLabel with {value}, else "<value> total". */
-export const footerText = (g: ReportGroup | undefined, value: string) => (g?.footerLabel?.trim() || '{value} total').split('{value}').join(value);
+/** A group footer's label: the report's own, with {value} for the group's value, else "… total" in the user's language. */
+export const footerText = (g: ReportGroup | undefined, value: string) => {
+  const own = g?.footerLabel?.trim();
+  return own ? own.split('{value}').join(value) : tx('model.groupTotal', { value });
+};
 
 const groupKey = (v: unknown) => (v === null ? '(empty)' : String(v));
 
@@ -327,7 +332,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
   closeTo(0);
   if (spec.options.showGrandTotal && spec.columns.some((c) => shownSummary(c) !== 'NONE' || c.sparkline) && res.rows.length) {
     const data = out.filter((l) => l.kind === 'data');
-    out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => footValue(c, data.map((r) => r.values[i]), -1, [])) });
+    out.push({ kind: 'grand', depth: 0, label: tx('model.grandTotal'), values: spec.columns.map((c, i) => footValue(c, data.map((r) => r.values[i]), -1, [])) });
   }
   return out;
 }
@@ -394,12 +399,13 @@ export function filterDataType(dataType: string, aggregation?: string): string {
 /** Comparison operators only for a filter on a total (there is no list of totals to pick from). */
 export const AGG_FILTER_OPS = ['GT', 'GTE', 'LT', 'LTE', 'EQUAL', 'NOT_EQUAL', 'BETWEEN'];
 
-export const AGG_FILTER_LABEL: Record<string, string> = {
-  SUM: 'Total', AVERAGE: 'Average', COUNT: 'Count', COUNT_DISTINCT: 'Distinct count', MINIMUM: 'Minimum', MAXIMUM: 'Maximum',
-};
+/** Names of the totals a filter can compare, in the user's language (CWBA-54); the keys stay the same. */
+export const AGG_FILTER_LABEL: Record<string, string> = {};
+for (const k of ['SUM', 'AVERAGE', 'COUNT', 'COUNT_DISTINCT', 'MINIMUM', 'MAXIMUM'] as const)
+  Object.defineProperty(AGG_FILTER_LABEL, k, { enumerable: true, get: () => tx(`aggFilter.${k}`) });
 
 export function filterCaption(f: ReportFilter): string {
-  return f.aggregation && f.aggregation !== 'NONE' ? `${AGG_FILTER_LABEL[f.aggregation] ?? f.aggregation} of ${f.caption}` : f.caption;
+  return f.aggregation && f.aggregation !== 'NONE' ? tx('model.filterOn', { aggregation: AGG_FILTER_LABEL[f.aggregation] ?? f.aggregation, caption: f.caption }) : f.caption;
 }
 
 export function opsFor(dataType: string): string[] {

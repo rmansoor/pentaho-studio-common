@@ -6,6 +6,7 @@ import { buildPivot } from '../lib/pivot';
 import { isPositional, totalsQueries, type TotalsQuery } from '../lib/totals';
 import type { AnalysisSpec, CellSetJson, CubeMeta, OlapFilter } from '../lib/types';
 import { levelIndex } from './fields';
+import { analysisTexts as t } from '../i18n/analysis';
 
 export function useCubeMeta(catalog?: string, cube?: string) {
   return useQuery({
@@ -28,9 +29,6 @@ export function depthLookup(meta: CubeMeta | undefined) {
 /** Runs one MDX query: `olapApi.query` by default; a host may route a query through its own endpoint (CWBA-303). */
 export type MdxRunner = (catalog: string, mdx: string, signal?: AbortSignal) => Promise<CellSetJson>;
 
-const TOTALS_UNAVAILABLE = "Some totals are blank: the cube can't work them out with these filters.";
-const TOTALS_ERROR = 'Some totals are blank: the cube reported an error working them out.';
-const TOTALS_CUT = 'Some totals are blank: the result is too large.';
 
 /**
  * KPI tiles show each measure's own total, so they ask for it even when the table shows none, or another kind ("Sum of
@@ -110,7 +108,7 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     queryError: q.error as Error | null,
     loading: q.isFetching,
     /** Why some totals are blank (null when none are missing, or while they load). */
-    totalsProblem: buildFailed || queries.some((x) => x.mdx === null) ? TOTALS_UNAVAILABLE : tq.error ? `Some totals couldn't be loaded and are blank: ${tq.error}` : tq.cut ? TOTALS_CUT : tq.cellError ? TOTALS_ERROR : null,
+    totalsProblem: buildFailed || queries.some((x) => x.mdx === null) ? t('totals.unavailable') : tq.error ? t('totals.failed', { error: tq.error }) : tq.cut ? t('totals.cut') : tq.cellError ? t('totals.error') : null,
     elapsedMs: q.data?.elapsedMs,
     /** The host's endpoint cut the result at its cap (CWBA-303): how many points it kept. */
     truncated: q.data?.truncated ? q.data.cap ?? true : false,

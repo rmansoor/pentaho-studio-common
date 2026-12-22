@@ -1,4 +1,6 @@
 import type { CondFormat, NumberFormat } from './types';
+import { analysisTexts } from '../i18n/analysis';
+import { sharedTexts } from '../i18n/shared';
 
 const SCALE: Record<string, [number, string]> = { none: [1, ''], K: [1e3, 'K'], M: [1e6, 'M'], B: [1e9, 'B'] };
 
@@ -36,7 +38,7 @@ export function inferFormat(sample: string | null | undefined): NumberFormat | u
 export function formatValue(v: unknown, dataType?: string, f?: NumberFormat & { date?: string }): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number') return formatNumber(v, f);
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'boolean') return sharedTexts(v ? 'value.yes' : 'value.no');
   const s = String(v);
   if (dataType === 'DATE' && /^\d{4}-\d{2}-\d{2}/.test(s)) {
     const d = new Date(s);
@@ -98,18 +100,10 @@ export function conditionalStyle(kind: CondFormat | undefined, v: number | null,
   return {};
 }
 
-export const COND_LABELS: Record<CondFormat, string> = {
-  none: 'None',
-  'scale-gyr': 'Color scale: green–yellow–red',
-  'scale-ryg': 'Color scale: red–yellow–green',
-  'scale-byr': 'Color scale: blue–yellow–red',
-  'scale-ryb': 'Color scale: red–yellow–blue',
-  'bar-red': 'Data bar: red',
-  'bar-green': 'Data bar: green',
-  'bar-blue': 'Data bar: blue',
-  'arrow-gr': 'Trend arrow: green up / red down',
-  'arrow-rg': 'Trend arrow: red up / green down',
-};
+/** Names of the conditional formats, in the user's language (CWBA-54); the keys, which files save, stay the same. */
+export const COND_LABELS: Record<CondFormat, string> = {} as Record<CondFormat, string>;
+for (const k of Object.keys(analysisTexts.en.conditional) as CondFormat[])
+  Object.defineProperty(COND_LABELS, k, { enumerable: true, get: () => analysisTexts(`conditional.${k}`) });
 
 /** The text colour for Mondrian's style=… (CWBA-476): the theme's red, green and yellow, else a plain CSS colour. */
 export function styleColor(style: string | null | undefined): string | undefined {

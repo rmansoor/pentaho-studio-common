@@ -1,5 +1,6 @@
 import { conditionalStyle, formatNumber, plainColor, type CondStyle } from './format';
 import type { OlapMember } from './types';
+import { analysisTexts as tx } from '../i18n/analysis';
 import type { PivotColumn, PivotHeaderCell, PivotModel, PivotRow } from './pivot';
 
 /**
@@ -32,7 +33,7 @@ export function headerSpans(model: PivotModel): HeaderSpan[][] {
   });
 }
 
-export const measureHeading = (c: PivotColumn) => (isTotal(c) ? `${c.measure.caption} total` : c.measure.caption);
+export const measureHeading = (c: PivotColumn) => (isTotal(c) ? tx('pivot.measureTotal', { measure: c.measure.caption }) : c.measure.caption);
 
 /** A column's whole name, for a file with one heading row. */
 export const columnName = (c: PivotColumn) => [...c.path.map((p) => p.caption), c.measure.caption].filter(Boolean).join(' / ');
