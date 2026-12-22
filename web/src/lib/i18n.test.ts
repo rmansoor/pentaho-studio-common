@@ -7,6 +7,8 @@ import {
   languageOf,
   loadLanguage,
   missingTexts,
+  PSEUDO,
+  pseudo,
   placeholderMismatches,
   placeholdersOf,
   resetLanguage,
@@ -74,12 +76,12 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
     expect(placeholderMismatches({ a: 'Hi {name}' }, { a: 'Hallo {nme}' })).toEqual(['a']);
   });
 
-  it('has every shared text in German, with the same placeholders', () => {
+  it('has every shared text in each language, with the same placeholders', () => {
     for (const [language, catalog] of Object.entries(commonTexts.others)) {
       expect(missingTexts(commonTexts.en, catalog), language).toEqual([]);
       expect(placeholderMismatches(commonTexts.en, catalog), language).toEqual([]);
     }
-    expect(Object.keys(commonTexts.others)).toContain('de');
+    expect(Object.keys(commonTexts.others).sort()).toEqual(['de', 'es', 'fr', 'zh-CN']);
   });
 
   it('says what is wrong with a schedule in German', () => {
@@ -87,5 +89,48 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
     const form = { name: '', repeat: 'weekly' as const, startDate: '2026-12-22', time: '07:00', weekdays: [2], dayOfMonth: 1, outputFolder: '/home', email: { enabled: false, to: '', subject: '', message: '' } };
     expect(scheduleProblem(form)).toBe('Geben Sie dem Zeitplan einen Namen.');
     expect(alertProblem({ enabled: true, key: 'm', op: 'LT', value: 'x', scope: 'any' })).toBe('Der Schwellenwert des Alarms muss eine Zahl sein.');
+  });
+});
+
+describe('the languages the user chose (CWBA-54)', () => {
+  afterEach(() => resetLanguage('en'));
+
+  it('maps Chinese locales to Simplified Chinese, and Traditional Chinese to English with its own numbers', () => {
+    for (const l of ['zh', 'zh_CN', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-CN']) expect(languageOf(l), l).toBe('zh-CN');
+    for (const l of ['zh_TW', 'zh-HK', 'zh-Hant-TW']) expect(languageOf(l), l).toBe('en');
+    expect(languageOf('es_MX')).toBe('es');
+    expect(languageOf('fr-CA')).toBe('fr');
+    resetLanguage('zh_TW');
+    expect(currentLanguage()).toBe('en');
+    expect(currentLocale()).toBe('zh-TW');
+    resetLanguage('zh_CN');
+    expect(commonTexts('ui.close')).toBe('关闭');
+    expect(commonTexts('schedule.selected', { count: 3 })).toBe('已选择 3 项');
+  });
+
+  it('shows Spanish and French, with plurals', () => {
+    resetLanguage('es_ES');
+    expect(commonTexts('schedule.selected', { count: 1 })).toBe('1 seleccionado');
+    expect(commonTexts('schedule.selected', { count: 2 })).toBe('2 seleccionados');
+    resetLanguage('fr_FR');
+    expect(commonTexts('schedule.searchIn', { label: 'Pays' })).toBe('Rechercher dans Pays');
+  });
+
+  it('marks every machine translation as not reviewed', async () => {
+    for (const language of ['es', 'fr', 'zh-CN']) {
+      const m = (await import(`../i18n/${language}/common.ts`)) as { reviewed: boolean };
+      expect(m.reviewed, language).toBe(false);
+    }
+  });
+
+  it('makes pseudo-locale texts longer and accented, keeping placeholders and plurals', () => {
+    expect(languageOf('qps-ploc')).toBe(PSEUDO);
+    expect(pseudo('Close')).toBe('⟦Çľóšé~~⟧');
+    expect(pseudo('Search {label}')).toBe('⟦Šéáŕçĥ {label}~~~⟧');
+    resetLanguage('qps_PLOC');
+    expect(commonTexts('schedule.searchIn', { label: 'Region' })).toBe('⟦Šéáŕçĥ Region~~~⟧');
+    const selected = commonTexts('schedule.selected', { count: 2 });
+    expect(selected.startsWith('⟦2 šéľéçţéď')).toBe(true);
+    expect(selected.endsWith('~⟧')).toBe(true);
   });
 });
