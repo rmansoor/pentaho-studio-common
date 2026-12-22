@@ -1,17 +1,20 @@
 import { ArrowDown, ArrowUp, Bold, Italic, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, IconButton, Modal, inputCls } from '../components/ui';
+import { commonTexts } from '../i18n/common';
+import { labelTexts } from '../i18n/labels';
+import { reportEditorTexts as t } from '../i18n/reportEditors';
 import { uid } from '../lib/history';
 import type { CondRule } from '../lib/types';
 import { ruleEffects } from './rules';
 
-const OPS: { value: NonNullable<CondRule['op']>; label: string }[] = [
-  { value: 'GT', label: 'greater than' }, { value: 'GTE', label: 'at least' }, { value: 'LT', label: 'less than' }, { value: 'LTE', label: 'at most' },
-  { value: 'EQ', label: 'equal to' }, { value: 'NEQ', label: 'not equal to' }, { value: 'BETWEEN', label: 'between' },
+// texts are read when shown, in the user's language (CWBA-54); the values are what rules save
+const OPS = (): { value: NonNullable<CondRule['op']>; label: string }[] => [
+  { value: 'GT', label: labelTexts('operators.GT') }, { value: 'GTE', label: labelTexts('operators.GTE') }, { value: 'LT', label: labelTexts('operators.LT') }, { value: 'LTE', label: labelTexts('operators.LTE') },
+  { value: 'EQ', label: t('rules.op.EQ') }, { value: 'NEQ', label: t('rules.op.NEQ') }, { value: 'BETWEEN', label: labelTexts('operators.BETWEEN') },
 ];
-const SHORT: Record<NonNullable<CondRule['op']>, string> = { GT: 'above', GTE: 'at least', LT: 'below', LTE: 'at most', EQ: 'equal to', NEQ: 'not', BETWEEN: 'between' };
-const KINDS: { value: CondRule['kind']; label: string }[] = [
-  { value: 'value', label: 'Value is' }, { value: 'rank', label: 'Top / bottom' }, { value: 'scale', label: 'Color scale' }, { value: 'icons', label: 'Arrows' },
+const KINDS = (): { value: CondRule['kind']; label: string }[] => [
+  { value: 'value', label: t('rules.kind.value') }, { value: 'rank', label: t('rules.kind.rank') }, { value: 'scale', label: t('rules.kind.scale') }, { value: 'icons', label: t('rules.kind.icons') },
 ];
 
 /** Starting point for each kind of rule. */
@@ -23,27 +26,35 @@ export function newRule(kind: CondRule['kind']): CondRule {
     default: return { id: uid('r'), kind: 'value', op: 'LT', values: [0], style: { color: '#c62828' } };
   }
 }
-const STARTS: { label: string; kind: CondRule['kind'] }[] = [
-  { label: 'Negatives in red', kind: 'value' }, { label: 'Top 10% bold', kind: 'rank' }, { label: 'Color scale', kind: 'scale' }, { label: 'Arrows', kind: 'icons' },
+const STARTS = (): { label: string; kind: CondRule['kind'] }[] => [
+  { label: t('rules.start.negatives'), kind: 'value' }, { label: t('rules.start.top10'), kind: 'rank' }, { label: t('rules.kind.scale'), kind: 'scale' }, { label: t('rules.kind.icons'), kind: 'icons' },
 ];
 
 /** "2 rules: below 28, top 3": what a column's setting says. */
 export function rulesSummary(rules: CondRule[] | undefined): string {
-  if (!rules?.length) return 'None';
-  const one = (r: CondRule) => r.kind === 'value' ? `${SHORT[r.op ?? 'GT']} ${(r.values ?? []).join(' and ')}`
-    : r.kind === 'rank' ? `${r.rank?.dir ?? 'top'} ${r.rank?.n ?? 10}${r.rank?.percent ? '%' : ''}`
-      : r.kind === 'scale' ? 'color scale' : r.kind === 'icons' ? 'arrows' : 'data bar';
-  return `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}: ${rules.map(one).join(', ')}`;
+  if (!rules?.length) return t('rules.summary.none');
+  // "0.28 and 1 and 2", as each language says it; the numbers as they are saved
+  const values = (v: number[]) => (v.length ? v.map(String).reduce((first, second) => t('rules.summary.both', { first, second })) : '');
+  const rank = (r: CondRule) => {
+    const n = String(r.rank?.n ?? 10);
+    const dir = r.rank?.dir ?? 'top';
+    if (dir !== 'top' && dir !== 'bottom') return `${dir} ${n}${r.rank?.percent ? '%' : ''}`;
+    return t(`rules.summary.${dir}${r.rank?.percent ? 'Percent' : ''}`, { n });
+  };
+  const one = (r: CondRule) => r.kind === 'value' ? t(`rules.summary.${r.op ?? 'GT'}`, { values: values(r.values ?? []) })
+    : r.kind === 'rank' ? rank(r)
+      : r.kind === 'scale' ? t('rules.summary.scale') : r.kind === 'icons' ? t('rules.summary.icons') : t('rules.summary.bar');
+  return t('rules.summary.count', { count: rules.length, n: String(rules.length), list: rules.map(one).join(t('rules.summary.separator')) });
 }
 
 /** Why a rule can't be used yet. */
 export function ruleProblem(r: CondRule): string | null {
   if (r.kind === 'value') {
     const v = r.values ?? [];
-    if (!v.length || v.some((x) => !Number.isFinite(x)) || (r.op === 'BETWEEN' && v.length < 2)) return 'Enter a number.';
-    if (r.op === 'BETWEEN' && v[0] > v[1]) return 'The first number must be the smaller one.';
+    if (!v.length || v.some((x) => !Number.isFinite(x)) || (r.op === 'BETWEEN' && v.length < 2)) return t('rules.problem.number');
+    if (r.op === 'BETWEEN' && v[0] > v[1]) return t('rules.problem.smaller');
   }
-  if (r.kind === 'rank' && !(Number.isInteger(r.rank?.n) && r.rank!.n >= 1 && (!r.rank!.percent || r.rank!.n <= 100))) return r.rank?.percent ? 'Enter a whole number from 1 to 100.' : 'Enter a whole number, at least 1.';
+  if (r.kind === 'rank' && !(Number.isInteger(r.rank?.n) && r.rank!.n >= 1 && (!r.rank!.percent || r.rank!.n <= 100))) return t(r.rank?.percent ? 'rules.problem.percent' : 'rules.problem.whole');
   return null;
 }
 
@@ -101,63 +112,63 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
 
   return (
     <Modal open={open} onOpenChange={(o) => { if (!o) onCancel(); }} title={title} width={760}
-      description="If two rules set the same style, the upper one wins."
+      description={t('rules.description')}
       footer={<>
         {problem && <span role="status" className="mr-auto text-xs text-danger">{problem}</span>}
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button variant="primary" disabled={busy || !!problem} onClick={() => onApply(rules)}>{busy ? 'Applying…' : 'Apply'}</Button>
+        <Button variant="ghost" onClick={onCancel}>{commonTexts('fileDialog.cancel')}</Button>
+        <Button variant="primary" disabled={busy || !!problem} onClick={() => onApply(rules)}>{busy ? t('rules.applying') : t('rules.apply')}</Button>
       </>}>
-      <div className="mb-3 flex items-center gap-2 text-xs">Compare values across
+      <div className="mb-3 flex items-center gap-2 text-xs">{t('rules.compareAcross')}
         {scopes.length > 1 && onScope
-          ? <select aria-label="Compare values across" className="h-7 rounded-md border border-line bg-surface px-1" value={scope} onChange={(e) => onScope(e.target.value)}>{scopes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+          ? <select aria-label={t('rules.compareAcross')} className="h-7 rounded-md border border-line bg-surface px-1" value={scope} onChange={(e) => onScope(e.target.value)}>{scopes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
           : <b>{scopes.find((s) => s.value === scope)?.label ?? scopes[0]?.label}</b>}
       </div>
       {notice && <div role="status" className="mb-3 rounded-md bg-[#fdf3d8] px-2 py-1 text-xs text-[#7a5300]">{notice}</div>}
-      <ol aria-label="Rules" className="flex flex-col gap-2">
+      <ol aria-label={t('rules.rules')} className="flex flex-col gap-2">
         {rules.map((r, i) => (
           <li key={r.id} className="space-y-2 rounded-md border border-line p-2 text-xs" data-testid="cf-rule">
             <div className="flex flex-wrap items-center gap-1.5">
-              {r.kind === 'bar' ? <span>Data bar</span> : <Choice label="Rule" value={r.kind} onChange={(k) => patch(i, { op: undefined, values: undefined, rank: undefined, scale: undefined, icons: undefined, style: undefined, ...newRule(k), id: r.id })} options={KINDS} />}
+              {r.kind === 'bar' ? <span>{t('rules.dataBar')}</span> : <Choice label={t('rules.rule')} value={r.kind} onChange={(k) => patch(i, { op: undefined, values: undefined, rank: undefined, scale: undefined, icons: undefined, style: undefined, ...newRule(k), id: r.id })} options={KINDS()} />}
               {r.kind === 'value' && <>
-                <Choice label="Comparison" value={r.op ?? 'GT'} onChange={(op) => patch(i, { op, values: op === 'BETWEEN' ? [r.values?.[0] ?? 0, r.values?.[1] ?? 100] : [r.values?.[0] ?? 0] })} options={OPS} />
-                <NumberBox label="Value" value={r.values?.[0]} onChange={(v) => patch(i, { values: [v, ...(r.values?.slice(1) ?? [])] })} />
-                {r.op === 'BETWEEN' && <>and <NumberBox label="And" value={r.values?.[1]} onChange={(v) => patch(i, { values: [r.values?.[0] ?? 0, v] })} /></>}
+                <Choice label={t('rules.comparison')} value={r.op ?? 'GT'} onChange={(op) => patch(i, { op, values: op === 'BETWEEN' ? [r.values?.[0] ?? 0, r.values?.[1] ?? 100] : [r.values?.[0] ?? 0] })} options={OPS()} />
+                <NumberBox label={t('rules.value')} value={r.values?.[0]} onChange={(v) => patch(i, { values: [v, ...(r.values?.slice(1) ?? [])] })} />
+                {r.op === 'BETWEEN' && <>{t('rules.and')} <NumberBox label={t('rules.andLabel')} value={r.values?.[1]} onChange={(v) => patch(i, { values: [r.values?.[0] ?? 0, v] })} /></>}
               </>}
               {r.kind === 'rank' && <>
-                <Choice label="Top or bottom" value={r.rank?.dir ?? 'top'} onChange={(dir) => patch(i, { rank: { n: 10, percent: true, ...r.rank, dir } })} options={[{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }]} />
-                <NumberBox label="How many" min={1} className="!w-20" value={r.rank?.n} onChange={(n) => patch(i, { rank: { dir: 'top', percent: true, ...r.rank, n } })} />
-                <Choice label="Counted in" value={r.rank?.percent ? 'percent' : 'rows'} onChange={(u) => patch(i, { rank: { dir: 'top', n: 10, ...r.rank, percent: u === 'percent' } })} options={[{ value: 'percent', label: '% of the rows' }, { value: 'rows', label: 'rows' }]} />
+                <Choice label={t('rules.topOrBottom')} value={r.rank?.dir ?? 'top'} onChange={(dir) => patch(i, { rank: { n: 10, percent: true, ...r.rank, dir } })} options={[{ value: 'top', label: t('rules.top') }, { value: 'bottom', label: t('rules.bottom') }]} />
+                <NumberBox label={t('rules.howMany')} min={1} className="!w-20" value={r.rank?.n} onChange={(n) => patch(i, { rank: { dir: 'top', percent: true, ...r.rank, n } })} />
+                <Choice label={t('rules.countedIn')} value={r.rank?.percent ? 'percent' : 'rows'} onChange={(u) => patch(i, { rank: { dir: 'top', n: 10, ...r.rank, percent: u === 'percent' } })} options={[{ value: 'percent', label: t('rules.percentOfRows') }, { value: 'rows', label: t('rules.rows') }]} />
               </>}
               {r.kind === 'scale' && <>
-                <label className="flex items-center gap-1">Low <input type="color" aria-label="Low color" value={r.scale?.low ?? '#fde0dc'} onChange={(e) => patch(i, { scale: { high: r.scale?.high ?? '#c8e6c9', low: e.target.value } })} /></label>
-                <label className="flex items-center gap-1">High <input type="color" aria-label="High color" value={r.scale?.high ?? '#c8e6c9'} onChange={(e) => patch(i, { scale: { low: r.scale?.low ?? '#fde0dc', high: e.target.value } })} /></label>
+                <label className="flex items-center gap-1">{t('rules.low')} <input type="color" aria-label={t('rules.lowColor')} value={r.scale?.low ?? '#fde0dc'} onChange={(e) => patch(i, { scale: { high: r.scale?.high ?? '#c8e6c9', low: e.target.value } })} /></label>
+                <label className="flex items-center gap-1">{t('rules.high')} <input type="color" aria-label={t('rules.highColor')} value={r.scale?.high ?? '#c8e6c9'} onChange={(e) => patch(i, { scale: { low: r.scale?.low ?? '#fde0dc', high: e.target.value } })} /></label>
               </>}
-              {r.kind === 'icons' && <span className="text-ink-soft">▲ top third, ► middle, ▼ bottom third</span>}
+              {r.kind === 'icons' && <span className="text-ink-soft">{t('rules.arrowsHelp')}</span>}
               <span className="ml-auto flex">
-                <IconButton label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} /></IconButton>
-                <IconButton label="Move down" disabled={i === rules.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} /></IconButton>
-                <IconButton label="Remove rule" onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={13} /></IconButton>
+                <IconButton label={t('rules.moveUp')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} /></IconButton>
+                <IconButton label={t('rules.moveDown')} disabled={i === rules.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} /></IconButton>
+                <IconButton label={t('rules.remove')} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={13} /></IconButton>
               </span>
             </div>
             {(r.kind === 'value' || r.kind === 'rank') && (
-              <div className="flex items-center gap-1.5">Show as
-                <IconButton label="Bold" active={!!r.style?.bold} onClick={() => patch(i, { style: { ...r.style, bold: !r.style?.bold } })}><Bold size={13} /></IconButton>
-                <IconButton label="Italic" active={!!r.style?.italic} onClick={() => patch(i, { style: { ...r.style, italic: !r.style?.italic } })}><Italic size={13} /></IconButton>
-                <ColorBox label="Text" name="Text color" start="#1a1d3a" value={r.style?.color} onChange={(color) => patch(i, { style: { ...r.style, color } })} />
-                <ColorBox label="Fill" name="Fill color" start="#ffffff" value={r.style?.background} onChange={(background) => patch(i, { style: { ...r.style, background } })} />
+              <div className="flex items-center gap-1.5">{t('rules.showAs')}
+                <IconButton label={t('rules.bold')} active={!!r.style?.bold} onClick={() => patch(i, { style: { ...r.style, bold: !r.style?.bold } })}><Bold size={13} /></IconButton>
+                <IconButton label={t('rules.italic')} active={!!r.style?.italic} onClick={() => patch(i, { style: { ...r.style, italic: !r.style?.italic } })}><Italic size={13} /></IconButton>
+                <ColorBox label={t('rules.text')} name={t('rules.textColor')} clear={t('rules.noTextColor')} start="#1a1d3a" value={r.style?.color} onChange={(color) => patch(i, { style: { ...r.style, color } })} />
+                <ColorBox label={t('rules.fill')} name={t('rules.fillColor')} clear={t('rules.noFillColor')} start="#ffffff" value={r.style?.background} onChange={(background) => patch(i, { style: { ...r.style, background } })} />
               </div>
             )}
           </li>
         ))}
-        {!rules.length && <li className="text-xs text-ink-faint">No rules.</li>}
+        {!rules.length && <li className="text-xs text-ink-faint">{t('rules.none')}</li>}
       </ol>
       <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-        <Button size="sm" disabled={rules.length >= max} onClick={() => add('value')}>Add a rule</Button> or start with
-        {STARTS.map((p) => <Button key={p.label} size="sm" variant="ghost" disabled={rules.length >= max} onClick={() => add(p.kind)}>{p.label}</Button>)}
+        <Button size="sm" disabled={rules.length >= max} onClick={() => add('value')}>{t('rules.add')}</Button> {t('rules.orStartWith')}
+        {STARTS().map((p) => <Button key={p.label} size="sm" variant="ghost" disabled={rules.length >= max} onClick={() => add(p.kind)}>{p.label}</Button>)}
       </div>
       {sample && sample.rows.length > 0 && (
-        <section aria-label="Preview with your data" className="mt-3">
-          <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Preview with your data</h3>
+        <section aria-label={t('rules.preview')} className="mt-3">
+          <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('rules.preview')}</h3>
           <table className="w-full max-w-sm bg-white text-xs text-[#1a1d3a]">
             <tbody>
               {sample.rows.slice(0, SHOWN).map((row, i) => {
@@ -167,7 +178,7 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
               })}
             </tbody>
           </table>
-          <p className="mt-1 text-[11px] text-ink-faint">{[sample.note, sample.rows.length > SHOWN ? `${SHOWN} of ${sample.rows.length} rows shown` : null].filter(Boolean).join('; ')}</p>
+          <p className="mt-1 text-[11px] text-ink-faint">{[sample.note, sample.rows.length > SHOWN ? t('rules.shown', { shown: String(SHOWN), count: String(sample.rows.length) }) : null].filter(Boolean).join('; ')}</p>
         </section>
       )}
     </Modal>
@@ -175,11 +186,11 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
 }
 
 /** A color that can be left out: the report's own then shows. */
-function ColorBox({ label, name, value, start, onChange }: { label: string; name: string; value?: string; start: string; onChange: (c: string | undefined) => void }) {
+function ColorBox({ label, name, clear, value, start, onChange }: { label: string; name: string; clear: string; value?: string; start: string; onChange: (c: string | undefined) => void }) {
   return (
     <span className="flex items-center gap-1">
       <label className="flex items-center gap-1">{label} <input type="color" aria-label={name} className={value ? '' : 'opacity-40'} value={value ?? start} onChange={(e) => onChange(e.target.value)} /></label>
-      {value && <button type="button" aria-label={`No ${name.toLowerCase()}`} className="text-ink-faint hover:text-ink" onClick={() => onChange(undefined)}>×</button>}
+      {value && <button type="button" aria-label={clear} className="text-ink-faint hover:text-ink" onClick={() => onChange(undefined)}>×</button>}
     </span>
   );
 }

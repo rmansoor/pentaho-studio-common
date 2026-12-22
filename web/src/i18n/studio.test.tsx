@@ -6,15 +6,22 @@ import { LayoutPanel } from '../analyzer/FieldPanels';
 import { describeFilter } from '../analyzer/describe';
 import { NEEDS_SUMS_HINT, sumsOnly } from '../lib/chart';
 import { COND_LABELS, formatValue } from '../lib/format';
-import { missingTexts, placeholderMismatches, pseudo, resetLanguage } from '../lib/i18n';
+import { format, missingTexts, placeholderMismatches, pseudo, resetLanguage } from '../lib/i18n';
 import { TOTAL_LABEL } from '../lib/pivot';
 import type { AnalysisSpec, OlapFilter } from '../lib/types';
 import { QUERY_HIDDEN } from '../lib/useFile';
 import { FormulaPanel } from '../report/FormulaPanel';
+import { CONTROL_LABEL, controlOptions } from '../report/ParameterFields';
+import { ApprovedSourceSelect, CantWriteQueries, QueryPanel } from '../report/QueryPanel';
+import { newRule, ruleProblem, rulesSummary } from '../report/RulesDialog';
+import { PRESETS } from '../report/formatPatterns';
+import { validatePrompt } from '../report/prompts';
+import type { CondRule } from '../lib/types';
 import { AGG_FILTER_LABEL, filterCaption, footerText } from '../report/reportModel';
 import type { ReportFilter } from '../lib/types';
 import { analysisTexts } from './analysis';
 import { reportTexts } from './report';
+import { en as editorsEn, reportEditorTexts } from './reportEditors';
 import { sharedTexts } from './shared';
 
 /* CWBA-54 step D: the shared Studio library's analysis, report and file texts in the user's language. */
@@ -137,5 +144,110 @@ describe('shared Studio texts in the user’s language (CWBA-54)', () => {
     expect(host.textContent).toContain('Die Formel ist gültig; verwendet MOD; liest [PAID].');
     expect(host.textContent).toContain('Alle Kategorien (0)');
     expect(labels()).toEqual(expect.arrayContaining(['Formel', 'Funktion suchen', 'Kategorie', 'Funktionen']));
+  });
+});
+
+/* CWBA-54 step D, last part: the report editors' texts (format editor, parameters, prompts, queries, rules). */
+
+const editorFiles = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN}/reportEditors.ts'], { eager: true });
+const editorHeaders = import.meta.glob<string>(['./{de,es,fr,zh-CN}/reportEditors.ts'], { eager: true, query: '?raw', import: 'default' });
+const twoRules: CondRule[] = [
+  { id: 'a', kind: 'value', op: 'LT', values: [0.28] },
+  { id: 'b', kind: 'rank', rank: { dir: 'top', n: 3, percent: true } },
+];
+const between: CondRule = { id: 'c', kind: 'value', op: 'BETWEEN', values: [1, 5] };
+const prompt = (validation: Record<string, unknown>, dataType = 'STRING') =>
+  ({ id: 'f', column: 'C', caption: 'Col', dataType, op: 'IN', values: [], prompt: { label: 'Year', multi: false, control: 'text', validation } }) as unknown as ReportFilter;
+const queryPanel = (more: boolean, count = 1) => (
+  <>
+    <CantWriteQueries />
+    <ApprovedSourceSelect label="Connection" what="connections" value="Old" onChange={() => {}} approved={[]} />
+    <QueryPanel language="SQL" text="SELECT 1" onChange={() => {}} parameters={[{ name: 'region', insert: '${region}' }]} onRun={() => {}} running={false} canRun
+      result={{ columns: [{ name: 'A' }], rows: Array.from({ length: count }, () => ['1']), more }} />
+  </>
+);
+
+describe('report editor texts in the user’s language (CWBA-54)', () => {
+  it('has every text in every language, with the same placeholders, marked as not reviewed', () => {
+    expect(Object.keys(reportEditorTexts.others).sort()).toEqual(['de', 'es', 'fr', 'zh-CN']);
+    for (const [language, other] of Object.entries(reportEditorTexts.others)) {
+      expect(missingTexts(reportEditorTexts.en, other), language).toEqual([]);
+      expect(placeholderMismatches(reportEditorTexts.en, other), language).toEqual([]);
+    }
+    expect(Object.keys(editorFiles)).toHaveLength(4);
+    for (const [file, m] of Object.entries(editorFiles)) expect(m.reviewed, file).toBe(false);
+    for (const [file, text] of Object.entries(editorHeaders)) {
+      expect(text.split('\n')[0], file).toBe('// Machine translation, 2026-12-22. Not reviewed (CWBA-54).');
+      expect(text.trimEnd().split('\n').pop(), file).toBe('export const reviewed = false;');
+    }
+  });
+
+  it('keeps English exactly as before', () => {
+    expect(rulesSummary(twoRules)).toBe('2 rules: below 0.28, top 3%');
+    expect(rulesSummary([between, newRule('scale')])).toBe('2 rules: between 1 and 5, color scale');
+    expect(rulesSummary([{ id: 'd', kind: 'bar' }])).toBe('1 rule: data bar');
+    expect(ruleProblem({ id: 'x', kind: 'rank', rank: { dir: 'top', n: 0, percent: false } })).toBe('Enter a whole number, at least 1.');
+    expect(CONTROL_LABEL.textarea).toBe('Multi-line text');
+    expect(Object.keys(CONTROL_LABEL)).toEqual(['dropdown', 'list', 'radio', 'buttons', 'checkbox', 'text', 'textarea', 'date', 'datetime']);
+    expect(controlOptions([], '')[0].label).toBe('Automatic');
+    expect(PRESETS.number[3]).toEqual({ label: 'Negative in brackets', pattern: '#,##0;(#,##0)' });
+    expect(PRESETS.date.map((p) => p.label)).toContain('Day month year');
+    expect(validatePrompt(prompt({ min: '2000', max: '2030' }), ['1999'])).toBe("Year: '1999' must be between 2000 and 2030");
+    expect(validatePrompt(prompt({ max: '2030' }), ['2031'])).toBe("Year: '2031' must be at most 2030");
+    expect(validatePrompt(prompt({ required: true }), [''])).toBe('Year: a value is required');
+    expect(validatePrompt(prompt({}, 'NUMERIC'), ['x'])).toBe("Year: 'x' is not a number");
+    expect(validatePrompt(prompt({ pattern: '(' }), ['x'])).toBe('Year: the validation pattern is not valid');
+    expect(reportEditorTexts('format.messageHelp', { examples: '$(FIELD)' })).toBe('Text with fields: $(FIELD)');
+  });
+
+  it('the query panel in English', async () => {
+    await act(async () => root.render(queryPanel(true)));
+    expect(host.textContent).toContain(' Writing report queries needs the Write Report Queries permission; ask an administrator. Queries are shown read-only.');
+    expect(host.textContent).toContain('Old (not approved)');
+    expect(host.textContent).toContain('No connections are approved for reports; an administrator approves them.');
+    expect(host.textContent).toContain('Insert a parameter:');
+    expect(host.textContent).toContain('Run query');
+    expect(host.textContent).toContain('1 row shown; the query returns more.');
+    await act(async () => root.render(queryPanel(false, 1234)));
+    expect(host.textContent).toContain('1234 rows.');
+    expect(labels()).toContain('Query rows');
+  });
+
+  it('follows the language without changing ids, patterns or values', () => {
+    resetLanguage('de');
+    expect(CONTROL_LABEL.dropdown).toBe('Dropdown-Liste');
+    expect(Object.keys(CONTROL_LABEL)).toEqual(Object.keys(reportEditorTexts.en.controls));
+    expect(PRESETS.number[0]).toEqual({ label: 'Ganze Zahl', pattern: '#,##0' });
+    expect(rulesSummary(twoRules)).toBe('2 Regeln: unter 0.28, obere 3 %');
+    expect(rulesSummary([between])).toBe('1 Regel: zwischen 1 und 5');
+    expect(validatePrompt(prompt({ required: true, message: 'Bitte ein Jahr' }), [''])).toBe('Year: Bitte ein Jahr');
+    resetLanguage('fr');
+    expect(validatePrompt(prompt({ max: '2030' }), ['2031'])).toBe('Year : « 2031 » doit être au plus 2030');
+    resetLanguage('es');
+    expect(ruleProblem({ id: 'x', kind: 'value', op: 'LT', values: [] })).toBe('Introduzca un número.');
+    resetLanguage('zh-CN');
+    expect(rulesSummary(twoRules)).toBe('2 条规则：低于 0.28，前 3%');
+    expect(PRESETS.date[0].pattern).toBe('yyyy-MM-dd');
+  });
+
+  it('shows the pseudo-locale', () => {
+    resetLanguage('qps');
+    expect(CONTROL_LABEL.list).toBe(pseudo('List'));
+    expect(rulesSummary([newRule('icons')])).toBe(format(pseudo(editorsEn.rules.summary.count), { count: 1, n: '1', list: pseudo('arrows') }));
+    expect(rulesSummary([newRule('icons')])).toContain(pseudo('arrows'));
+    expect(PRESETS.message[0].label).toBe(pseudo('A field'));
+  });
+
+  it('the query panel in German and Chinese', async () => {
+    resetLanguage('de');
+    await act(async () => root.render(queryPanel(true, 2)));
+    for (const text of ['Berechtigung „Write Report Queries“', 'Old (nicht freigegeben)', 'Für Berichte sind keine Verbindungen freigegeben', 'Parameter einfügen:', 'Abfrage ausführen', '2 Zeilen angezeigt; die Abfrage liefert mehr.']) expect(host.textContent).toContain(text);
+    expect(labels()).toContain('Abfragezeilen');
+    act(() => root.unmount());
+    root = createRoot(host);
+    resetLanguage('zh-CN');
+    await act(async () => root.render(queryPanel(false, 3)));
+    for (const text of ['“Write Report Queries”权限', 'Old（未批准）', '没有批准用于报表的连接', '插入参数：', '运行查询', '3 行。']) expect(host.textContent).toContain(text);
+    expect(labels()).toContain('查询行');
   });
 });
