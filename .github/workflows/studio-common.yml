@@ -139,6 +139,34 @@ jobs:
           | @helix/ui | pentaho-platform@$PLATFORM_REF |
           EOF
 
+      # CWBA-569: studio-common as a Helix library package (.hpk) for the Plugin Manager, next to the jar, with a CycloneDX
+      # bill of materials. It has no files of its own: each Studio plugin carries its copy, and this package records the
+      # version a server is meant to have. Kept with the build's files; nothing is published. Unsigned until the signing key
+      # service is set up (sign-hpk, decision A5): a server installs it only with allow-unsigned.
+      - name: Plugin package contents
+        id: hpk-parts
+        working-directory: pentaho-studio-common
+        run: |
+          set -euo pipefail
+          cp helix-plugin.json "$RUNNER_TEMP/helix-plugin.json"
+          echo "server=" >> "$GITHUB_OUTPUT"
+      - name: Bill of materials
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: pentaho-studio-common/java/target
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/bom.json
+          upload-artifact: false
+          dependency-snapshot: false
+      - name: Plugin package (.hpk)
+        id: hpk
+        uses: rmansoor/helix-plugin-core/.github/actions/build-hpk@009872db0b126a567a789e9b86fa83f09667df39
+        with:
+          manifest: ${{ runner.temp }}/helix-plugin.json
+          version: ${{ steps.version.outputs.version }}
+          server: ${{ steps.hpk-parts.outputs.server }}
+          sbom: ${{ runner.temp }}/bom.json
+          out: pentaho-studio-common/dist/out
       - uses: actions/upload-artifact@v4
         with:
           name: studio-common-${{ github.sha }}
