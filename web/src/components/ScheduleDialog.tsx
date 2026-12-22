@@ -8,6 +8,8 @@ import {
   createSchedule,
   scheduleProblem,
   studioJobParams,
+  toggleJobParams,
+  toggleShown,
   type AlertField,
   type AlertForm,
   type AlertOp,
@@ -15,6 +17,7 @@ import {
   type Repeat,
   type ScheduleForm,
   type ScheduleParamDef,
+  type ScheduleToggle,
 } from '../lib/schedule';
 import type { ParamValue, ScheduleFormat } from '../lib/types';
 import { Button, Field, Modal, Select, Spinner, Toggle, cx, inputCls, toast } from './ui';
@@ -54,6 +57,7 @@ export function ScheduleDialog({
   formats = [{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }],
   params = [],
   alertFields,
+  toggles = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -67,6 +71,8 @@ export function ScheduleDialog({
   params?: ScheduleParamDef[];
   /** Measures / numeric columns an alert may test; omitted when alerts are not available. */
   alertFields?: AlertField[];
+  /** Yes/no choices for this schedule, off at first (CWBA-500). */
+  toggles?: ScheduleToggle[];
 }) {
   const today = new Date();
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -84,12 +90,14 @@ export function ScheduleDialog({
   const [alert, setAlert] = useState<AlertForm>({ enabled: false, key: '', op: 'LT', value: '', scope: 'any' });
   // The empty-threshold message waits until the field has been visited (Create stays disabled meanwhile).
   const [valueTouched, setValueTouched] = useState(false);
+  const [on, setOn] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const paramKey = params.map((p) => p.name).join('|');
   useEffect(() => {
     if (!open) return;
     homeFolder().then((h) => setF((x) => ({ ...x, name: title, outputFolder: h })));
     setValueTouched(false);
+    setOn({});
     setValues(Object.fromEntries(params.map((p) => [p.name, p.values])));
     setAlert((a) => ({ ...a, key: a.key && alertFields?.some((x) => x.key === a.key) ? a.key : alertFields?.[0]?.key ?? '' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -109,7 +117,7 @@ export function ScheduleDialog({
     setBusy(true);
     try {
       const owner = await currentUser();
-      const extra = studioJobParams(params, values, alertFields ? alert : null, alertFields ?? []);
+      const extra = [...studioJobParams(params, values, alertFields ? alert : null, alertFields ?? []), ...toggleJobParams(toggles, on, format)];
       const body = buildScheduleRequest(f, path, owner, `${f.name}.${ext}`, extra);
       await createSchedule(body);
       toast(
@@ -162,6 +170,12 @@ export function ScheduleDialog({
         <Field label="Save output to folder"><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
         {format && onFormat && <Field label="Format"><Select value={format} onChange={onFormat} options={formats} /></Field>}
       </div>
+      {toggles.filter((t) => toggleShown(t, format)).map((t) => (
+        <div key={t.param} className="mb-3">
+          <Toggle checked={!!on[t.param]} onChange={(v) => setOn((x) => ({ ...x, [t.param]: v }))} label={t.label} />
+          {t.hint && <p className="mt-1 text-xs text-ink-soft">{t.hint}</p>}
+        </div>
+      ))}
 
       {params.length > 0 && (
         <section className="mb-3 rounded-lg border border-line p-3" aria-label="Parameters">

@@ -6,7 +6,7 @@ import type { PivotColumn, PivotHeaderCell, PivotModel, PivotRow } from './pivot
  * What a pivot's table shows: its heading rows and each cell's text and colors. PivotTable draws it, and the server's
  * PDF draws the same (CWBA-449; PivotBuilder.java is the Java copy, checked against pivot-golden.json).
  */
-const isTotal = (c: PivotColumn) => c.key.startsWith('coltotal-');
+export const isTotal = (c: PivotColumn) => c.key.startsWith('coltotal-');
 
 /** Whether the headings end in a row with the measures' names. */
 export const showsMeasures = (model: PivotModel) => new Set(model.columns.map((c) => c.measureIndex)).size > 1 || model.columnLevels.length === 0;
@@ -74,6 +74,7 @@ export function pivotLayout(model: PivotModel, emptyText: string) {
     heads: headerSpans(model).map((row) => row.map(({ caption, span }) => ({ caption, span }))),
     ...(showsMeasures(model) ? { measures: model.columns.map(measureHeading) } : {}),
     names: model.columns.map(columnName),
+    totalColumns: model.columns.flatMap((c, i) => (isTotal(c) ? [i] : [])),
     rows: model.rows.map((row, r) => ({
       kind: row.kind,
       labels: row.headers.map((h) => h.caption),

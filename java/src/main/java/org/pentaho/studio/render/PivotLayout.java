@@ -22,6 +22,8 @@ public class PivotLayout {
   public List<String> measures;
   /** Each column's whole name ("2004 / Sales"), for a CSV's one heading row. */
   public List<String> names = new ArrayList<>();
+  /** The columns that hold totals, by index (CWBA-500); null in a layout made before them, which has none or can't tell. */
+  public List<Integer> totalColumns;
   public List<Row> rows = new ArrayList<>();
 
   @JsonIgnoreProperties( ignoreUnknown = true )

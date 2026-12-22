@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,6 +81,13 @@ class PivotPdfTest {
         ByteArrayOutputStream csv = new ByteArrayOutputStream();
         TableRenderer.csv( t, csv );
         assertEquals( c.path( "csv" ).asText(), csv.toString( StandardCharsets.UTF_8 ).replace( "﻿", "" ).stripTrailing() );
+        // CWBA-500: the same analysis as data rows only, as the screen's "CSV (plain rows)" writes it
+        ByteArrayOutputStream plain = new ByteArrayOutputStream();
+        TableRenderer.plainCsv( t, plain );
+        String rows = plain.toString( StandardCharsets.UTF_8 ).replace( "﻿", "" ).stripTrailing();
+        assertEquals( c.path( "plainCsv" ).asText(), rows );
+        assertFalse( rows.contains( "Grand " ) || rows.contains( " total" ), rows );
+        assertTrue( rows.lines().count() <= csv.toString( StandardCharsets.UTF_8 ).lines().count() );
       } ) );
     }
     return tests;

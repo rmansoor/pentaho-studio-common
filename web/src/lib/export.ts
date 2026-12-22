@@ -1,6 +1,6 @@
 import { formatNumber } from './format';
 import type { PivotModel } from './pivot';
-import { columnName } from './pivotLayout';
+import { columnName, isTotal } from './pivotLayout';
 
 /** Triggers a browser download of text content. */
 export function download(name: string, content: string | Blob, type = 'text/plain') {
@@ -41,6 +41,19 @@ export function pivotToCsv(model: PivotModel): string {
     ...model.columns.map(columnName),
   ];
   const rows = model.rows.map((r) => [...r.headers.map((h) => h.caption), ...r.values.map((v) => (v === null ? '' : v))]);
+  return toCsv(header, rows);
+}
+
+/**
+ * The headings and the data rows only: no subtotals, grand totals or total columns (CWBA-500), for loading into
+ * another program. TableRenderer.plainCsv writes the same for a schedule.
+ */
+export function pivotToPlainCsv(model: PivotModel): string {
+  const keep = model.columns.map((c) => !isTotal(c));
+  const header = [...model.rowLevels.map((l) => l.caption), ...model.columns.filter((_, i) => keep[i]).map(columnName)];
+  const rows = model.rows
+    .filter((r) => r.kind === 'data')
+    .map((r) => [...r.headers.map((h) => h.caption), ...r.values.filter((_, i) => keep[i]).map((v) => (v === null ? '' : v))]);
   return toCsv(header, rows);
 }
 
