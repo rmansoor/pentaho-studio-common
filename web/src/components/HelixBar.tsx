@@ -1,13 +1,17 @@
 import { House, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONTEXT } from '../lib/api';
-import { languageOf, type Language } from '../lib/i18n';
+import { languageOf, pseudo, PSEUDO, type Language } from '../lib/i18n';
 import { commonTexts } from '../i18n/common';
 
 type BarTexts = { label: string; home: string; open: string };
 /** The bar's texts in a language, English when it has none. */
-const textsIn = (language: Language): BarTexts =>
-  ((commonTexts.others[language]?.helixBar ?? commonTexts.en.helixBar) as BarTexts);
+const textsIn = (language: Language): BarTexts => {
+  const en = commonTexts.en.helixBar as BarTexts;
+  // the pseudo-locale (CWBA-54): English made longer and accented, as every other shared text
+  if (language === PSEUDO) return { label: pseudo(en.label), home: pseudo(en.home), open: pseudo(en.open) };
+  return (commonTexts.others[language]?.helixBar ?? en) as BarTexts;
+};
 
 /** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
 export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = window.location, pageTitle = document.title) {
@@ -33,7 +37,7 @@ function Bar() {
     fetch(`${CONTEXT}/api/system/locale`, { credentials: 'same-origin' })
       .then(async (r) => (r.ok ? (await r.text()).trim() : ''))
       .then((locale) => {
-        if (on && /^[a-z]{2}([_-]\w+)*$/i.test(locale)) setLanguage(languageOf(locale));
+        if (on && /^[a-z]{2,3}([_-]\w+)*$/i.test(locale)) setLanguage(languageOf(locale));
       })
       .catch(() => {});
     return () => {
