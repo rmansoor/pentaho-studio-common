@@ -126,7 +126,7 @@ export function FieldList({
         {groups.map((g) => (
           <div key={g.key} className="mb-1">
             <button
-              className="flex w-full items-center gap-1 rounded px-1 py-1 text-xs font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
+              className="flex min-h-7 w-full items-center gap-1 rounded px-1 py-1 text-xs font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
               onClick={() => setClosed((c) => ({ ...c, [g.key]: !c[g.key] }))}
             >
               {closed[g.key] && !q ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -194,12 +194,12 @@ function Chip({
           items={menu}
           align="end"
           trigger={
-            <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={t('layout.options', { label })}>
+            <button className="inline-grid size-6 shrink-0 place-items-center rounded text-ink-soft hover:bg-black/5" aria-label={t('layout.options', { label })}>
               <ChevronDown size={14} />
             </button>
           }
         />
-        <button className="rounded p-0.5 text-ink-soft hover:bg-black/5" aria-label={t('layout.remove', { label })} onClick={onRemove}>
+        <button className="inline-grid size-6 shrink-0 place-items-center rounded text-ink-soft hover:bg-black/5" aria-label={t('layout.remove', { label })} onClick={onRemove}>
           <X size={13} />
         </button>
       </div>
