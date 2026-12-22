@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { environment: 'jsdom' } });
+// CSS is emptied in tests unless included: contrast.test.ts reads index.css and the Helix theme as text (CWBA-748).
+export default defineConfig({ test: { environment: 'jsdom', css: { include: [/(index|theme)\.css/] } } });
