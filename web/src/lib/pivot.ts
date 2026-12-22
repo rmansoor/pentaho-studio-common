@@ -1,6 +1,7 @@
 import { inferFormat } from './format';
 import { measureName, splitUniqueName } from './mdx';
 import { defaultTotals, hasCubeTotal, isAdditive, isPositional, memberKey, rowKey, subtotalLevels, totalsLookup, type TotalRows, type TotalsQuery } from './totals';
+import { analysisTexts as tr } from '../i18n/analysis';
 import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, NumberFormat, OlapMember, TotalType } from './types';
 
 export interface PivotHeaderCell {
@@ -79,7 +80,9 @@ function aggregate(vals: (number | null)[], t: TotalType): number | null {
   }
 }
 
-export const TOTAL_LABEL: Record<TotalType, string> = { AGG: 'Total', SUM: 'Sum', AVG: 'Average', MIN: 'Min', MAX: 'Max' };
+/** Names of the total kinds, in the user's language (CWBA-54); the keys stay the same. */
+export const TOTAL_LABEL: Record<TotalType, string> = {} as Record<TotalType, string>;
+for (const k of ['AGG', 'SUM', 'AVG', 'MIN', 'MAX'] as const) Object.defineProperty(TOTAL_LABEL, k, { enumerable: true, get: () => tr(`totalType.${k}`) });
 
 /** The cube's totals for a pivot (CWBA-406): the queries {@link totalsQueries} made and what came back, in that order. */
 export interface PivotTotals {
@@ -192,7 +195,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
           kind: 'subtotal',
           depth: g.idx,
           headers: spec.rows.map((lf, i) => ({
-            caption: i < g.idx ? ref.headers[i].caption : i === g.idx ? `${ref.headers[i].caption} total` : '',
+            caption: i < g.idx ? ref.headers[i].caption : i === g.idx ? tr('pivot.subtotal', { caption: ref.headers[i].caption }) : '',
             level: lf,
           })),
           values: vals,
@@ -235,7 +238,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
         key: `total-${t}`,
         kind: 'total',
         totalType: t,
-        headers: spec.rows.map((lf, i) => ({ caption: i === 0 ? (t === 'AGG' ? 'Grand total' : `Grand ${TOTAL_LABEL[t].toLowerCase()}`) : '', level: lf })),
+        headers: spec.rows.map((lf, i) => ({ caption: i === 0 ? tr(`pivot.grand.${t}`) : '', level: lf })),
         values: vals,
         formatted: vals.map(() => null),
       };
@@ -251,7 +254,7 @@ export function buildPivot(spec: AnalysisSpec, cs: CellSetJson, depthOf: (l: str
       .filter(({ m }) => defaultTotals(m).length > 0)
       .map(({ m, i }) => ({
         key: `coltotal-${m.id}`,
-        path: spec.columns.map((_, k) => ({ caption: k === 0 ? 'Total' : '' })),
+        path: spec.columns.map((_, k) => ({ caption: k === 0 ? tr('pivot.total') : '' })),
         measure: m,
         measureIndex: i,
         format: columns.find((c) => c.measureIndex === i)?.format,

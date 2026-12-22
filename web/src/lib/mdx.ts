@@ -1,3 +1,4 @@
+import { analysisTexts as tx } from '../i18n/analysis';
 import type { AnalysisSpec, CubeMeta, LevelField, MeasureField, OlapFilter, ParamValue } from './types';
 
 /**
@@ -111,7 +112,7 @@ export function paramSet(level: string, hierarchy: string, values: ParamValue[])
  */
 function filterMemberSet(f: Extract<OlapFilter, { kind: 'members' }>): string {
   if (!f.param) return memberSet(f.members);
-  if (!/^[\w-]+$/.test(f.param)) throw new Error(`Invalid parameter name ${f.param}`);
+  if (!/^[\w-]+$/.test(f.param)) throw new Error(tx('build.badParameter', { name: f.param }));
   return `/*@p:${f.param}*/${paramSet(f.level, f.hierarchy, f.members)}/*@/p*/`;
 }
 
@@ -198,7 +199,7 @@ function measureCondition(measure: string, op: string, values: number[]): string
 
 function num(v: number | undefined): string {
   const n = Number(v);
-  if (!Number.isFinite(n)) throw new Error('Filter value must be a number');
+  if (!Number.isFinite(n)) throw new Error(tx('build.notNumber'));
   return String(n);
 }
 
@@ -231,7 +232,7 @@ function derivedExpression(m: MeasureField, rowGroups: AxisHierarchy[]): string 
   const hasRows = rowGroups.length > 0;
   switch (m.kind) {
     case 'calc':
-      if (!m.expression?.trim()) throw new Error(`Calculated measure "${m.caption}" has no formula`);
+      if (!m.expression?.trim()) throw new Error(tx('build.noFormula', { name: m.caption }));
       // what-if values not filled in by a dashboard take their fallback
       return withScenarioRefs(m.expression, (_, fallback) => mdxNumber(fallback));
     case 'pctOf':
@@ -246,7 +247,7 @@ function derivedExpression(m: MeasureField, rowGroups: AxisHierarchy[]): string 
         : '1';
     case 'trend': {
       const t = m.trend;
-      if (!t) throw new Error(`Trend measure "${m.caption}" is not configured`);
+      if (!t) throw new Error(tx('build.trendNotSet', { name: m.caption }));
       const H = t.hierarchy;
       const n = Math.max(1, Math.floor(t.periods || 1));
       const prev = `(${base}, ${H}.CurrentMember.Lag(${n}))`;
@@ -525,7 +526,7 @@ export interface MdxBuild {
  * hierarchy the report doesn't use (see filterSets). `totalsOf`: the rows this query totals.
  */
 export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: string) => number, cube?: CubeMeta, totalsOf?: LevelField[]): MdxBuild {
-  if (spec.measures.length === 0) throw new Error('Add at least one measure');
+  if (spec.measures.length === 0) throw new Error(tx('build.noMeasure'));
   const rowGroups = groupByHierarchy(spec.rows, depthOf);
   const colGroups = groupByHierarchy(spec.columns, depthOf);
   const sets = filterSets(spec, depthOf, cube, totalsOf);

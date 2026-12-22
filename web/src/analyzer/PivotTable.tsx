@@ -5,6 +5,7 @@ import { isTotalColumn } from '../lib/details';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import { cellStyle, cellText, headerSpans, labelSpans, measureHeading, showsMeasures } from '../lib/pivotLayout';
 import type { LevelField, MeasureField } from '../lib/types';
+import { analysisTexts as t } from '../i18n/analysis';
 
 export interface PivotHandlers {
   onMemberMenu?: (cell: PivotHeaderCell, e: MouseEvent) => void;
@@ -92,7 +93,7 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
       <tbody>
         {model.rows.map((row, r) => (
           <tr key={row.key + r} className={row.kind}>
-            {row.headers.length === 0 && <th className="rowhead">{row.kind === 'total' ? 'Total' : ''}</th>}
+            {row.headers.length === 0 && <th className="rowhead">{row.kind === 'total' ? t('view.total') : ''}</th>}
             {row.headers.map((cell, k) =>
               rowSpan[r][k] === 0 ? null : (
                 <th

@@ -1,6 +1,7 @@
 import { CONTEXT, pluginApi, send } from './api';
 import type { FileKind, ParamValue, ScheduleFormat } from './types';
 import { commonTexts as t } from '../i18n/common';
+import { sharedTexts } from '../i18n/shared';
 
 /**
  * Scheduler plugin REST (v1): POST {ctx}/plugin/scheduler-plugin/api/scheduler/job.
@@ -173,7 +174,7 @@ export async function createSchedule(body: unknown): Promise<string> {
     headers: { 'Content-Type': 'application/json', Accept: 'text/plain' },
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(text && !text.startsWith('<') ? text : `Scheduling failed (${res.status})`);
+  if (!res.ok) throw new Error(text && !text.startsWith('<') ? text : sharedTexts('schedule.failed', { status: String(res.status) }));
   return text; // job id
 }
 
@@ -193,7 +194,7 @@ export async function serverExport(format: 'pdf' | 'csv', file: { kind: FileKind
     } catch {
       /* text */
     }
-    throw new Error(msg || `Export failed (${res.status})`);
+    throw new Error(msg || sharedTexts('schedule.exportFailed', { status: String(res.status) }));
   }
   const blob = await res.blob();
   const a = document.createElement('a');
