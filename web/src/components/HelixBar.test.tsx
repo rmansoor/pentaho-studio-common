@@ -1,3 +1,4 @@
+import { pseudo } from '../lib/i18n';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,11 @@ describe('the way back to the console (CWBA-387)', () => {
     expect(await show()).toEqual([]);
     expect(host.innerHTML).toBe('');
     expect(locale).not.toHaveBeenCalled();
+  });
+
+  it('shows the pseudo-locale like every other shared text (CWBA-54)', async () => {
+    locale.mockResolvedValue(new Response('qps_PLOC'));
+    expect((await show()).map((l) => l.text)).toEqual([pseudo('Home'), pseudo('Open in console')]);
   });
 
   it("speaks the user's language on the server", async () => {
