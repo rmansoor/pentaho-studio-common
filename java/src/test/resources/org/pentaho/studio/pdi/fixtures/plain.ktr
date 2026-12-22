@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info><name>plain</name></info>
+  <step>
+    <name>Orders</name>
+    <type>TableInput</type>
+  </step>
+  <step>
+    <name>Keep columns</name>
+    <type>SelectValues</type>
+  </step>
+  <step>
+    <name>Group</name>
+    <type>GroupBy</type>
+  </step>
+</transformation>

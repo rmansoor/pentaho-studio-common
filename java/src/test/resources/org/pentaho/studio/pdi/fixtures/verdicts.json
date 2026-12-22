@@ -1,0 +1,12 @@
+{
+  "about": "CWBA-695: what TransformationPolicy says of each .ktr here. Data-access and Studio Reporting check that they reach the same verdict on the same files. A list is the code steps found (empty: none); \"unreadable\" is refused as a file that couldn't be read.",
+  "verdicts": {
+    "plain.ktr": [],
+    "code-steps.ktr": ["Run a command (ExecProcess)", "Tidy (ScriptValueMod)"],
+    "spaced-types.ktr": ["Java (UserDefinedJavaClass)", "Sub (TransExecutor)"],
+    "xinclude.ktr": [],
+    "external-entity.ktr": "unreadable",
+    "billion-laughs.ktr": "unreadable",
+    "malformed.ktr": "unreadable"
+  }
+}

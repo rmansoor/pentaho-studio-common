@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <step>
+    <name>Orders</name>
+    <type>TableInput</type>
+  </step>
+  <step>
+    <name>Run a command</name>
+    <type>ExecProcess</type>
+  </step>
+  <step>
+    <name>Tidy</name>
+    <type>ScriptValueMod</type>
+  </step>
+  <step>
+    <name>Out</name>
+    <type>TextFileOutput</type>
+  </step>
+</transformation>
