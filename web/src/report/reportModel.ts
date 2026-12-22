@@ -20,7 +20,7 @@ export const isCalc = (c: ReportColumn) => !!c.calc;
 
 /**
  * The total a new column gets (CWBA-511): sums and counts add up, a minimum keeps the least, a maximum the most.
- * Averages and distinct counts get none: no figure made from the report's rows is right for them.
+ * Averages and distinct counts get the database's own figure over the group's rows (CWBA-522, see {@link exactTotal}).
  */
 export function defaultSummary(c: MetaColumn): SummaryType {
   if (!isNumeric(c.dataType)) return 'NONE';
@@ -32,10 +32,25 @@ export function defaultSummary(c: MetaColumn): SummaryType {
       return 'MINIMUM';
     case 'MAXIMUM':
       return 'MAXIMUM';
+    case 'AVERAGE':
+      return 'AVERAGE';
+    case 'COUNT_DISTINCT':
+      return 'COUNT_DISTINCT';
     default:
       return 'NONE';
   }
 }
+
+/** Aggregations whose totals no figure made from the report's rows gets right: the database works them out (CWBA-522). */
+export const EXACT_TOTAL_AGGREGATIONS = ['AVERAGE', 'COUNT_DISTINCT'];
+
+/**
+ * Whether a column's subtotals and grand total are the database's own figure (CWBA-522): an average or a distinct
+ * count whose summary is the same aggregation, worked out over all the rows each group covers (the health score's
+ * average over three segments is 53.4, not 56.5 nor 169.4). They come from {@link totalsQueries}.
+ */
+export const exactTotal = (c: Pick<ReportColumn, 'aggregation' | 'summary' | 'calc'>): boolean =>
+  !c.calc && EXACT_TOTAL_AGGREGATIONS.includes(c.aggregation) && c.summary === c.aggregation;
 
 /**
  * Whether a total of this kind is right for values of this aggregation (CWBA-511). Adding up or averaging averages,
@@ -43,6 +58,7 @@ export function defaultSummary(c: MetaColumn): SummaryType {
  * isn't the sum of their averages, nor their average. The least, the most and how many rows stay true of any values.
  */
 export function summaryAllowed(aggregation: string, summary: SummaryType): boolean {
+  if (summary === aggregation && EXACT_TOTAL_AGGREGATIONS.includes(aggregation)) return true; // CWBA-522
   if (summary !== 'SUM' && summary !== 'AVERAGE') return true;
   return aggregation === 'NONE' || aggregation === 'SUM' || aggregation === 'COUNT' || !aggregation;
 }
@@ -131,6 +147,59 @@ export function reportExec(spec: ReportSpec, bindings: ColumnBinding[] = []) {
   return { query: { ...base, filters }, params };
 }
 
+/** At most this many groups at one level get an exact total; with more, the totals stay empty (CWBA-522). */
+export const TOTALS_GROUP_LIMIT = 5000;
+
+/** One level's exact totals (CWBA-522): `depth` is the group level whose footers they fill, -1 for the grand total. */
+export interface TotalsQuery {
+  depth: number;
+  body: ReturnType<typeof queryBody>;
+}
+export interface ReportTotals {
+  depth: number;
+  result: MetaQueryResult;
+}
+
+const totalKey = (column: string, aggregation: string) => `${column}|${aggregation}`;
+
+/** The columns with exact totals, once each, as the totals queries select them after their group columns. */
+function exactColumns(spec: ReportSpec): { column: string; aggregation: string }[] {
+  const seen = new Set<string>();
+  return spec.columns.filter(exactTotal).flatMap((c) => {
+    const k = totalKey(c.column, c.aggregation);
+    if (seen.has(k)) return [];
+    seen.add(k);
+    return [{ column: c.column, aggregation: c.aggregation }];
+  });
+}
+
+/**
+ * The queries for exact totals (CWBA-522): for each group level with a footer, the report's query grouped by that
+ * level and the ones outside it, selecting only the columns with {@link exactTotal}; and one with no groups for the
+ * grand total. Each runs with the report's filters and prompt values, so it covers the same rows. None for a source
+ * query (its columns aren't aggregated), a crosstab, or a report with a filter on an aggregated value, whose rows a
+ * coarser grouping would choose differently.
+ */
+export function totalsQueries(spec: ReportSpec, promptValues?: Record<string, string[]>): TotalsQuery[] {
+  const exact = exactColumns(spec);
+  if (!exact.length || spec.source || (spec.options.layout === 'crosstab' && spec.crosstab)) return [];
+  if (spec.filters.some((f) => f.aggregation && f.aggregation !== 'NONE')) return [];
+  const base = queryBody(spec, promptValues);
+  const level = (depth: number): TotalsQuery => ({
+    depth,
+    body: {
+      ...base,
+      distinct: false,
+      limit: TOTALS_GROUP_LIMIT,
+      columns: [...spec.groups.slice(0, depth + 1).map((g) => ({ column: g.column, aggregation: 'NONE' })), ...exact],
+      sorts: [],
+    },
+  });
+  const out = spec.groups.flatMap((g, d) => (g.showSummary ? [level(d)] : []));
+  if (spec.options.showGrandTotal) out.push(level(-1));
+  return out;
+}
+
 export type Cell = string | number | boolean | null;
 export interface ReportLine {
   kind: 'group-head' | 'data' | 'group-foot' | 'grand';
@@ -199,9 +268,30 @@ export function displaySpec(spec: ReportSpec): ReportSpec {
 /** A group footer's label: the group's footerLabel with {value}, else "<value> total". */
 export const footerText = (g: ReportGroup | undefined, value: string) => (g?.footerLabel?.trim() || '{value} total').split('{value}').join(value);
 
-/** Turns the flat result into group headers, data rows, group footers and a grand total. */
-export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: CalcResult | null): ReportLine[] {
+const groupKey = (v: unknown) => (v === null ? '(empty)' : String(v));
+
+/**
+ * Turns the flat result into group headers, data rows, group footers and a grand total. `totals` holds the results of
+ * {@link totalsQueries}, for the columns with {@link exactTotal}; without them those totals stay empty.
+ */
+export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: CalcResult | null, totals?: ReportTotals[] | null): ReportLine[] {
   const g = spec.groups.length;
+  const exact = exactColumns(spec).map((c) => totalKey(c.column, c.aggregation));
+  // exact totals by level and group path (CWBA-522); none while they load, when cut short, or for a cut-short report
+  const byLevel = new Map<number, Map<string, Cell[]>>();
+  for (const t of res.truncated ? [] : totals ?? []) {
+    if (t.result.truncated) continue;
+    const m = new Map<string, Cell[]>();
+    for (const row of t.result.rows) m.set(row.slice(0, t.depth + 1).map(groupKey).join('\u0000'), row.slice(t.depth + 1) as Cell[]);
+    byLevel.set(t.depth, m);
+  }
+  const exactValue = (depth: number, path: string[], c: ReportColumn): Cell => {
+    const row = byLevel.get(depth)?.get(path.join('\u0000'));
+    const i = exact.indexOf(totalKey(c.column, c.aggregation));
+    return row && i >= 0 ? (row[i] ?? null) : null;
+  };
+  const footValue = (c: ReportColumn, values: Cell[], depth: number, path: string[]): Cell =>
+    exactTotal(c) ? exactValue(depth, path, c) : summarize(values, shownSummary(c));
   const src = columnSources(spec);
   const calcIdx = spec.columns.map((c) => (calc && isCalc(c) ? calc.columns.indexOf(c.column) : -1));
   const valuesOf = (row: MetaQueryResult['rows'][number], ri: number): Cell[] =>
@@ -215,13 +305,14 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
       const depth = open.length;
       const rows = dataSince(grp.start);
       if (spec.groups[depth]?.showSummary && spec.columns.some((c) => shownSummary(c) !== 'NONE' || c.sparkline)) {
-        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => summarize(rows.map((r) => r.values[i]), shownSummary(c))) });
+        const path = [...open.map((o) => o.key), grp.key];
+        out.push({ kind: 'group-foot', depth, label: footerText(spec.groups[depth], grp.key), values: spec.columns.map((c, i) => footValue(c, rows.map((r) => r.values[i]), depth, path)) });
       }
     }
   };
   let n = 0;
   res.rows.forEach((row, ri) => {
-    const keys = row.slice(0, g).map((v) => (v === null ? '(empty)' : String(v)));
+    const keys = row.slice(0, g).map(groupKey);
     let level = 0;
     while (level < open.length && open[level].key === keys[level]) level++;
     closeTo(level);
@@ -235,7 +326,7 @@ export function layoutReport(spec: ReportSpec, res: MetaQueryResult, calc?: Calc
   closeTo(0);
   if (spec.options.showGrandTotal && spec.columns.some((c) => shownSummary(c) !== 'NONE' || c.sparkline) && res.rows.length) {
     const data = out.filter((l) => l.kind === 'data');
-    out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => summarize(data.map((r) => r.values[i]), shownSummary(c))) });
+    out.push({ kind: 'grand', depth: 0, label: 'Grand total', values: spec.columns.map((c, i) => footValue(c, data.map((r) => r.values[i]), -1, [])) });
   }
   return out;
 }
