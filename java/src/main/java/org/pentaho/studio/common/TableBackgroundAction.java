@@ -46,6 +46,7 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
   private String format;
   private JsonNode file;
   private boolean ok;
+  private String failureReason;
 
   /** Runs the document. */
   protected abstract TableData table( JsonNode file, StudioParams params ) throws Exception;
@@ -162,6 +163,7 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
     try {
       t = table( f, params );
     } catch ( Exception e ) {
+      failureReason = ForPeople.reasonIn( e );
       // the scheduler's own message only says that the action failed, so the reason is written here (CWBA-472)
       LOG.error( label() + ": '" + title + "' couldn't run: " + e.getMessage(), e instanceof SecurityException ? null : e );
       throw e;
@@ -218,6 +220,14 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
   /** For tests. */
   public Map<String, Object> varArgs() {
     return varArgs;
+  }
+
+  /**
+   * Why the run failed, in plain words for the schedule's owner, or {@code null} when there are none (CWBA-504). The
+   * scheduler finds this method by its name and shows the sentence on the console's Schedules page.
+   */
+  public String getFailureReason() {
+    return ok ? null : failureReason;
   }
 
   @Override
