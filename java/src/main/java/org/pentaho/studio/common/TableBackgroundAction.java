@@ -32,11 +32,14 @@ import java.util.Map;
  *   <li>{@code studioAlert}: JSON alert rule (see {@link AlertRule}). When the condition does not hold,
  *   nothing is delivered: no bytes are written (the scheduler deletes empty output files) and the email
  *   recipients are removed from the parameter map the scheduler's email step reads.</li>
+ *   <li>{@code csvPlainRows}: "true" writes a CSV with the headings and data rows only, no subtotals or totals
+ *   (CWBA-500). Schedules made before it have no such parameter and keep the table's shape.</li>
  * </ul>
  */
 public abstract class TableBackgroundAction implements IStreamingAction, IStreamProcessingAction, IVarArgsAction {
   private static final Log LOG = LogFactory.getLog( TableBackgroundAction.class );
   public static final String[] EMAIL_KEYS = { "_SCH_EMAIL_TO", "_SCH_EMAIL_CC", "_SCH_EMAIL_BCC" };
+  public static final String PLAIN_ROWS = "csvPlainRows";
   private InputStream in;
   private OutputStream out;
   private Map<String, Object> varArgs = new HashMap<>();
@@ -62,7 +65,11 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
   /** Writes {@code t} in {@code format}. Override to render some formats differently (e.g. through an engine). */
   protected void render( JsonNode file, TableData t, StudioParams params, String format, OutputStream out ) throws Exception {
     if ( "csv".equals( format ) ) {
-      TableRenderer.csv( t, out );
+      if ( plainRows() ) {
+        TableRenderer.plainCsv( t, out );
+      } else {
+        TableRenderer.csv( t, out );
+      }
       return;
     }
     if ( ChartImages.supports( t.view ) ) {
@@ -73,6 +80,17 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
       }
     }
     TableRenderer.pdf( t, out );
+  }
+
+  /** The schedule asked for a CSV of the data rows only. */
+  protected boolean plainRows() {
+    Object v = varArgs.get( PLAIN_ROWS );
+    if ( v instanceof String[] ) {
+      v = ( (String[]) v ).length > 0 ? ( (String[]) v )[ 0 ] : null;
+    } else if ( v instanceof java.util.List ) {
+      v = ( (java.util.List<?>) v ).isEmpty() ? null : ( (java.util.List<?>) v ).get( 0 );
+    }
+    return v != null && "true".equalsIgnoreCase( String.valueOf( v ).trim() );
   }
 
   @Override

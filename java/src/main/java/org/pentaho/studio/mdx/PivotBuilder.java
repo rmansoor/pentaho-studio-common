@@ -491,6 +491,12 @@ public final class PivotBuilder {
       parts.removeIf( String::isEmpty );
       out.names.add( String.join( " / ", parts ) );
     }
+    out.totalColumns = new ArrayList<>();
+    for ( int c = 0; c < columns.size(); c++ ) {
+      if ( columns.get( c ).total ) {
+        out.totalColumns.add( c );
+      }
+    }
     String empty = Json.text( spec.path( "options" ), "emptyCellText", "-" );
     Row above = null;
     for ( Row row : rows ) {

@@ -1,5 +1,5 @@
 import { CONTEXT, pluginApi, send } from './api';
-import type { FileKind, ParamValue } from './types';
+import type { FileKind, ParamValue, ScheduleFormat } from './types';
 
 /**
  * Scheduler plugin REST (v1): POST {ctx}/plugin/scheduler-plugin/api/scheduler/job.
@@ -23,6 +23,28 @@ export interface ScheduleForm {
 }
 
 const param = (name: string, value: string) => ({ name, type: 'string', stringValue: [value] });
+
+/**
+ * A yes/no choice a document's schedule dialog can add (CWBA-500), e.g. "Plain rows only" for an analysis's CSV.
+ * When it is on and shown, the schedule gets the job parameter {@code param} = "true"; the document's background
+ * action reads it. Existing schedules have no such parameter, so they keep what they did.
+ */
+export interface ScheduleToggle {
+  param: string;
+  label: string;
+  hint?: string;
+  /** Shown only for these formats; all formats when omitted. */
+  formats?: ScheduleFormat[];
+}
+
+/** The job parameters of the toggles that are on and shown for {@code format}. */
+export function toggleJobParams(toggles: ScheduleToggle[], on: Record<string, boolean>, format: ScheduleFormat | undefined) {
+  return toggles.filter((t) => on[t.param] && toggleShown(t, format)).map((t) => param(t.param, 'true'));
+}
+
+export function toggleShown(t: ScheduleToggle, format: ScheduleFormat | undefined) {
+  return !t.formats || (format !== undefined && t.formats.includes(format));
+}
 
 /** Where a schedule parameter's choices come from. */
 export type ParamSource =

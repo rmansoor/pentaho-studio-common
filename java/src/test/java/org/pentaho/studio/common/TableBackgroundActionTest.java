@@ -91,4 +91,40 @@ class TableBackgroundActionTest {
       assertEquals( once, runOn( job, "Rows may differ." ).get( "_SCH_EMAIL_MESSAGE" ) );
     }
   }
+
+  /** CWBA-500: the schedule's "Plain rows only" leaves the totals out; a schedule without it keeps them. */
+  @Test
+  void plainRowsOnlyWhenTheScheduleAsks() throws Exception {
+    assertEquals( "Line,Sales\r\nCars,1500.0\r\nTotal,1500.0\r\n", csvOf( Map.of( "outputFormat", "csv" ) ) );
+    assertEquals( "Line,Sales\r\nCars,1500\r\n", csvOf( Map.of( "outputFormat", "csv", TableBackgroundAction.PLAIN_ROWS, "true" ) ) );
+    assertEquals( "Line,Sales\r\nCars,1500\r\n",
+      csvOf( Map.of( "outputFormat", "csv", TableBackgroundAction.PLAIN_ROWS, new String[] { "true" } ) ) );
+    assertEquals( "Line,Sales\r\nCars,1500.0\r\nTotal,1500.0\r\n",
+      csvOf( Map.of( "outputFormat", "csv", TableBackgroundAction.PLAIN_ROWS, "false" ) ) );
+  }
+
+  private static String csvOf( Map<String, Object> args ) throws Exception {
+    TableBackgroundAction action = new TableBackgroundAction() {
+      @Override
+      protected TableData table( JsonNode file, StudioParams params ) {
+        TableData t = new TableData();
+        t.headers.addAll( List.of( "Line", "Sales" ) );
+        t.numeric.addAll( List.of( false, true ) );
+        t.addRow( TableData.RowKind.DATA, List.of( "Cars", "1,500" ), List.of( "Cars", 1500.0 ) );
+        t.addRow( TableData.RowKind.TOTAL, List.of( "Total", "1,500" ), List.of( "Total", 1500.0 ) );
+        return t;
+      }
+
+      @Override
+      protected String label() {
+        return "Test";
+      }
+    };
+    action.setVarArgs( new HashMap<>( args ) );
+    action.setInputStream( new ByteArrayInputStream( "{\"title\":\"T\"}".getBytes( StandardCharsets.UTF_8 ) ) );
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    action.setOutputStream( out );
+    action.execute();
+    return out.toString( StandardCharsets.UTF_8 ).replace( "\uFEFF", "" );
+  }
 }

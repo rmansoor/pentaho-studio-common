@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { depthLookup } from '../analyzer/useAnalysis';
-import { pivotToCsv } from './export';
+import { pivotToCsv, pivotToPlainCsv } from './export';
 import { buildPivot } from './pivot';
 import { pivotLayout } from './pivotLayout';
 import { totalsQueries } from './totals';
@@ -18,6 +18,8 @@ interface Case {
   totals?: { rows: string | number }[];
   layout?: unknown;
   csv?: string;
+  /** CWBA-500: the same table's data rows only. */
+  plainCsv?: string;
 }
 
 const { readFileSync, writeFileSync } = (await import(/* @vite-ignore */ 'node:fs' as string)) as Fs;
@@ -28,7 +30,7 @@ const browser = (c: Case) => {
   const depthOf = depthLookup(meta);
   const queries = totalsQueries(c.spec, meta, depthOf);
   const model = buildPivot(c.spec, c.results[0], depthOf, { meta, queries, results: c.results.slice(1) });
-  return { totals: queries.map(({ rows }) => ({ rows })), layout: JSON.parse(JSON.stringify(pivotLayout(model, c.spec.options.emptyCellText))) as unknown, csv: pivotToCsv(model) };
+  return { totals: queries.map(({ rows }) => ({ rows })), layout: JSON.parse(JSON.stringify(pivotLayout(model, c.spec.options.emptyCellText))) as unknown, csv: pivotToCsv(model), plainCsv: pivotToPlainCsv(model) };
 };
 
 if (node.env.UPDATE_GOLDEN) {
@@ -38,7 +40,17 @@ if (node.env.UPDATE_GOLDEN) {
 
 for (const c of golden.cases) {
   it(c.name, () => {
-    expect(browser(c)).toEqual({ totals: c.totals, layout: c.layout, csv: c.csv });
+    expect(browser(c)).toEqual({ totals: c.totals, layout: c.layout, csv: c.csv, plainCsv: c.plainCsv });
     if (c.totals!.length) expect(c.results).toHaveLength(c.totals!.length + 1);
   });
 }
+
+it('CWBA-500: plain rows leave out what the table adds up', () => {
+  const differs = golden.cases.filter((c) => c.plainCsv !== c.csv);
+  expect(differs.length).toBeGreaterThan(0);
+  for (const c of golden.cases) {
+    const lines = c.plainCsv!.split('\r\n');
+    expect(lines.length).toBeLessThanOrEqual(c.csv!.split('\r\n').length);
+    expect(lines.slice(1).some((l) => /^"?Grand /.test(l))).toBe(false);
+  }
+});

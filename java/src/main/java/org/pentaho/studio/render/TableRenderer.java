@@ -169,6 +169,53 @@ public final class TableRenderer {
     w.flush();
   }
 
+  /**
+   * The headings and the data rows only, without subtotals, grand totals or total columns (CWBA-500): for loading
+   * into another program. The same lines as the screen's "CSV (plain rows)" (pivotToPlainCsv in export.ts).
+   */
+  public static void plainCsv( TableData t, OutputStream out ) throws Exception {
+    Writer w = new OutputStreamWriter( out, StandardCharsets.UTF_8 );
+    w.write( '\uFEFF' ); // BOM so Excel detects UTF-8
+    PivotLayout p = t.pivot;
+    if ( p != null ) {
+      java.util.Set<Integer> totals = new java.util.HashSet<>( p.totalColumns == null ? List.of() : p.totalColumns );
+      List<Object> vals = new ArrayList<>( p.labels );
+      for ( int c = 0; c < p.names.size(); c++ ) {
+        if ( !totals.contains( c ) ) {
+          vals.add( p.names.get( c ) );
+        }
+      }
+      w.write( line( vals.toArray() ) );
+      for ( PivotLayout.Row r : p.rows ) {
+        if ( r.kind != null && !"data".equals( r.kind ) ) {
+          continue;
+        }
+        vals = new ArrayList<>( r.labels );
+        for ( int c = 0; c < r.cells.size(); c++ ) {
+          if ( !totals.contains( c ) ) {
+            PivotLayout.Cell cell = r.cells.get( c );
+            vals.add( cell.value == null ? null : CellFormats.plain( cell.value ) );
+          }
+        }
+        w.write( line( vals.toArray() ) );
+      }
+    } else {
+      w.write( line( t.headers.toArray() ) );
+      for ( TableData.Row r : t.rows ) {
+        if ( r.kind != TableData.RowKind.DATA ) {
+          continue;
+        }
+        Object[] vals = new Object[ r.cells.size() ];
+        for ( int i = 0; i < vals.length; i++ ) {
+          Object raw = i < r.raw.size() ? r.raw.get( i ) : null;
+          vals[ i ] = raw instanceof Number ? CellFormats.plain( ( (Number) raw ).doubleValue() ) : r.cells.get( i );
+        }
+        w.write( line( vals ) );
+      }
+    }
+    w.flush();
+  }
+
   /** The same lines as a CSV downloaded from the screen (pivotToCsv in export.ts). */
   private static void pivot( PivotLayout p, Writer w ) throws java.io.IOException {
     List<Object> vals = new ArrayList<>( p.labels );
