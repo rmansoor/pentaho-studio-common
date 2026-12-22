@@ -49,7 +49,7 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
     expect(currentLocale()).toBe('fr-FR');
   });
 
-  it('takes the language from the server once, and keeps the browser’s when the answer isn’t a locale', async () => {
+  it('takes the language from the server once, and keeps the current one when the answer isn’t a locale', async () => {
     const fetch = vi.fn(async () => new Response('de_CH'));
     vi.stubGlobal('fetch', fetch);
     resetLanguage('en');

@@ -4,8 +4,7 @@ import { CONTEXT } from './api';
  * CWBA-451: the Studio pages in the language the user chose in the Helix console.
  *
  * The language is the user's Pentaho locale (GET /api/system/locale), as in the console. A plugin awaits
- * loadLanguage() once before it renders; until then, and when the server can't be asked, the browser's language
- * is used.
+ * loadLanguage() once before it renders; until then, and when the server can't be asked, the texts are English.
  *
  * Texts are plain objects, English first, then one object per other language ({de: …}, later more), each with the
  * English one's shape: the compiler says when a text is missing, and missingTexts() lets a test say it too. A
@@ -57,11 +56,12 @@ export function setLanguage(next: string): Language {
   return language;
 }
 
-setLanguage(typeof navigator === 'undefined' ? 'en' : navigator.language || 'en');
+// English until a page calls loadLanguage(): a page that doesn't yet has no texts in other languages, and shouldn't
+// show its shared parts in one
 
 let loading: Promise<Language> | null = null;
 
-/** Reads the user's language from the server, once; keeps the browser's when that fails. */
+/** Reads the user's language from the server, once; keeps the current one (English at first) when that fails. */
 export function loadLanguage(): Promise<Language> {
   loading ??= fetch(`${CONTEXT}/api/system/locale`, { credentials: 'same-origin' })
     .then(async (r) => (r.ok ? (await r.text()).trim() : ''))
