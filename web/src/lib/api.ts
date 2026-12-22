@@ -64,7 +64,8 @@ export async function getJson<T>(url: string): Promise<T> {
 /*
  * CSRF (same convention as the Helix console): GET {ctx}/api/csrf/token?url=<absolute target>
  * answers 204 with X-CSRF-HEADER + X-CSRF-TOKEN when protection is on, and with neither when off.
- * The token is per session: cached, and refetched once if a write is rejected with 403.
+ * The token is per session: cached, and refetched once when the server's CSRF check rejects a write
+ * (403 with X-CSRF-REJECTED; CWBA-396, CWBA-744).
  */
 let csrfCache: Promise<Record<string, string>> | null = null;
 async function fetchCsrf(target: string): Promise<Record<string, string>> {
@@ -83,22 +84,46 @@ function csrfHeaders(target: string, refresh = false) {
   return csrfCache;
 }
 
-/** Unsafe request (POST/PUT/DELETE) with the CSRF header; retries once with a fresh token on 403. */
+/** Set by the server's CSRF check on its own 403 (same header the Helix console reads, CWBA-396). */
+export const CSRF_REJECTED = 'X-CSRF-REJECTED';
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Whether a response is the server's CSRF refusal, as opposed to any other 403. */
+export const csrfRejected = (res: Response) => res.status === 403 && res.headers.has(CSRF_REJECTED);
+
+/**
+ * fetch() for the Studio plugins: same-origin credentials, and for state-changing methods (POST, PUT, PATCH, DELETE)
+ * the CSRF header. Only a CSRF refusal is sent again, once, with a fresh token; any other answer, 403s included, is
+ * returned as it is. The body must be re-readable (a string, FormData, Blob or URLSearchParams, not a stream).
+ */
+export async function csrfFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (SAFE.has(method)) return fetch(url, { credentials: 'same-origin', ...init });
+  const attempt = async (refresh: boolean) =>
+    fetch(url, {
+      credentials: 'same-origin',
+      ...init,
+      method,
+      headers: { ...headerRecord(init.headers), ...(await csrfHeaders(url, refresh)) },
+    });
+  const res = await attempt(false);
+  return csrfRejected(res) ? attempt(true) : res;
+}
+
+function headerRecord(h: HeadersInit | undefined): Record<string, string> {
+  if (!h) return {};
+  if (h instanceof Headers) return Object.fromEntries(h.entries());
+  if (Array.isArray(h)) return Object.fromEntries(h);
+  return { ...h };
+}
+
+/** Unsafe request with the CSRF header (see {@link csrfFetch}). */
 export async function send(
-  method: 'POST' | 'PUT' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   init: { body?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal } = {},
 ): Promise<Response> {
-  const attempt = async (refresh: boolean) =>
-    fetch(url, {
-      method,
-      credentials: 'same-origin',
-      body: init.body,
-      signal: init.signal,
-      headers: { ...(init.headers ?? {}), ...(await csrfHeaders(url, refresh)) },
-    });
-  const res = await attempt(false);
-  return res.status === 403 ? attempt(true) : res;
+  return csrfFetch(url, { method, body: init.body, headers: init.headers, signal: init.signal });
 }
 
 export async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
