@@ -19,7 +19,8 @@
   --color-line: var(--hx-border);
   --color-ink: var(--hx-fg);
   --color-ink-soft: var(--hx-fg-muted);
-  --color-ink-faint: color-mix(in srgb, var(--hx-fg-muted) 70%, var(--hx-bg));
+  /* 92%: at least 4.5:1 (WCAG AA) on the surface, the page and sunken panels, light and dark (CWBA-748). */
+  --color-ink-faint: color-mix(in srgb, var(--hx-fg-muted) 92%, var(--hx-bg));
   --color-accent-strong: var(--hx-accent-hover);
   --color-danger: var(--hx-danger-fg);
   --color-ok: var(--hx-success-fg);
