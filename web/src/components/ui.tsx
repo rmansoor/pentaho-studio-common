@@ -132,8 +132,10 @@ export function PointMenu({
 }) {
   return (
     <DM.Root open={!!at} onOpenChange={(o) => !o && onClose()} modal={false}>
+      {/* Only where the menu opens: hidden from assistive technology, which otherwise meets a span posing as a menu
+          button (CWBA-750, axe aria-allowed-attr). The menu itself is announced when it opens. */}
       <DM.Trigger asChild>
-        <span style={{ position: 'fixed', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1 }} />
+        <span aria-hidden="true" style={{ position: 'fixed', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1 }} />
       </DM.Trigger>
       <DM.Portal>
         <DM.Content className="menu-panel" align="start" sideOffset={2}>
