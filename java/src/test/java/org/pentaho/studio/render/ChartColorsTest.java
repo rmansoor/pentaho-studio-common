@@ -1,15 +1,18 @@
 package org.pentaho.studio.render;
 
-import org.jfree.chart.plot.PiePlot;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** CWBA-796: a chart drawn for a PDF uses the series colours it is given, else the usual ones. */
+/** CWBA-796, CWBA-805: a chart drawn for a PDF uses the series colours it is given, else the usual ones. */
 class ChartColorsTest {
   private static final Color BRAND_1 = new Color( 0x11, 0x22, 0x33 );
   private static final Color BRAND_2 = new Color( 0xAB, 0xCD, 0xEF );
@@ -27,22 +30,31 @@ class ChartColorsTest {
   }
 
   @Test
-  void seriesTakeTheGivenColoursInTurn() {
+  void theKernelIsGivenTheColoursInTurn() throws Exception {
     TableData t = table( "column" );
     t.colors = List.of( BRAND_1, BRAND_2 );
-    var r = ChartImages.chart( t ).getCategoryPlot().getRenderer();
-    assertEquals( BRAND_1, r.getSeriesPaint( 0 ) );
-    assertEquals( BRAND_2, r.getSeriesPaint( 1 ) );
-    assertEquals( BRAND_1, r.getSeriesPaint( 2 ) );
+    JsonNode colors = PdfCharts.input( t, null, null, null, null, 400, 240 ).path( "options" ).path( "colors" );
+    assertEquals( "#112233", colors.get( 0 ).asText() );
+    assertEquals( "#abcdef", colors.get( 1 ).asText() );
   }
 
   @Test
-  void slicesTooAndTheUsualColoursWithoutAny() {
-    TableData t = table( "pie" );
-    t.colors = List.of( BRAND_2 );
-    PiePlot plot = (PiePlot) ChartImages.chart( t ).getPlot();
-    assertEquals( BRAND_2, plot.getSectionPaint( "East" ) );
-    var usual = ChartImages.chart( table( "column" ) ).getCategoryPlot().getRenderer();
-    assertEquals( new Color( 0x4F, 0x5B, 0xD5 ), usual.getSeriesPaint( 0 ) );
+  void seriesAndSlicesAreDrawnInThem() {
+    TableData t = table( "column" );
+    t.colors = List.of( BRAND_1, BRAND_2 );
+    String svg = PdfCharts.svg( t, null, null, null, null, 400, 240 ).toLowerCase( Locale.ROOT );
+    assertTrue( svg.contains( "#112233" ) || svg.contains( "rgb(17,34,51)" ), "first series" );
+    assertTrue( svg.contains( "#abcdef" ) || svg.contains( "rgb(171,205,239)" ), "second series" );
+    TableData pie = table( "pie" );
+    pie.colors = List.of( BRAND_2 );
+    String slices = PdfCharts.svg( pie, null, null, null, null, 400, 240 ).toLowerCase( Locale.ROOT );
+    assertTrue( slices.contains( "#abcdef" ) || slices.contains( "rgb(171,205,239)" ), "a slice" );
+  }
+
+  @Test
+  void theUsualColoursWithoutAny() throws Exception {
+    TableData t = table( "column" );
+    assertTrue( PdfCharts.input( t, null, null, null, null, 400, 240 ).path( "options" ).path( "colors" ).isMissingNode() );
+    assertFalse( PdfCharts.svg( t, null, null, null, null, 400, 240 ).toLowerCase( Locale.ROOT ).contains( "#112233" ) );
   }
 }
