@@ -110,6 +110,8 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     /** Why some totals are blank (null when none are missing, or while they load). */
     totalsProblem: buildFailed || queries.some((x) => x.mdx === null) ? t('totals.unavailable') : tq.error ? t('totals.failed', { error: tq.error }) : tq.cut ? t('totals.cut') : tq.cellError ? t('totals.error') : null,
     elapsedMs: q.data?.elapsedMs,
+    /** When the server computed this result, if it answered from its result cache (Studio Dashboards, CWBA-161). */
+    cachedAt: (q.data as { cachedAt?: number } | undefined)?.cachedAt,
     /** The host's endpoint cut the result at its cap (CWBA-303): how many points it kept. */
     truncated: q.data?.truncated ? q.data.cap ?? true : false,
     /** When the shown data was fetched (ms since epoch), 0 before the first result (CWBA-143). */
