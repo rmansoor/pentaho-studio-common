@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { useConsoleModal } from '../lib/consoleModal';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import * as Popover from '@radix-ui/react-popover';
 import { toast as helixToast, Toaster } from '@helix/ui';
@@ -164,6 +165,8 @@ export function Modal({
   footer?: ReactNode;
   width?: number;
 }) {
+  // CWBA-829: the Helix console dims and blocks its own chrome while this dialog is open.
+  useConsoleModal(open);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
