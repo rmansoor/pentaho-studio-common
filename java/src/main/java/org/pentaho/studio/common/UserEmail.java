@@ -132,9 +132,15 @@ public final class UserEmail {
   @SuppressWarnings( "unchecked" )
   static Function<String, String> ssoLookup() {
     try {
-      Object o = PentahoSystem.get( Function.class, SSO_LOOKUP, null );
+      // by its published id only: a lookup by key falls back to any Function the server has, which must never be used
+      org.pentaho.platform.api.engine.IPentahoObjectReference<Function> ref =
+        PentahoSystem.getObjectReference( Function.class, null, java.util.Map.of( "id", SSO_LOOKUP ) );
+      if ( ref == null || ref.getAttributes() == null || !SSO_LOOKUP.equals( ref.getAttributes().get( "id" ) ) ) {
+        return null;
+      }
+      Object o = ref.getObject();
       return o instanceof Function ? (Function<String, String>) o : null;
-    } catch ( RuntimeException | LinkageError e ) {
+    } catch ( Exception | LinkageError e ) {
       return null;
     }
   }
