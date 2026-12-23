@@ -152,7 +152,7 @@ final class PivotPdf {
         }
         PdfPCell c = cell( pad, "", font, bg );
         boolean bars = "bar".equals( p.trend );
-        c.setCellEvent( ( cell, at, canvases ) -> spark( canvases[ PdfPTable.LINECANVAS ], at, pad, values, bars ) );
+        c.setCellEvent( ( cell, at, canvases ) -> Sparkline.draw( canvases[ PdfPTable.LINECANVAS ], at, pad, values, bars, TREND ) );
         table.addCell( c );
       }
     }
@@ -202,49 +202,6 @@ final class PivotPdf {
   /** In letters of average width; Chinese, Japanese and Korean ones count double. */
   private static float length( String s ) {
     return s == null ? 0 : (float) s.codePoints().mapToDouble( c -> c >= 0x1100 && Character.isIdeographic( c ) || c >= 0x3040 && c < 0xD7B0 ? 2 : 1 ).sum();
-  }
-
-  /** A row's trend, as the Sparkline component draws it: a line through the values, or a bar for each. */
-  static void spark( PdfContentByte g, Rectangle at, float pad, List<Double> values, boolean bars ) {
-    if ( values.size() < ( bars ? 1 : 2 ) ) {
-      return;
-    }
-    double lo = values.stream().mapToDouble( Double::doubleValue ).min().orElse( 0 );
-    double hi = values.stream().mapToDouble( Double::doubleValue ).max().orElse( 0 );
-    if ( bars ) {
-      lo = Math.min( 0, lo );
-      hi = Math.max( 0, hi );
-    }
-    double span = hi == lo ? 1 : hi - lo;
-    float left = at.getLeft() + pad;
-    float bottom = at.getBottom() + pad;
-    float w = Math.max( 1, at.getWidth() - 2 * pad );
-    float h = Math.max( 1, at.getHeight() - 2 * pad );
-    g.saveState();
-    if ( bars ) {
-      g.setColorFill( TREND );
-      float step = w / values.size();
-      float zero = (float) ( bottom + ( 0 - lo ) / span * h );
-      for ( int i = 0; i < values.size(); i++ ) {
-        float y = (float) ( bottom + ( values.get( i ) - lo ) / span * h );
-        g.rectangle( left + i * step + step * 0.15f, Math.min( zero, y ), step * 0.7f, Math.max( 0.3f, Math.abs( y - zero ) ) );
-      }
-      g.fill();
-    } else {
-      g.setColorStroke( TREND );
-      g.setLineWidth( 0.8f );
-      for ( int i = 0; i < values.size(); i++ ) {
-        float x = left + w * i / ( values.size() - 1 );
-        float y = (float) ( bottom + ( values.get( i ) - lo ) / span * h );
-        if ( i == 0 ) {
-          g.moveTo( x, y );
-        } else {
-          g.lineTo( x, y );
-        }
-      }
-      g.stroke();
-    }
-    g.restoreState();
   }
 
   private static void bar( PdfContentByte g, Rectangle at, Color color, float pct ) {
