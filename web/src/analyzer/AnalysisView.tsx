@@ -22,6 +22,7 @@ export function AnalysisView({
   selecting,
   compact,
   extras,
+  trend,
 }: {
   model: PivotModel;
   view: ChartType;
@@ -44,6 +45,8 @@ export function AnalysisView({
   compact?: boolean;
   /** A forecast, reference lines and event markers drawn over the chart (CWBA-168). */
   extras?: ChartExtras;
+  /** Tables: a sparkline of each row across the columns (CWBA-793). */
+  trend?: 'line' | 'bar';
 }) {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const [mapReady, setMapReady] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function AnalysisView({
   if (view === 'table') {
     return (
       <div className="h-full overflow-auto">
-        <PivotTable model={model} emptyText={options.emptyCellText} compact={compact} {...handlers} />
+        <PivotTable model={model} emptyText={options.emptyCellText} compact={compact} trend={trend} trendColor={(PALETTES[options.palette] ?? PALETTES.studio)[0]} {...handlers} />
       </div>
     );
   }

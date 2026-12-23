@@ -35,6 +35,7 @@ export const en = {
     remove: 'Remove {label}',
   },
   view: {
+    trend: 'Trend',
     total: 'Total',
     loadingMap: 'Loading map…',
   },
