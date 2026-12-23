@@ -92,11 +92,12 @@ export function DataPicker(props: DataPickerProps) {
   const tabs = hasDatasets && (wantModels || wantCubes);
   const shown = tabs ? tab ?? 'datasets' : hasDatasets ? 'datasets' : 'all';
 
-  // the names, with the model after names that repeat anywhere in the lists
-  const names = useMemo(
-    () => displayNames([...sections.certified, ...sections.others, ...sections.models, ...sections.cubes]),
-    [sections],
-  );
+  // the names, with the model after names that repeat anywhere in the lists: in all of them, not only those a search
+  // leaves, so a name doesn't change while typing
+  const names = useMemo(() => {
+    const everything = pickerSections({ datasets: datasets.data ?? [], models: models.data ?? [], cubes: cubes.data ?? [], used: [], onlyCertified, search: '', kinds });
+    return displayNames([...everything.certified, ...everything.others, ...everything.models, ...everything.cubes]);
+  }, [datasets.data, models.data, cubes.data, onlyCertified, kinds]);
   const groups: { label: string; items: DataChoice[] }[] =
     shown === 'datasets'
       ? [
