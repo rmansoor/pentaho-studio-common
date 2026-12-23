@@ -116,6 +116,19 @@ describe('DataPicker', () => {
   });
 });
 
+describe('DataPicker as a list in another dialog', () => {
+  it('reports each selection at once, shows the caller’s selection, and has no buttons', async () => {
+    const selected: DataChoice[] = [];
+    const value: DataChoice = { kind: 'cube', cube: { catalog: 'SteelWheels', cube: 'SteelWheelsSales' } };
+    await render(<DataPicker open onClose={() => {}} kinds={['cube']} onSelect={(c) => void selected.push(c)} value={value} preview={false} />);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(all('section button').filter((b) => /Use this data|Cancel/.test(b.textContent ?? ''))).toEqual([]);
+    expect(all('[role="option"][aria-selected="true"]').map((o) => o.querySelector('.font-medium')!.textContent)).toEqual(['SteelWheelsSales']);
+    await click(all('[role="option"]')[0]);
+    expect(selected).toEqual([{ kind: 'cube', cube: { catalog: 'Lake', cube: 'Sales' } }]);
+  });
+});
+
 describe('FileDialog', () => {
   const save = (onChoose: (p: string) => void | Promise<unknown>, initialPath?: string) =>
     render(<FileDialog open onOpenChange={() => {}} mode="save" extensions={['xview']} title="Save as" initialPath={initialPath} defaultName="Sales" onChoose={onChoose} />);

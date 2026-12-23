@@ -27,9 +27,9 @@ export interface DataPickerProps {
   kinds: DataKind[];
   /**
    * Called with the choice; may return a promise (reading the model as the user, say). The picker waits, closes when
-   * it resolves, and shows the message when it fails.
+   * it resolves, and shows the message when it fails. Not used with `onSelect`.
    */
-  onPick: (choice: DataChoice) => void | Promise<unknown>;
+  onPick?: (choice: DataChoice) => void | Promise<unknown>;
   /** Data the file already uses, listed first. */
   used?: DataRef[];
   /** The heading for `used` (default "Used in this file"). */
@@ -44,6 +44,12 @@ export interface DataPickerProps {
   preview?: boolean;
   /** In the page rather than in a dialog (Analysis starts with it). */
   inline?: boolean;
+  /**
+   * A list to choose from inside another dialog (Reporting's New report): no buttons, and every selection is reported
+   * here at once rather than on a confirm. `value` is the selection the caller holds (null for none).
+   */
+  onSelect?: (choice: DataChoice) => void;
+  value?: DataChoice | null;
 }
 
 /**
@@ -52,7 +58,7 @@ export interface DataPickerProps {
  * Every list is what the signed-in user can read.
  */
 export function DataPicker(props: DataPickerProps) {
-  const { open, onClose, kinds, onPick, used = [], onlyCertified = false, title, confirmLabel, footerStart, preview = true, inline } = props;
+  const { open, onClose, kinds, onPick, used = [], onlyCertified = false, title, confirmLabel, footerStart, preview = true, inline, onSelect, value } = props;
   const withDatasets = kinds.includes('dataset');
   const datasets = useQuery({ queryKey: ['picker-datasets'], queryFn: datasetsApi.list, enabled: open && withDatasets, staleTime: 30_000 });
   // a dataset is a table or a cube underneath: read both lists to know which one it publishes
@@ -61,7 +67,13 @@ export function DataPicker(props: DataPickerProps) {
   const models = useQuery({ queryKey: ['meta-models'], queryFn: metaApi.models, enabled: open && wantModels, staleTime: 5 * 60_000, retry: false });
   const cubes = useQuery({ queryKey: ['olap-cubes'], queryFn: olapApi.cubes, enabled: open && wantCubes, staleTime: 5 * 60_000, retry: false });
   const [search, setSearch] = useState('');
-  const [chosen, setChosen] = useState<DataChoice | null>(null);
+  const [picked, setPicked] = useState<DataChoice | null>(null);
+  // a selection list (onSelect) shows the caller's selection; a picker keeps its own until confirmed
+  const chosen = onSelect ? value ?? null : picked;
+  const setChosen = (c: DataChoice | null) => {
+    setPicked(c);
+    if (c && onSelect) onSelect(c);
+  };
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'datasets' | 'all' | null>(null);
   useEffect(() => {
@@ -112,7 +124,7 @@ export function DataPicker(props: DataPickerProps) {
     if (!c || busy) return;
     setBusy(true);
     try {
-      await onPick(c);
+      await onPick?.(c);
       onClose();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'error');
@@ -137,7 +149,7 @@ export function DataPicker(props: DataPickerProps) {
     else if (e.key === 'ArrowUp') go(at - 1);
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(flat.length - 1);
-    else if (e.key === 'Enter' && chosen) {
+    else if (e.key === 'Enter' && chosen && !onSelect) {
       e.preventDefault();
       void pick();
     }
@@ -165,7 +177,7 @@ export function DataPicker(props: DataPickerProps) {
         aria-selected={sel}
         title={description ? `${name}\n${description}` : name}
         onClick={() => setChosen(c)}
-        onDoubleClick={() => void pick(c)}
+        onDoubleClick={() => !onSelect && void pick(c)}
         className={cx('flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-sunken', sel && 'bg-accent-soft')}
       >
         {table ? (
@@ -291,11 +303,11 @@ export function DataPicker(props: DataPickerProps) {
       </Button>
     </>
   );
-  if (inline)
+  if (inline || onSelect)
     return (
       <section aria-label={title ?? t('dataPicker.title')} className="flex flex-col">
         {body}
-        <div className="mt-3 flex items-center gap-2">{buttons}</div>
+        {!onSelect && <div className="mt-3 flex items-center gap-2">{buttons}</div>}
       </section>
     );
   return (
