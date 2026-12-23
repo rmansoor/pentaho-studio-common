@@ -91,6 +91,10 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': 'Flèche de tendance : rouge en hausse / vert en baisse',
   },
   chart: {
+    forecastStep: '+{n}',
+    forecastOf: 'Prévision {name}',
+    forecastLow: 'bas',
+    forecastBand: 'bande',
     needsSumsHint: 'nécessite une somme ou un nombre',
     waterfallSums: 'Un graphique en cascade additionne ses barres jusqu’à un total, et {what} ne peut pas être additionné. Choisissez un autre type de graphique ou une mesure qui est une simple somme ou un simple nombre.',
     stackedSums: 'Un graphique empilé à 100 % montre chaque partie comme une part d’un total, et {what} ne peut pas être additionné. Choisissez un autre type de graphique ou une mesure qui est une simple somme ou un simple nombre.',

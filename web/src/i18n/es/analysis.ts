@@ -91,6 +91,10 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': 'Flecha de tendencia: roja arriba / verde abajo',
   },
   chart: {
+    forecastStep: '+{n}',
+    forecastOf: 'Previsión de {name}',
+    forecastLow: 'mínimo',
+    forecastBand: 'banda',
     needsSumsHint: 'requiere una suma o un recuento',
     waterfallSums: 'Un gráfico de cascada suma sus barras hasta un total, y {what} no se puede sumar. Elija otro tipo de gráfico o una medida que sea una suma o un recuento simple.',
     stackedSums: 'Un gráfico apilado al 100 % muestra cada parte como proporción de un total, y {what} no se puede sumar. Elija otro tipo de gráfico o una medida que sea una suma o un recuento simple.',

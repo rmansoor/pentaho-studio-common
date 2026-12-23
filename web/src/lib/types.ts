@@ -719,6 +719,18 @@ export interface DashboardWidget {
   refreshSeconds?: number;
   /** Arrows, highlights and callouts drawn over the widget for storytelling (CWBA-167); shown in the PDF too. */
   annotations?: WidgetAnnotation[];
+  /** A forecast and reference lines (targets) on a chart widget (CWBA-168). */
+  chartExtras?: WidgetChartExtras;
+}
+/**
+ * What a chart widget draws on top of its data (CWBA-168): the next periods forecast with a band, and reference lines
+ * or bands whose value is a number or a parameter's (a target the viewer can change).
+ */
+export interface WidgetChartExtras {
+  forecast?: { periods: number; season?: number };
+  references?: { id: string; label: string; value?: number; parameter?: string; to?: number; color?: string }[];
+  /** Show the dashboard's events on this chart's time axis (on when not set). */
+  events?: boolean;
 }
 /**
  * A mark drawn over a widget (CWBA-167), in fractions of the widget's body (0–1 from the top left), so it stays put
@@ -840,6 +852,8 @@ export interface DashboardSpec {
   };
   /** Chart colours for every chart on the dashboard (CWBA-167), e.g. 'colorblind'; each chart's own when not set. */
   palette?: string;
+  /** Things that happened, marked on every chart's time axis at the period they happened in (CWBA-168). */
+  events?: { id: string; at: string; label: string }[];
   /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
   exec?: { widgets: Record<string, unknown> };
 }

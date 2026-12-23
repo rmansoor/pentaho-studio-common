@@ -91,6 +91,10 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': 'Trendpfeil: Rot nach oben / Grün nach unten',
   },
   chart: {
+    forecastStep: '+{n}',
+    forecastOf: 'Prognose {name}',
+    forecastLow: 'unten',
+    forecastBand: 'Band',
     needsSumsHint: 'erfordert eine Summe oder Anzahl',
     waterfallSums: 'Ein Wasserfalldiagramm addiert seine Balken zu einer Summe, und {what} lässt sich nicht addieren. Wählen Sie einen anderen Diagrammtyp oder eine Kennzahl, die eine einfache Summe oder Anzahl ist.',
     stackedSums: 'Ein 100-%-gestapeltes Diagramm zeigt jeden Teil als Anteil an einer Summe, und {what} lässt sich nicht addieren. Wählen Sie einen anderen Diagrammtyp oder eine Kennzahl, die eine einfache Summe oder Anzahl ist.',

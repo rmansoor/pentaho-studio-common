@@ -91,6 +91,10 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': '趋势箭头：红色向上 / 绿色向下',
   },
   chart: {
+    forecastStep: '+{n}',
+    forecastOf: '{name} 预测',
+    forecastLow: '下限',
+    forecastBand: '区间',
     needsSumsHint: '需要求和或计数',
     waterfallSums: '瀑布图会将各条累加为总计，而 {what} 无法相加。请选择其他图表类型，或选择简单求和或计数的度量。',
     stackedSums: '百分比堆积图将每部分显示为总计的占比，而 {what} 无法相加。请选择其他图表类型，或选择简单求和或计数的度量。',
