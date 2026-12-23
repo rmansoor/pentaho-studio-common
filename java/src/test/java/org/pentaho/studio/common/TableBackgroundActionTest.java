@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TableBackgroundActionTest {
   private static Map<String, Object> run( String notice, String message ) throws Exception {
@@ -186,5 +187,43 @@ class TableBackgroundActionTest {
         return "test";
       }
     } ) );
+  }
+
+  /** A scheduled analysis's PDF draws its chart with the browser's chart code, as vectors (CWBA-805). */
+  @Test
+  void aScheduledChartIsDrawnByTheKernel() throws Exception {
+    org.junit.jupiter.api.Assumptions.assumeTrue( org.pentaho.studio.render.ChartKernel.class.getResource( "/org/pentaho/studio/render/kernel/chart-kernel.js" ) != null );
+    TableData[] drawn = new TableData[ 1 ];
+    TableBackgroundAction action = new TableBackgroundAction() {
+      @Override
+      protected TableData table( JsonNode file, StudioParams params ) {
+        TableData t = new TableData();
+        t.title = "Sales";
+        t.view = "column";
+        t.labelColumns = 1;
+        t.headers.addAll( List.of( "Region & <area>", "Sales" ) );
+        t.numeric.addAll( List.of( false, true ) );
+        t.addRow( TableData.RowKind.DATA, List.of( "East", "50" ), new java.util.ArrayList<>( List.of( "East", 50d ) ) );
+        t.addRow( TableData.RowKind.DATA, List.of( "West ]]>", "80" ), new java.util.ArrayList<>( List.of( "West ]]>", 80d ) ) );
+        drawn[ 0 ] = t;
+        return t;
+      }
+
+      @Override
+      protected String label() {
+        return "Test";
+      }
+    };
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    action.setVarArgs( new HashMap<>( Map.of( "outputFormat", "pdf" ) ) );
+    action.setInputStream( new ByteArrayInputStream( "{\"title\":\"T\",\"options\":{\"legend\":\"none\",\"dataLabels\":true}}".getBytes( StandardCharsets.UTF_8 ) ) );
+    action.setOutputStream( out );
+    action.execute();
+    assertTrue( drawn[ 0 ].chartSvg != null && drawn[ 0 ].chartSvg.startsWith( "<svg" ) );
+    assertEquals( null, drawn[ 0 ].chartPng );
+    byte[] pdf = out.toByteArray();
+    assertTrue( new String( pdf, StandardCharsets.ISO_8859_1 ).contains( "/Subtype/Form" ), "the chart as a form XObject" );
+    String text = new com.lowagie.text.pdf.parser.PdfTextExtractor( new com.lowagie.text.pdf.PdfReader( pdf ) ).getTextFromPage( 1 );
+    assertTrue( text.contains( "West ]]>" ) && text.contains( "80" ), text );
   }
 }

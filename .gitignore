@@ -3,3 +3,5 @@ java/target/
 .DS_Store
 *.tsbuildinfo
 dist/
+web/dist-kernel/
+web/dist-kernel-parity/
