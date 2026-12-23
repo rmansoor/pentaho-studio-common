@@ -10,17 +10,36 @@ const names: Record<string, string[]> = { world: [], 'us-states': [] };
 /** Region names in a registered map (empty until it has been loaded). */
 export const getMapNames = (map: 'world' | 'us-states' = 'world') => names[map];
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Topology = any;
+/** topojson-client's feature(), passed in so the browser loads topojson-client only when a map is drawn. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type ToFeatures = (topology: Topology, object: any) => unknown;
+
+/** Registers the US states from US Atlas's states-10m topology (the server's PDF charts call this directly, CWBA-165). */
+export function registerUsStatesMap(topology: Topology, feature: ToFeatures) {
+  const fc = feature(topology, topology.objects.states) as GeoCollection;
+  fc.features = fc.features.map(unwrapFeature);
+  echarts.registerMap('us-states', fc as unknown as Parameters<typeof echarts.registerMap>[1]);
+  names['us-states'] = fc.features.map((f) => f.properties.name);
+}
+
+/** Registers the world's countries from World Atlas's countries-110m topology. */
+export function registerWorldMap(topology: Topology, feature: ToFeatures) {
+  const fc = feature(topology, topology.objects.countries) as GeoCollection;
+  // Flat (planar) maps draw antimeridian-crossing rings as lines across the world: unwrap them,
+  // and leave out Antarctica, which only adds a band along the bottom.
+  fc.features = fc.features.filter((f) => f.properties.name !== 'Antarctica').map(unwrapFeature);
+  echarts.registerMap('world', fc as unknown as Parameters<typeof echarts.registerMap>[1]);
+  names.world = fc.features.map((f) => f.properties.name);
+}
+
 /** US states (US Atlas 1:10m, lon/lat), bundled and loaded on first use. */
 export function ensureUsStatesMap(): Promise<void> {
   if (!usLoading) {
     usLoading = (async () => {
       const [{ feature }, topo] = await Promise.all([import('topojson-client'), import('us-atlas/states-10m.json')]);
-      const t = (topo as { default?: unknown }).default ?? topo;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const fc = feature(t as any, (t as any).objects.states) as unknown as GeoCollection;
-      fc.features = fc.features.map(unwrapFeature);
-      echarts.registerMap('us-states', fc as unknown as Parameters<typeof echarts.registerMap>[1]);
-      names['us-states'] = fc.features.map((f) => f.properties.name);
+      registerUsStatesMap((topo as { default?: unknown }).default ?? topo, feature as ToFeatures);
     })();
   }
   return usLoading;
@@ -30,15 +49,7 @@ export function ensureWorldMap(): Promise<void> {
   if (!loading) {
     loading = (async () => {
       const [{ feature }, topo] = await Promise.all([import('topojson-client'), import('world-atlas/countries-110m.json')]);
-      const t = (topo as { default?: unknown }).default ?? topo;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const fc = feature(t as any, (t as any).objects.countries) as unknown as GeoCollection;
-      // Flat (planar) maps draw antimeridian-crossing rings as lines across the world: unwrap them,
-      // and leave out Antarctica, which only adds a band along the bottom.
-      fc.features = fc.features.filter((f) => f.properties.name !== 'Antarctica').map(unwrapFeature);
-      const geo = fc as unknown as Parameters<typeof echarts.registerMap>[1];
-      echarts.registerMap('world', geo);
-      names.world = ((geo as unknown as { features: { properties: { name: string } }[] }).features ?? []).map((f) => f.properties.name);
+      registerWorldMap((topo as { default?: unknown }).default ?? topo, feature as ToFeatures);
     })();
   }
   return loading;
@@ -129,7 +140,20 @@ export const regionMapCountries = (): string[] =>
 /** The map id a country's regions are registered under. */
 export const regionMapId = (country: string) => `admin1-${country.toUpperCase()}`;
 
-const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/**
+ * Unicode classes, or for an engine without them (the server's Rhino, CWBA-165, has no 'u' flag) the common ranges:
+ * combining accents, and ASCII, Latin-1 and general punctuation and spaces.
+ */
+const unicodeClass = (source: string, fallback: RegExp) => {
+  try {
+    return new RegExp(source, 'gu');
+  } catch {
+    return fallback;
+  }
+};
+const MARKS = unicodeClass('\\p{M}', /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/g);
+const NOT_WORD = unicodeClass('[^\\p{L}\\p{N}]+', /[\s!-/:-@[-`{-~\u00a0-\u00bf\u2000-\u206f\u3000-\u303f]+/g);
+const fold = (s: string) => s.normalize('NFKD').replace(MARKS, '').toLowerCase().replace(NOT_WORD, ' ').trim();
 
 /** Loads and registers a country's regions; false when there is no file for the country. */
 export function ensureRegionMap(country: string): Promise<boolean> {
@@ -140,28 +164,31 @@ export function ensureRegionMap(country: string): Promise<boolean> {
   if (!p) {
     p = (async () => {
       const [{ feature }, mod] = await Promise.all([import('topojson-client'), load()]);
-      const t = (mod as { default?: unknown }).default ?? mod;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const obj = (t as any).objects[cc] ?? Object.values((t as any).objects)[0];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const fc = feature(t as any, obj) as unknown as GeoCollection & { features: (GeoFeature & { properties: { name: string; iso_3166_2?: string } })[] };
-      fc.features = fc.features.map(unwrapFeature) as typeof fc.features;
-      echarts.registerMap(regionMapId(cc), fc as unknown as Parameters<typeof echarts.registerMap>[1]);
-      const byKey = new Map<string, string>();
-      for (const f of fc.features) {
-        const { name, iso_3166_2: code } = f.properties;
-        byKey.set(fold(name), name);
-        if (code) {
-          byKey.set(fold(code), name);
-          byKey.set(fold(code.slice(code.indexOf('-') + 1)), name);
-        }
-      }
-      regionNames.set(cc, { names: fc.features.map((f) => f.properties.name), byKey });
+      registerRegionMap(cc, (mod as { default?: unknown }).default ?? mod, feature as ToFeatures);
       return true;
     })();
     admin1Loading.set(cc, p);
   }
   return p;
+}
+
+/** Registers a country's regions from its admin-1 topology (src/geo/admin1/XX.json). */
+export function registerRegionMap(country: string, topology: Topology, feature: ToFeatures) {
+  const cc = country.toUpperCase();
+  const obj = topology.objects[cc] ?? Object.values(topology.objects)[0];
+  const fc = feature(topology, obj) as GeoCollection & { features: (GeoFeature & { properties: { name: string; iso_3166_2?: string } })[] };
+  fc.features = fc.features.map(unwrapFeature) as typeof fc.features;
+  echarts.registerMap(regionMapId(cc), fc as unknown as Parameters<typeof echarts.registerMap>[1]);
+  const byKey = new Map<string, string>();
+  for (const f of fc.features) {
+    const { name, iso_3166_2: code } = f.properties;
+    byKey.set(fold(name), name);
+    if (code) {
+      byKey.set(fold(code), name);
+      byKey.set(fold(code.slice(code.indexOf('-') + 1)), name);
+    }
+  }
+  regionNames.set(cc, { names: fc.features.map((f) => f.properties.name), byKey });
 }
 
 /** Region names of a loaded country (empty until loaded). */
