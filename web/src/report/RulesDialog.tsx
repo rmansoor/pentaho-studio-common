@@ -168,7 +168,7 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
       </div>
       {sample && sample.rows.length > 0 && (
         <section aria-label={t('rules.preview')} className="mt-3">
-          <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('rules.preview')}</h3>
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('rules.preview')}</h3>
           <table className="w-full max-w-sm bg-white text-xs text-[#1a1d3a]">
             <tbody>
               {sample.rows.slice(0, SHOWN).map((row, i) => {
@@ -178,7 +178,7 @@ export function RulesDialog({ open, title, rules: from, onApply, onCancel, scope
               })}
             </tbody>
           </table>
-          <p className="mt-1 text-[11px] text-ink-faint">{[sample.note, sample.rows.length > SHOWN ? t('rules.shown', { shown: String(SHOWN), count: String(sample.rows.length) }) : null].filter(Boolean).join('; ')}</p>
+          <p className="mt-1 text-xs text-ink-faint">{[sample.note, sample.rows.length > SHOWN ? t('rules.shown', { shown: String(SHOWN), count: String(sample.rows.length) }) : null].filter(Boolean).join('; ')}</p>
         </section>
       )}
     </Modal>

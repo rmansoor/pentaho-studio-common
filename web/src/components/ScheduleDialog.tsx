@@ -242,14 +242,14 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
   const src = def.source;
   const listOp = !def.op || LIST_OPS.has(def.op);
   const message = def.validate?.(value.map((v) => v.u)) ?? null;
-  const formulaNote = def.defaultFormula ? <span className="mt-1 block text-[11px] text-ink-faint">{tx('schedule.defaultFormula', { formula: def.defaultFormula })}</span> : null;
+  const formulaNote = def.defaultFormula ? <span className="mt-1 block text-xs text-ink-faint">{tx('schedule.defaultFormula', { formula: def.defaultFormula })}</span> : null;
   if (def.control === 'date' || def.control === 'datetime') {
     return (
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-ink">{def.label}</span>
         <input className={inputCls} type={def.control === 'datetime' ? 'datetime-local' : 'date'} aria-invalid={!!message} value={value[0]?.u ?? ''}
           onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
-        {message ? <span className="mt-1 block text-[11px] text-danger">{message}</span> : formulaNote}
+        {message ? <span className="mt-1 block text-xs text-danger">{message}</span> : formulaNote}
       </label>
     );
   }

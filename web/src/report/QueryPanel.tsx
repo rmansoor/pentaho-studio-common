@@ -47,7 +47,7 @@ export function ApprovedSourceSelect({ label, value, onChange, approved, loading
         {value && !loading && !approved.some((a) => a.name === value) && <option value={value}>{t('query.notApproved', { name: value })}</option>}
         {value && loading && !approved.some((a) => a.name === value) && <option value={value}>{value}</option>}
       </select>
-      {!approved.length && !loading && <span className="text-[11px] text-ink-faint">{noneApproved(what)}</span>}
+      {!approved.length && !loading && <span className="text-xs text-ink-faint">{noneApproved(what)}</span>}
     </label>
   );
 }
@@ -87,7 +87,7 @@ export function QueryPanel({ language, text, onChange, parameters = [], readOnly
         value={text} onChange={(e) => onChange(e.target.value)} />
       {parameters.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 text-xs text-ink-soft">{t('query.insertParameter')}
-          {parameters.map((p) => <button key={p.name} type="button" title={p.insert} disabled={readOnly} className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] hover:bg-sunken disabled:opacity-40" onClick={() => insert(p.insert)}>{p.name}</button>)}
+          {parameters.map((p) => <button key={p.name} type="button" title={p.insert} disabled={readOnly} className="rounded border border-line px-1.5 py-0.5 font-mono text-xs hover:bg-sunken disabled:opacity-40" onClick={() => insert(p.insert)}>{p.name}</button>)}
         </div>
       )}
       {children}
@@ -126,7 +126,7 @@ export function QueryRows({ result, maxHeight = 'max-h-64' }: { result: QueryRow
               ))}</tbody>
             </table>
           </div>
-          <p className="text-[11px] text-ink-faint">{t(result.more ? 'query.countMore' : 'query.count', { count: rows.length, n: String(rows.length) })}</p>
+          <p className="text-xs text-ink-faint">{t(result.more ? 'query.countMore' : 'query.count', { count: rows.length, n: String(rows.length) })}</p>
         </>
       )}
     </>

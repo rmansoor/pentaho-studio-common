@@ -178,7 +178,7 @@ body {
   background: #1f2a44;
   color: #fff;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 11px; /* small-text-ok: the Corporate look of the report itself */
   letter-spacing: 0.04em;
 }
 .rpt-corporate td {

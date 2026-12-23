@@ -203,14 +203,14 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
         )}
         <section aria-label={tx('formula.fields')}>
           <div className="mb-1 flex items-center justify-between gap-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{tx('formula.fields')}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{tx('formula.fields')}</h3>
             {fields.length > 12 && <input aria-label={tx('formula.findField')} placeholder={tx('formula.findField')} value={findField} onChange={(e) => setFindField(e.target.value)} className="h-6 w-40 rounded-md border border-line bg-surface px-2 text-xs" />}
           </div>
           {fieldsError && <div className="text-xs text-danger">{fieldsError}</div>}
           <div className="flex max-h-32 flex-wrap gap-1 overflow-auto">
             {shown.map((f) => (
               <button key={f.name} type="button" title={f.title ?? `${fieldRef(f.name)}${f.group ? ` · ${f.group}` : ''}`} onClick={() => insert(fieldRef(f.name))}
-                className={cx('rounded border px-1.5 py-0.5 text-[11px] hover:bg-sunken', f.label ? '' : 'font-mono', f.look ? LOOK[f.look] : 'border-line')}>
+                className={cx('rounded border px-1.5 py-0.5 text-xs hover:bg-sunken', f.label ? '' : 'font-mono', f.look ? LOOK[f.look] : 'border-line')}>
                 {f.label ?? f.name}
               </button>
             ))}

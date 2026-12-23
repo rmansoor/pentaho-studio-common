@@ -537,7 +537,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         option: {
           ...base,
           legend: { show: false },
-          title: unmatched.length ? { text: t('chart.notOnMap', { names: `${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}` }), left: 'center', bottom: 0, textStyle: { fontSize: 11, color: textColor, fontWeight: 'normal' } } : undefined,
+          title: unmatched.length ? { text: t('chart.notOnMap', { names: `${unmatched.slice(0, 6).join(', ')}${unmatched.length > 6 ? '…' : ''}` }), left: 'center', bottom: 0, textStyle: { fontSize: 12, color: textColor, fontWeight: 'normal' } } : undefined,
           tooltip: { trigger: 'item', confine: true, formatter: (p: unknown) => {
             const q = p as { name: string; value: number };
             return Number.isFinite(q.value) ? `${q.name}<br/><b>${fmt(q.value)}</b>` : q.name;

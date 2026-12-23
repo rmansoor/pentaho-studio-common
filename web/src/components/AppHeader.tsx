@@ -95,7 +95,7 @@ export function AppHeader({
               {dirty && <span className="ml-1.5 text-accent" title={t('header.unsavedChanges')}>•</span>}
             </button>
           )}
-          <div className="truncate text-[11px] text-ink-faint max-sm:hidden">{path ?? t(`header.unsaved.${kind}`)}</div>
+          <div className="truncate text-xs text-ink-faint max-sm:hidden">{path ?? t(`header.unsaved.${kind}`)}</div>
         </div>
       </div>
       <span className="contents max-sm:hidden">
@@ -139,7 +139,7 @@ export function AppHeader({
               <SaveAll size={17} />
             </IconButton>
             {exploreOnly && (
-              <span className="ml-1 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-soft max-lg:hidden" title={t('header.saveNeedsCreate')}>
+              <span className="ml-1 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-ink-soft max-lg:hidden" title={t('header.saveNeedsCreate')}>
                 {t('header.exploreOnly')}
               </span>
             )}

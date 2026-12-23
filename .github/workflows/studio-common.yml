@@ -123,6 +123,7 @@ jobs:
         run: |
           cd pentaho-studio-common/web
           npm run typecheck
+          npm run check:text-size
           npm test
 
       - name: Versioned jar, checksum and build notes
