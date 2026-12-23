@@ -30,6 +30,15 @@ class StudioFilesTest {
   private final Set<String> writable = new HashSet<>( Set.of( "/home/reader" ) );
   private final Map<String, String> written = new HashMap<>();
   private boolean denied;
+  /** Saved versions by file id (the path here), oldest first as the repository lists them (CWBA-163). */
+  private final Map<String, java.util.List<Version>> versions = new HashMap<>();
+
+  private record Version( String id, String author, boolean aclOnly, String content ) {
+    org.pentaho.platform.api.repository2.unified.VersionSummary summary( String fileId ) {
+      return new org.pentaho.platform.api.repository2.unified.VersionSummary( id, fileId, aclOnly,
+        new java.util.Date( 1_700_000_000_000L + Long.parseLong( id.replace( ".", "" ) ) * 60_000L ), author, "", java.util.List.of() );
+    }
+  }
   private boolean create = true;
 
   private final IUnifiedRepository repo = (IUnifiedRepository) Proxy.newProxyInstance( getClass().getClassLoader(),
@@ -47,6 +56,12 @@ class StudioFilesTest {
           return new SimpleRepositoryFileData( new ByteArrayInputStream( files.get( args[ 0 ] ).getBytes( StandardCharsets.UTF_8 ) ), "UTF-8", "text/plain" );
         case "hasAccess":
           return writable.contains( args[ 0 ] );
+        case "getVersionSummaries":
+          return versions.getOrDefault( args[ 0 ], java.util.List.of() ).stream().map( v -> v.summary( (String) args[ 0 ] ) ).toList();
+        case "getDataAtVersionForRead":
+          String body = versions.getOrDefault( args[ 0 ], java.util.List.of() ).stream().filter( v -> v.id.equals( args[ 1 ] ) )
+            .map( v -> v.content ).findFirst().orElse( null );
+          return body == null ? null : new SimpleRepositoryFileData( new ByteArrayInputStream( body.getBytes( StandardCharsets.UTF_8 ) ), "UTF-8", "text/plain" );
         default:
           throw new UnsupportedOperationException( method.getName() );
       }
@@ -56,6 +71,11 @@ class StudioFilesTest {
     @Override
     boolean mayCreate() {
       return create;
+    }
+
+    @Override
+    boolean versioningEnabled( String path ) {
+      return true;
     }
 
     @Override
@@ -168,5 +188,40 @@ class StudioFilesTest {
     assertEquals( 400, save( "/home/reader/a.xtable", "[1]" ).status() );
     assertEquals( 400, save( "/home/reader/a.cda", MODEL ).status() );
     assertTrue( written.isEmpty() );
+  }
+
+  @Test
+  void versionsAreListedNewestFirstWithoutPermissionChanges() {
+    files.put( "/public/b.xboard", "{\"kind\":\"dashboard\"}" );
+    versions.put( "/public/b.xboard", java.util.List.of( new Version( "1.0", "admin", false, "{}" ), new Version( "1.1", "admin", true, "{}" ),
+      new Version( "1.2", "suzy", false, "{}" ) ) );
+    JsonNode out = Json.parse( studio.history( "/public/b.xboard" ).text() );
+    assertTrue( out.path( "enabled" ).asBoolean() );
+    assertEquals( 2, out.path( "versions" ).size() );
+    assertEquals( "1.2", out.path( "versions" ).get( 0 ).path( "id" ).asText() );
+    assertEquals( "suzy", out.path( "versions" ).get( 0 ).path( "author" ).asText() );
+    assertEquals( "1.0", out.path( "versions" ).get( 1 ).path( "id" ).asText() );
+    assertTrue( out.path( "versions" ).get( 1 ).path( "date" ).asText().endsWith( "Z" ) );
+  }
+
+  @Test
+  void anOldVersionIsCutForAReaderLikeTheFileItself() {
+    files.put( "/public/r.xtable", SQL );
+    versions.put( "/public/r.xtable", java.util.List.of( new Version( "1.0", "admin", false, SQL ) ) );
+    String text = studio.openVersion( "/public/r.xtable", "1.0" ).text();
+    assertFalse( text.contains( "SECRET" ), text );
+    writable.add( "/public/r.xtable" );
+    assertTrue( studio.openVersion( "/public/r.xtable", "1.0" ).text().contains( "SECRET" ) );
+  }
+
+  @Test
+  void onlyTheFilesOwnVersionsOpen() {
+    files.put( "/public/b.xboard", "{\"kind\":\"dashboard\"}" );
+    versions.put( "/public/b.xboard", java.util.List.of( new Version( "1.0", "admin", false, "{}" ) ) );
+    assertEquals( 404, studio.openVersion( "/public/b.xboard", "9.9" ).status() );
+    assertEquals( 404, studio.openVersion( "/public/gone.xboard", "1.0" ).status() );
+    assertEquals( 404, studio.history( "/public/gone.xboard" ).status() );
+    assertEquals( 400, studio.history( "/public/q.cda" ).status() );
+    assertEquals( 400, studio.openVersion( "/public/../x.xboard", "1.0" ).status() );
   }
 }

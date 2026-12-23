@@ -7,10 +7,12 @@ import jakarta.ws.rs.core.Response;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.engine.IAuthorizationPolicy;
+import org.pentaho.platform.api.repository2.unified.IRepositoryVersionManager;
 import org.pentaho.platform.api.repository2.unified.IUnifiedRepository;
 import org.pentaho.platform.api.repository2.unified.RepositoryFile;
 import org.pentaho.platform.api.repository2.unified.RepositoryFilePermission;
 import org.pentaho.platform.api.repository2.unified.UnifiedRepositoryAccessDeniedException;
+import org.pentaho.platform.api.repository2.unified.VersionSummary;
 import org.pentaho.platform.api.repository2.unified.data.simple.SimpleRepositoryFileData;
 import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.platform.repository2.unified.fileio.RepositoryFileOutputStream;
@@ -19,8 +21,12 @@ import org.pentaho.studio.util.Json;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -63,6 +69,22 @@ public class StudioFiles {
     return response( store( path, content ) );
   }
 
+  /**
+   * The saved versions of a Studio document, newest first (CWBA-163): {@code {"enabled":…, "versions":[{"id", "date",
+   * "author", "message"}]}}. Changes of permissions alone are left out: they don't change the document.
+   */
+  public Response versions( String path ) {
+    Answer a = history( path );
+    return a.status != 200 ? response( a )
+      : Response.ok( a.text, MediaType.APPLICATION_JSON_TYPE.withCharset( "UTF-8" ) ).header( "Cache-Control", "no-store" )
+        .header( "X-Content-Type-Options", "nosniff" ).build();
+  }
+
+  /** The document as it was saved in one version, cut for a reader as {@link #read} does; or 400, 403 or 404. */
+  public Response readVersion( String path, String versionId ) {
+    return response( openVersion( path, versionId ) );
+  }
+
   /** What to answer: the file's text (empty for a save), or with another status the message for the user. */
   record Answer( int status, String text ) {
   }
@@ -102,14 +124,85 @@ public class StudioFiles {
     } );
   }
 
-  String text( String path ) throws IOException {
+  Answer history( String path ) {
+    return answer( path, "open", () -> {
+      checkDocument( path );
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put( "enabled", versioningEnabled( path ) );
+      List<Map<String, Object>> versions = new ArrayList<>();
+      List<VersionSummary> all = summaries( file( path ) );
+      for ( int i = all.size() - 1; i >= 0; i-- ) { // the repository lists them oldest first
+        VersionSummary v = all.get( i );
+        if ( v.isAclOnlyChange() || v.getId() == null ) {
+          continue;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put( "id", String.valueOf( v.getId() ) );
+        m.put( "date", v.getDate() == null ? null : v.getDate().toInstant().toString() );
+        m.put( "author", v.getAuthor() );
+        if ( v.getMessage() != null && !v.getMessage().isBlank() ) {
+          m.put( "message", v.getMessage() );
+        }
+        versions.add( m );
+      }
+      out.put( "versions", versions );
+      return new Answer( 200, Json.MAPPER.writeValueAsString( out ) );
+    } );
+  }
+
+  Answer openVersion( String path, String versionId ) {
+    return answer( path, "open", () -> {
+      String ext = checkDocument( path );
+      RepositoryFile f = file( path );
+      // only an id the repository listed for this file: never one of another file's versions
+      VersionSummary v = summaries( f ).stream().filter( s -> String.valueOf( s.getId() ).equals( versionId ) ).findFirst()
+        .orElseThrow( NotFound::new );
+      SimpleRepositoryFileData data = repo.getDataAtVersionForRead( f.getId(), v.getId(), SimpleRepositoryFileData.class );
+      if ( data == null ) {
+        throw new NotFound();
+      }
+      return new Answer( 200, forUser( path, ext, data ) );
+    } );
+  }
+
+  private List<VersionSummary> summaries( RepositoryFile f ) {
+    List<VersionSummary> all = repo.getVersionSummaries( f.getId() );
+    return all == null ? List.of() : all;
+  }
+
+  /** A dashboard, report or analysis this plugin's pages open. */
+  private String checkDocument( String path ) {
     String ext = check( path, readable );
+    if ( !DOCUMENTS.contains( ext ) ) {
+      throw new Json.BadRequest( "Choose a Studio file" );
+    }
+    return ext;
+  }
+
+  /** Whether the repository keeps a new version on every save of this file; when it doesn't, there is only one. */
+  boolean versioningEnabled( String path ) {
+    IRepositoryVersionManager versions = PentahoSystem.get( IRepositoryVersionManager.class );
+    return versions == null || versions.isVersioningEnabled( path );
+  }
+
+  private RepositoryFile file( String path ) {
     RepositoryFile f = repo.getFile( path );
     if ( f == null || f.isFolder() ) {
       throw new NotFound(); // also what a user who may not read the file gets: the repository hides it
     }
+    return f;
+  }
+
+  String text( String path ) throws IOException {
+    String ext = check( path, readable );
+    RepositoryFile f = file( path );
+    return forUser( path, ext, repo.getDataForRead( f.getId(), SimpleRepositoryFileData.class ) );
+  }
+
+  /** The file's text as this user gets it: whole for someone who may change it, else without its queries. */
+  private String forUser( String path, String ext, SimpleRepositoryFileData data ) throws IOException {
     byte[] bytes;
-    try ( InputStream in = repo.getDataForRead( f.getId(), SimpleRepositoryFileData.class ).getInputStream() ) {
+    try ( InputStream in = data.getInputStream() ) {
       bytes = in.readNBytes( MAX_BYTES + 1 );
     }
     if ( bytes.length > MAX_BYTES ) {
