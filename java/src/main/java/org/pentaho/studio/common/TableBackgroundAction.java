@@ -97,10 +97,11 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
 
   /**
    * Whether a column of {@code t} (by index) may be added up, for the charts that add values up (100% stacked,
-   * waterfall); null when every one may. A plugin that knows its measures' aggregations overrides it.
+   * waterfall). None by default: adding up averages or ratios gives wrong numbers. A plugin that knows its measures'
+   * aggregations overrides it (Analytics Studio with {@link PdfCharts#additive}).
    */
   protected java.util.function.IntPredicate additive( JsonNode file, TableData t ) {
-    return null;
+    return c -> false;
   }
 
   /** The schedule asked for a CSV of the data rows only. */

@@ -75,6 +75,30 @@ public final class PdfCharts {
     }
   }
 
+  /**
+   * Which columns of an analysis's table may be added up (CWBA-411, CWBA-805): its base measures whose cube aggregator
+   * is SUM or COUNT, by their own name or the one they have when limited to a period. Averages, ratios and calculated
+   * measures aren't; with no cube nothing is, since what isn't known to add up isn't added up.
+   */
+  public static IntPredicate additive( TableData t, JsonNode file, org.pentaho.studio.mdx.CubeModel cube ) {
+    if ( cube == null ) {
+      return c -> false;
+    }
+    java.util.Set<String> out = new java.util.HashSet<>();
+    for ( JsonNode m : file.path( "measures" ) ) {
+      String base = Json.text( m, "base", "" );
+      String aggregator = cube.measureAggregators.getOrDefault( base, "" ).toUpperCase( java.util.Locale.ROOT );
+      if ( "base".equals( Json.text( m, "kind", "" ) ) && ( "SUM".equals( aggregator ) || "COUNT".equals( aggregator ) ) ) {
+        out.add( base );
+        out.add( "[Measures].[__" + Json.text( m, "id", "" ).replace( "]", "]]" ) + "]" );
+      }
+    }
+    return c -> {
+      String key = c < t.keys.size() && t.keys.get( c ) != null ? t.keys.get( c ) : "";
+      return out.contains( key.startsWith( "cmp:" ) ? key.substring( 4 ) : key );
+    };
+  }
+
   /** The chart as SVG, for a place {@code width} × {@code height} points; null when it isn't drawn. */
   public static String svg( TableData t, JsonNode options, JsonNode measures, JsonNode model, IntPredicate adds, float width, float height ) {
     if ( t == null || !draws( t.view ) || t.labelColumns < 0 ) {
