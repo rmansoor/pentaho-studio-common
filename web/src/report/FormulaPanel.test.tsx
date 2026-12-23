@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FormulaPanel, useFormulaCheck, type FormulaCatalog, type FormulaCheck } from './FormulaPanel';
+import { FormulaPanel, fieldRef, quoteFieldRefs, useFormulaCheck, type FormulaCatalog, type FormulaCheck, type FormulaField } from './FormulaPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const fn = (name: string, restricted?: string) => ({ name, description: `${name} of values`, parameters: [{ name: 'a', mandatory: true }, { name: 'b', mandatory: true }, { name: 'c', mandatory: false }], repeats: false, ...(restricted ? { restricted } : {}) });
@@ -11,12 +11,12 @@ let host: HTMLDivElement;
 let root: Root;
 let check: ReturnType<typeof vi.fn<(f: string) => Promise<FormulaCheck>>>;
 
-function Page({ equals }: { equals: boolean }) {
+function Page({ equals, fields = [{ name: 'PAID', label: 'Paid' }] }: { equals: boolean; fields?: FormulaField[] }) {
   const [text, setText] = useState('');
   const state = useFormulaCheck(text, true, check);
-  return <><output>{state.problem ?? 'ready'}</output><FormulaPanel text={text} onChange={setText} state={state} catalog={catalog} fields={[{ name: 'PAID', label: 'Paid' }]} leadingEquals={equals} /></>;
+  return <><output>{state.problem ?? 'ready'}</output><FormulaPanel text={text} onChange={setText} state={state} catalog={catalog} fields={fields} leadingEquals={equals} /></>;
 }
-const show = (equals = false) => act(async () => root.render(<QueryClientProvider client={new QueryClient()}><Page equals={equals} /></QueryClientProvider>));
+const show = (equals = false, fields?: FormulaField[]) => act(async () => root.render(<QueryClientProvider client={new QueryClient()}><Page equals={equals} fields={fields} /></QueryClientProvider>));
 const area = () => host.querySelector('textarea')!;
 const status = () => host.querySelector('output')!.textContent;
 const button = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -71,3 +71,33 @@ it('doesn’t insert a function the server refuses, and says why', async () => {
   expect(host.textContent).toContain('It runs a query.');
   expect(button('Insert')).toBeUndefined();
 });
+
+const MDX = ['[Measures].[Margin]', '[Procedure].[Procedure Category]', 'PAID'];
+
+it('refers to a field by [name], quoted when the name has brackets or quotes (MDX fields)', () => {
+  expect(fieldRef('PAID')).toBe('[PAID]');
+  expect(fieldRef('Customer Name')).toBe('[Customer Name]');
+  expect(fieldRef('[Measures].[Margin]')).toBe('["[Measures].[Margin]"]');
+  expect(fieldRef('say "hi"')).toBe('["say ""hi"""]');
+});
+
+it('quotes MDX field names written bare, and leaves strings and quoted references alone', () => {
+  expect(quoteFieldRefs('=[Measures].[Margin] / [PAID]', MDX)).toBe('=["[Measures].[Margin]"] / [PAID]');
+  expect(quoteFieldRefs('=[[Measures].[Margin]] * 2', MDX)).toBe('=["[Measures].[Margin]"] * 2');
+  expect(quoteFieldRefs('=["[Measures].[Margin]"] & "[Measures].[Margin]"', MDX)).toBe('=["[Measures].[Margin]"] & "[Measures].[Margin]"');
+  expect(quoteFieldRefs('=IF([Procedure].[Procedure Category] = "Lab"; [Measures].[Margin]; 0)', MDX))
+    .toBe('=IF(["[Procedure].[Procedure Category]"] = "Lab"; ["[Measures].[Margin]"]; 0)');
+  expect(quoteFieldRefs('=[Measures].[Other]', MDX)).toBe('=[Measures].[Other]');
+  expect(quoteFieldRefs('=[PAID] * 2', ['PAID'])).toBe('=[PAID] * 2');
+});
+
+it('inserts an MDX field in the form that parses, and fixes one typed bare when leaving the text', async () => {
+  await show(true, [{ name: '[Measures].[Margin]' }, { name: 'PAID', label: 'Paid' }]);
+  await act(async () => { button('[Measures].[Margin]')!.click(); });
+  expect(area().value).toBe('=["[Measures].[Margin]"]');
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+  await act(async () => { set.call(area(), '=[Measures].[Margin] * 2'); area().dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { area().focus(); area().blur(); });
+  expect(area().value).toBe('=["[Measures].[Margin]"] * 2');
+});
+

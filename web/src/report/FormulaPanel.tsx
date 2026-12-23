@@ -34,6 +34,30 @@ export interface FormulaResult {
   /** The first row of the report's data it was evaluated against. */
   row?: Record<string, unknown>;
 }
+/**
+ * How a formula refers to a field (CWBA-823): [name], or ["name"] when the name has brackets or quotes, as an MDX
+ * source's fields do ([Measures].[Margin]); written bare, those don't parse.
+ */
+export function fieldRef(name: string): string {
+  return /[[\]"]/.test(name) ? `["${name.replace(/"/g, '""')}"]` : `[${name}]`;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The text with the fields among `names` that need the quoted form, written bare ([Measures].[Margin] or
+ * [[Measures].[Margin]]), turned into references that parse. Text strings and quoted references are left as they are.
+ */
+export function quoteFieldRefs(text: string, names: string[]): string {
+  const odd = [...new Set(names.filter((n) => /[[\]"]/.test(n)))].sort((a, b) => b.length - a.length);
+  if (!odd.length || !text) return text;
+  const any = odd.map(escapeRe).join('|');
+  const bare = new RegExp(`\\[(${any})\\]|(${any})`, 'g');
+  // strings and references already quoted ("…" and ["…"]) stay as they are
+  return text.split(/(\["(?:[^"]|"")*"\]|"(?:[^"]|"")*")/).map((part, i) =>
+    i % 2 ? part : part.replace(bare, (_m, wrapped: string | undefined, plain: string | undefined) => fieldRef(wrapped ?? plain!))).join('');
+}
+
 /** A field a formula can read as [name]. */
 export interface FormulaField {
   name: string;
@@ -76,7 +100,7 @@ export function useFormulaCheck(text: string, open: boolean, check: (formula: st
 /** "The formula is valid; uses …; reads …." */
 function validText(check: FormulaCheck): string {
   const functions = check.functions?.length ? check.functions.join(', ') : '';
-  const fields = check.references?.length ? check.references.map((r) => `[${r}]`).join(', ') : '';
+  const fields = check.references?.length ? check.references.map(fieldRef).join(', ') : '';
   if (functions && fields) return tx('formula.validUsesReads', { functions, fields });
   if (functions) return tx('formula.validUses', { functions });
   if (fields) return tx('formula.validReads', { fields });
@@ -145,6 +169,7 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
     <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-4">
       <div className="flex min-w-0 flex-col gap-2">
         <textarea ref={area} aria-label={tx('formula.formula')} aria-invalid={check?.ok === false} spellCheck={false} rows={rows} value={text} onChange={(e) => onChange(e.target.value)}
+          onBlur={() => { const fixed = quoteFieldRefs(text, fields.map((f) => f.name)); if (fixed !== text) onChange(fixed); }}
           className={cx('w-full rounded-md border bg-surface p-2 font-mono text-[13px] leading-5 outline-none focus:ring-2', check?.ok === false ? 'border-danger focus:ring-danger/20' : 'border-line focus:ring-accent/20')} />
         <div aria-live="polite" className="min-h-[2.5rem] text-xs">
           {checking && text.trim() !== '' && <span className="text-ink-faint">{tx('formula.checking')}</span>}
@@ -182,7 +207,7 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
           {fieldsError && <div className="text-xs text-danger">{fieldsError}</div>}
           <div className="flex max-h-32 flex-wrap gap-1 overflow-auto">
             {shown.map((f) => (
-              <button key={f.name} type="button" title={f.title ?? `[${f.name}]${f.group ? ` · ${f.group}` : ''}`} onClick={() => insert(`[${f.name}]`)}
+              <button key={f.name} type="button" title={f.title ?? `${fieldRef(f.name)}${f.group ? ` · ${f.group}` : ''}`} onClick={() => insert(fieldRef(f.name))}
                 className={cx('rounded border px-1.5 py-0.5 text-[11px] hover:bg-sunken', f.label ? '' : 'font-mono', f.look ? LOOK[f.look] : 'border-line')}>
                 {f.label ?? f.name}
               </button>
