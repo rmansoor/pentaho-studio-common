@@ -23,6 +23,13 @@ export const PALETTES: Record<string, string[]> = {
   colorblind: ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9', '#d55e00', '#f0e442', '#000000'],
 };
 
+const HEX = /^#[0-9a-f]{6}$/i;
+/** The series colours a chart uses: the options' own colours when there are valid ones (CWBA-796), else its palette's. */
+export function seriesColors(opts: Pick<AnalysisOptions, 'palette' | 'colors'>): string[] {
+  const own = (opts.colors ?? []).filter((c) => HEX.test(c));
+  return own.length ? own : PALETTES[opts.palette] ?? PALETTES.studio;
+}
+
 export interface ChartTypeInfo {
   id: ChartType;
   /** The type's name in the user's language (CWBA-54). */
@@ -130,7 +137,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
   const cols = model.columns
     .map((c, index) => ({ c, index }))
     .filter(({ c }) => !c.measure.hideInChart && !c.key.startsWith('coltotal-'));
-  const palette = PALETTES[opts.palette] ?? PALETTES.studio;
+  const palette = seriesColors(opts);
   const multiMeasure = new Set(cols.map((x) => x.c.measureIndex)).size > 1;
   const seriesName = (c: (typeof cols)[number]['c']) =>
     [...c.path.map((p) => p.caption), multiMeasure || c.path.length === 0 ? c.measure.caption : '']

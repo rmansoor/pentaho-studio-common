@@ -40,6 +40,8 @@ public class TableData {
   /** The notice asks to save the document again, which the schedule's owner is told too (CWBA-446). */
   public boolean saveAgain;
   public byte[] chartPng;
+  /** The chart's series colours (CWBA-796: a brand theme's, or the dashboard's palette); null for the usual ones. */
+  public List<java.awt.Color> colors;
   /** Analyses: the table as the screen shows it; null when only the rows above are known. */
   public PivotLayout pivot;
   /** The PDF's paper (a4, letter or a3) and orientation (auto, portrait or landscape); null for the usual ones. */

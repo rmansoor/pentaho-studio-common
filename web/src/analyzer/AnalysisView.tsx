@@ -3,7 +3,7 @@ import { ensureRegionMap, ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
-import { PALETTES, buildChart, needsSums, sumsOnly, type ChartPointRef } from '../lib/chart';
+import { buildChart, seriesColors, needsSums, sumsOnly, type ChartPointRef } from '../lib/chart';
 import { withExtras, type ChartExtras } from '../lib/chartExtras';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
@@ -65,7 +65,7 @@ export function AnalysisView({
   const built = useMemo(() => {
     if (view === 'table' || view === 'kpi' || (isMap && mapReady !== mapKey)) return null;
     const b = buildChart(model, view, options, dark);
-    return extras ? { ...b, option: withExtras(b.option, view, extras, PALETTES[options.palette] ?? PALETTES.studio) } : b;
+    return extras ? { ...b, option: withExtras(b.option, view, extras, seriesColors(options)) } : b;
   }, [model, view, options, dark, mapReady, mapKey, extras]);
   const lastPointer = useRef({ x: 0, y: 0 });
   /** The innermost row member of a row: the one a point stands for. */
@@ -74,7 +74,7 @@ export function AnalysisView({
   if (view === 'table') {
     return (
       <div className="h-full overflow-auto">
-        <PivotTable model={model} emptyText={options.emptyCellText} compact={compact} trend={trend} trendColor={(PALETTES[options.palette] ?? PALETTES.studio)[0]} {...handlers} />
+        <PivotTable model={model} emptyText={options.emptyCellText} compact={compact} trend={trend} trendColor={seriesColors(options)[0]} {...handlers} />
       </div>
     );
   }

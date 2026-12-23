@@ -87,6 +87,7 @@ public final class ChartImages {
       return null;
     }
     boolean legend = series.size() > 1;
+    Color[] colors = t.colors == null || t.colors.isEmpty() ? PALETTE : t.colors.toArray( new Color[ 0 ] );
     if ( "pie".equals( t.view ) || "donut".equals( t.view ) ) {
       DefaultPieDataset ds = new DefaultPieDataset();
       int c = series.get( 0 );
@@ -105,7 +106,7 @@ public final class ChartImages {
       plot.setLabelGenerator( null );
       plot.setSectionOutlinesVisible( false );
       for ( int i = 0; i < ds.getItemCount(); i++ ) {
-        plot.setSectionPaint( ds.getKey( i ), PALETTE[ i % PALETTE.length ] );
+        plot.setSectionPaint( ds.getKey( i ), colors[ i % colors.length ] );
       }
       style( chart, true );
       return chart;
@@ -157,7 +158,7 @@ public final class ChartImages {
     plot.getRangeAxis().setTickLabelFont( new Font( "SansSerif", Font.PLAIN, 9 ) );
     plot.getRangeAxis().setTickLabelPaint( INK );
     for ( int i = 0; i < series.size(); i++ ) {
-      plot.getRenderer().setSeriesPaint( i, PALETTE[ i % PALETTE.length ] );
+      plot.getRenderer().setSeriesPaint( i, colors[ i % colors.length ] );
       plot.getRenderer().setSeriesStroke( i, new BasicStroke( 2f ) );
     }
     if ( plot.getRenderer() instanceof BarRenderer ) {
