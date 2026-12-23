@@ -29,6 +29,7 @@ export const analysis: Shape<typeof en> = {
     remove: 'Retirer {label}',
   },
   view: {
+    trend: 'Tendance',
     total: 'Total',
     loadingMap: 'Chargement de la carte…',
   },

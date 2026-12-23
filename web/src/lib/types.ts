@@ -721,6 +721,8 @@ export interface DashboardWidget {
   annotations?: WidgetAnnotation[];
   /** A forecast and reference lines (targets) on a chart widget (CWBA-168). */
   chartExtras?: WidgetChartExtras;
+  /** A table's trend sparkline per row and data bars on every measure (CWBA-793). */
+  tableExtras?: { trend?: 'line' | 'bar'; bars?: 'bar-red' | 'bar-green' | 'bar-blue' };
 }
 /**
  * What a chart widget draws on top of its data (CWBA-168): the next periods forecast with a band, and reference lines
