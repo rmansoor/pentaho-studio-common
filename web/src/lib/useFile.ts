@@ -69,7 +69,8 @@ export function useFileDocument<T extends AnySpec>(
     },
     [queryHidden],
   );
-  const saveTo = useCallback(
+  /** Writes the file; throws when the server refuses, so a Save dialog can keep the name and say why (CWBA-830). */
+  const write = useCallback(
     async (target: string) => {
       if (!doc.value) return;
       if (queryHidden) {
@@ -83,24 +84,32 @@ export function useFileDocument<T extends AnySpec>(
         value = { ...value, title: base };
         doc.set(value);
       }
+      let toWrite = value;
       try {
-        let toWrite = value;
-        try {
-          toWrite = prepareRef.current ? await prepareRef.current(value) : value;
-        } catch {
-          /* save without the snapshot rather than not at all */
-        }
-        await saveFile(target, JSON.stringify(toWrite, null, 2));
-        setPath(target);
-        setSavedAt(value === doc.value ? doc.dirtyCount : doc.dirtyCount + 1);
-        setRouteToFile(target, 'edit');
-        toast(tx('file.saved', { name: target.split('/').pop() }));
+        toWrite = prepareRef.current ? await prepareRef.current(value) : value;
+      } catch {
+        /* save without the snapshot rather than not at all */
+      }
+      await saveFile(target, JSON.stringify(toWrite, null, 2));
+      setPath(target);
+      setSavedAt(value === doc.value ? doc.dirtyCount : doc.dirtyCount + 1);
+      setRouteToFile(target, 'edit');
+      toast(tx('file.saved', { name: target.split('/').pop() }));
+    },
+    [doc, path, queryHidden],
+  );
+  const saveTo = useCallback(
+    async (target: string) => {
+      try {
+        await write(target);
       } catch (e) {
         toast((e as Error).message, 'error');
       }
     },
-    [doc, path, queryHidden],
+    [write],
   );
+  /** For the Save dialog's onChoose: a refusal comes back to the dialog instead of a toast. */
+  const saveAsTo = write;
   // Ctrl+S too: without Create Content, say why rather than send a save the server refuses (CWBA-783).
   const save = useCallback(async () => {
     if (!(await canCreateContent())) {
@@ -137,5 +146,5 @@ export function useFileDocument<T extends AnySpec>(
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  return { doc, path, dirty, loading, loadError, save, saveTo, saveAsOpen, setSaveAsOpen, setPrepare, ext: EXT[kind] };
+  return { doc, path, dirty, loading, loadError, save, saveTo, saveAsTo, saveAsOpen, setSaveAsOpen, setPrepare, ext: EXT[kind] };
 }
