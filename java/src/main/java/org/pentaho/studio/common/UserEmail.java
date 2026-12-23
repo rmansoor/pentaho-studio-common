@@ -86,6 +86,30 @@ public final class UserEmail {
     return of( s == null ? null : s.getName(), UserEmail::own, UserEmail::ssoLookup );
   }
 
+  /**
+   * The address to write to {@code user} (for example someone @mentioned), or null when they have none: their own
+   * setting, read as them, else their verified single sign-on address. Never lists users. For server code that has
+   * already checked the user may be written to (for a mention: that they can read the dashboard).
+   */
+  public static String of( String user ) {
+    if ( user == null || user.isBlank() ) {
+      return null;
+    }
+    IPentahoSession s = PentahoSessionHolder.getSession();
+    Supplier<Optional<String>> own = s != null && user.equals( s.getName() ) ? UserEmail::own : () -> ownOf( user );
+    return of( user, own, UserEmail::ssoLookup ).orElse( null );
+  }
+
+  /** Another user's own setting, read in a session of theirs (user settings are per session user). */
+  static Optional<String> ownOf( String user ) {
+    try {
+      return org.pentaho.platform.engine.security.SecurityHelper.getInstance().runAsUser( user, UserEmail::own );
+    } catch ( Exception | LinkageError e ) {
+      LOG.warn( "Couldn't read a user's email setting", e );
+      return Optional.empty();
+    }
+  }
+
   static Optional<String> of( String user, Supplier<Optional<String>> own, Supplier<Function<String, String>> sso ) {
     if ( user == null || user.isBlank() ) {
       return Optional.empty();
