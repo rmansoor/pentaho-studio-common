@@ -53,6 +53,15 @@ export const analysis: Shape<typeof en> = {
     MAX: 'mayor valor de las filas mostradas',
   },
   noRowsAbove: 'Este subtotal no tiene filas encima',
+  describe: {
+    chart: '{type}: {title}.',
+    empty: 'No tiene datos.',
+    values: '{count, plural, one {# valor} other {# valores}} de {measure}.',
+    range: 'Máximo: {top}, {topValue}. Mínimo: {bottom}, {bottomValue}.',
+    trend: 'De {first}, {firstValue}, a {last}, {lastValue}.',
+    one: '{label}: {value}.',
+    series: '{count} series: {names}.',
+  },
   filter: {
     is: '{caption} es {values}',
     isNot: '{caption} no es {values}',

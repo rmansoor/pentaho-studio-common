@@ -53,6 +53,15 @@ export const analysis: Shape<typeof en> = {
     MAX: 'größter Wert der angezeigten Zeilen',
   },
   noRowsAbove: 'Über dieser Zwischensumme stehen keine Zeilen',
+  describe: {
+    chart: '{type}: {title}.',
+    empty: 'Es enthält keine Daten.',
+    values: '{count, plural, one {# Wert} other {# Werte}} von {measure}.',
+    range: 'Höchster: {top}, {topValue}. Niedrigster: {bottom}, {bottomValue}.',
+    trend: 'Von {first}, {firstValue}, bis {last}, {lastValue}.',
+    one: '{label}: {value}.',
+    series: '{count} Reihen: {names}.',
+  },
   filter: {
     is: '{caption} ist {values}',
     isNot: '{caption} ist nicht {values}',
