@@ -31,6 +31,9 @@ final class PivotPdf {
     Map.entry( "fuchsia", new Color( 0xFF00FF ) ), Map.entry( "magenta", new Color( 0xFF00FF ) ), Map.entry( "brown", new Color( 0xA52A2A ) ), Map.entry( "pink", new Color( 0xFFC0CB ) ) );
   private static final Color SUBTOTAL_BG = new Color( 0xF2, 0xF4, 0xFA );
   private static final Color TOTAL_BG = new Color( 0xE1, 0xE4, 0xEF );
+  /** The trend's colour: the first of the studio palette, as on screen. */
+  private static final Color TREND = new Color( 0x4F, 0x5B, 0xD5 );
+  private static final float TREND_LETTERS = 12;
 
   private PivotPdf() {
   }
@@ -38,12 +41,15 @@ final class PivotPdf {
   /** @param width the room there is, or 0: a table that needs more gets smaller letters, so that its numbers stay whole */
   static PdfPTable table( PivotLayout p, int maxRows, float most, float width ) {
     int labels = Math.max( 1, p.labels.size() );
-    int n = labels + p.names.size();
+    List<Integer> trendColumns = p.trend == null ? List.of() : p.trendColumns();
+    boolean trend = !trendColumns.isEmpty();
+    int n = labels + p.names.size() + ( trend ? 1 : 0 );
     float[] letters = letters( p, labels );
     float[] widths = new float[ n ];
     float all = 0;
     for ( int i = 0; i < n; i++ ) {
-      widths[ i ] = letters[ i ] * LETTER + 2 * PAD;
+      // a trend's small chart takes about as much room as twelve letters
+      widths[ i ] = ( i < letters.length ? letters[ i ] : TREND_LETTERS ) * LETTER + 2 * PAD;
       all += widths[ i ];
     }
     float size = width <= 0 ? most : Math.min( most, Math.max( SMALLEST, width / all ) );
@@ -80,6 +86,13 @@ final class PivotPdf {
           c.setHorizontalAlignment( Element.ALIGN_RIGHT );
           table.addCell( c );
         }
+      }
+      if ( trend ) {
+        PdfPCell c = cell( pad, last ? "Trend" : "", head, HEAD_BG );
+        if ( !last ) {
+          c.setBorder( Rectangle.NO_BORDER );
+        }
+        table.addCell( c );
       }
     }
 
@@ -129,6 +142,19 @@ final class PivotPdf {
         }
         table.addCell( c );
       }
+      if ( trend ) {
+        List<Double> values = new ArrayList<>();
+        for ( int i : trendColumns ) {
+          Double v = i < row.cells.size() ? row.cells.get( i ).value : null;
+          if ( v != null && Double.isFinite( v ) ) {
+            values.add( v );
+          }
+        }
+        PdfPCell c = cell( pad, "", font, bg );
+        boolean bars = "bar".equals( p.trend );
+        c.setCellEvent( ( cell, at, canvases ) -> spark( canvases[ PdfPTable.LINECANVAS ], at, pad, values, bars ) );
+        table.addCell( c );
+      }
     }
     if ( hidden > 0 ) {
       table.addCell( more( hidden, n, soft, pad ) );
@@ -176,6 +202,49 @@ final class PivotPdf {
   /** In letters of average width; Chinese, Japanese and Korean ones count double. */
   private static float length( String s ) {
     return s == null ? 0 : (float) s.codePoints().mapToDouble( c -> c >= 0x1100 && Character.isIdeographic( c ) || c >= 0x3040 && c < 0xD7B0 ? 2 : 1 ).sum();
+  }
+
+  /** A row's trend, as the Sparkline component draws it: a line through the values, or a bar for each. */
+  static void spark( PdfContentByte g, Rectangle at, float pad, List<Double> values, boolean bars ) {
+    if ( values.size() < ( bars ? 1 : 2 ) ) {
+      return;
+    }
+    double lo = values.stream().mapToDouble( Double::doubleValue ).min().orElse( 0 );
+    double hi = values.stream().mapToDouble( Double::doubleValue ).max().orElse( 0 );
+    if ( bars ) {
+      lo = Math.min( 0, lo );
+      hi = Math.max( 0, hi );
+    }
+    double span = hi == lo ? 1 : hi - lo;
+    float left = at.getLeft() + pad;
+    float bottom = at.getBottom() + pad;
+    float w = Math.max( 1, at.getWidth() - 2 * pad );
+    float h = Math.max( 1, at.getHeight() - 2 * pad );
+    g.saveState();
+    if ( bars ) {
+      g.setColorFill( TREND );
+      float step = w / values.size();
+      float zero = (float) ( bottom + ( 0 - lo ) / span * h );
+      for ( int i = 0; i < values.size(); i++ ) {
+        float y = (float) ( bottom + ( values.get( i ) - lo ) / span * h );
+        g.rectangle( left + i * step + step * 0.15f, Math.min( zero, y ), step * 0.7f, Math.max( 0.3f, Math.abs( y - zero ) ) );
+      }
+      g.fill();
+    } else {
+      g.setColorStroke( TREND );
+      g.setLineWidth( 0.8f );
+      for ( int i = 0; i < values.size(); i++ ) {
+        float x = left + w * i / ( values.size() - 1 );
+        float y = (float) ( bottom + ( values.get( i ) - lo ) / span * h );
+        if ( i == 0 ) {
+          g.moveTo( x, y );
+        } else {
+          g.lineTo( x, y );
+        }
+      }
+      g.stroke();
+    }
+    g.restoreState();
   }
 
   private static void bar( PdfContentByte g, Rectangle at, Color color, float pct ) {

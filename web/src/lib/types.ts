@@ -224,6 +224,8 @@ export interface AnalysisOptions {
   legend: 'top' | 'right' | 'bottom' | 'none';
   dataLabels: boolean;
   palette: string;
+  /** Series colours that take the palette's place (CWBA-796: a brand theme's chart colours), #rrggbb; not saved with the analysis. */
+  colors?: string[];
   /** The country a region map shows (CWBA-794), as its ISO 3166-1 alpha-2 code, e.g. 'DE'. */
   mapCountry?: string;
   emptyCellText: string;

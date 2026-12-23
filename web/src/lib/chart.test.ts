@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brushedPoints, brushOption, rangePoints } from '../components/Chart';
-import { buildChart, chartChoices, sumsOnly } from './chart';
+import { buildChart, chartChoices, PALETTES, seriesColors, sumsOnly } from './chart';
 import type { PivotModel } from './pivot';
 import type { AnalysisOptions } from './types';
 
@@ -88,5 +88,13 @@ describe('charts that add values up (CWBA-417)', () => {
     expect(text(true, { name: 'EMEA', value: 7 })).toBe('EMEA: <b>7</b>');
     expect(text(false, { name: 'EMEA', value: 7 })).toBe('EMEA');
     expect(text(false, { name: 'France', value: 4, rowIndex: 0 })).toBe('France: <b>4</b>');
+  });
+});
+
+describe('series colours (CWBA-796)', () => {
+  it('uses the options’ own colours over the palette, ignoring bad ones', () => {
+    expect(seriesColors({ palette: 'warm', colors: ['#112233', 'red', '#abcdef'] })).toEqual(['#112233', '#abcdef']);
+    expect(seriesColors({ palette: 'warm', colors: ['nope'] })).toEqual(PALETTES.warm);
+    expect(seriesColors({ palette: 'unknown' })).toEqual(PALETTES.studio);
   });
 });
