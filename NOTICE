@@ -5,3 +5,6 @@ Third-party data
 web/src/geo/admin1/*.json: country regions (admin-1) from Natural Earth, ne_10m_admin_1_states_provinces,
 version 5.1.1 (https://www.naturalearthdata.com/), simplified. Natural Earth is in the public domain.
 See web/src/geo/README.md for how the files are made.
+
+The studio-common jar includes the PDF chart kernel (Apache ECharts, ZRender, topojson-client and map data); their
+notices are in java/src/main/resources/org/pentaho/studio/render/kernel/NOTICE, which the jar carries beside the kernel.

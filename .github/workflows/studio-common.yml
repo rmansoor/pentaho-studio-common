@@ -105,6 +105,12 @@ jobs:
           echo "version=$(ls "$lib" | sed -n 's/^pentaho-platform-core-\(.*\)\.jar$/\1/p' | head -1)" >> "$GITHUB_OUTPUT"
           echo "jackson=$(ls "$lib" | sed -n 's/^jackson-databind-\(.*\)\.jar$/\1/p' | head -1)" >> "$GITHUB_OUTPUT"
 
+      # Before Maven: the jar's build runs web/scripts/build-chart-kernel.mjs (CWBA-805), which needs these
+      - name: Install web dependencies
+        run: |
+          (cd pentaho-platform/helix-console && npm ci --no-audit --no-fund)
+          (cd pentaho-studio-common/web && npm ci --no-audit --no-fund)
+
       - name: Build and test the jar
         working-directory: pentaho-studio-common/java
         run: >
@@ -115,9 +121,7 @@ jobs:
 
       - name: Typecheck and test the web package
         run: |
-          (cd pentaho-platform/helix-console && npm ci --no-audit --no-fund)
           cd pentaho-studio-common/web
-          npm ci --no-audit --no-fund
           npm run typecheck
           npm test
 

@@ -31,9 +31,18 @@ Nothing here is deployed on its own: each plugin bundles it at build time.
   Only JDK types cross the plugin boundary. studio-dashboards uses `xview.tableData` and `xtable.tableData`
   to render widgets into scheduled dashboard PDFs.
 
-Build and install (plugins depend on it through the local Maven repository):
+- `render.ChartKernel`, `render.SvgPdf`, `render.PdfCharts` (CWBA-165, CWBA-805) — the PDFs' charts as the browser
+  draws them: `web/src/pdfcharts/kernel.ts` (the browser's `buildChart` + `withExtras` and ECharts) bundled into one
+  ES5 script, run in a sandboxed Rhino (no Java reachable, instruction and time limits, a fresh scope per chart), its SVG
+  drawn into the PDF as vectors. `TableBackgroundAction` uses it for scheduled analyses and reports, studio-dashboards
+  for its widgets. Limits are the plugin's `pdf-chart-*` settings (`ChartKernel.configure`).
+
+Build and install (plugins depend on it through the local Maven repository). **The build needs Node** (the version in
+`.github/workflows/studio-common.yml`) and the web package's dependencies: Maven runs `web/scripts/build-chart-kernel.mjs`
+to build the chart kernel into the jar, and fails when it can't.
 
 ```sh
+(cd web && npm ci)
 cd java
 mvn -s ../../maven-config/settings.xml -Dpentaho.lib=<server>/tomcat/webapps/pentaho/WEB-INF/lib \
     -Dpentaho.version=11.1.0.0-SNAPSHOT -Djackson.version=<jackson in that lib> install
