@@ -24,7 +24,7 @@ export function CrosstabTable({ spec, data }: { spec: ReportSpec; data: MetaQuer
               {x.rows.map((r, i) => <th key={r}>{level === x.columns.length - 1 && i === 0 ? '' : ''}</th>)}
               {p.colKeys.map((k, ci) => (
                 <th key={ci} colSpan={nm} style={{ textAlign: 'center' }}>
-                  <div className="text-[10px] font-normal opacity-70">{cap(f)}</div>
+                  <div className="text-xs font-normal opacity-70">{cap(f)}</div>
                   {label(k[level])}
                 </th>
               ))}

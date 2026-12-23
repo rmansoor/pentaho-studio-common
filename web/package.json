@@ -6,7 +6,8 @@
   "description": "Shared UI, API helpers and document models/views for the Studio plugins (analytics-studio, studio-reporting, studio-dashboards). Consumed as TypeScript source via a file: link.",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:text-size": "node scripts/check-text-size.mjs src"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

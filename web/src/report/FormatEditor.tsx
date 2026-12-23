@@ -87,7 +87,7 @@ export function FormatEditor({ open, kind, pattern, nullText, preview: show, pre
             </Field>
           )}
           {patternError && <div role="alert" className="mb-2 text-xs text-danger">{patternError}</div>}
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('format.preview')}</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('format.preview')}</div>
           <table aria-label={t('format.preview')} className="mt-1 w-full text-xs">
             <tbody>
               {kind === 'message' ? (
@@ -112,11 +112,11 @@ export function FormatEditor({ open, kind, pattern, nullText, preview: show, pre
           </table>
         </div>
         <div>
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t('format.commonFormats')}</div>
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('format.commonFormats')}</div>
           <ul className="flex flex-col gap-0.5">
             {presets.map((x) => (
               <li key={x.pattern}><button className="w-full rounded px-1.5 py-1 text-left text-xs hover:bg-sunken" onClick={() => setP(x.pattern)}>
-                <span className="block">{x.label}</span>{x.pattern && <code className="text-[11px] text-ink-faint">{x.pattern}</code>}</button></li>
+                <span className="block">{x.label}</span>{x.pattern && <code className="text-xs text-ink-faint">{x.pattern}</code>}</button></li>
             ))}
           </ul>
         </div>

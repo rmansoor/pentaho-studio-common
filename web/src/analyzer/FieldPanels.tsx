@@ -103,7 +103,7 @@ export function FieldList({
                 {l.caption}
                 {d.hierarchies.length > 1 && <span className="text-ink-faint"> · {h.caption}</span>}
               </span>
-              {l.cardinality > 0 && <span className="ml-auto text-[11px] text-ink-faint">{l.cardinality.toLocaleString()}</span>}
+              {l.cardinality > 0 && <span className="ml-auto text-xs text-ink-faint">{l.cardinality.toLocaleString()}</span>}
             </DraggableField>
           )),
       ),
@@ -229,7 +229,7 @@ export function LayoutPanel({
   filterLabel: (id: string) => string;
 }) {
   const levelBadge = (sort?: string | null, sub?: boolean) =>
-    (sort || sub) && <span className="text-[10px] font-semibold text-ink-soft">{[sort === 'ASC' ? 'A→Z' : sort === 'DESC' ? 'Z→A' : '', sub ? 'Σ' : ''].filter(Boolean).join(' ')}</span>;
+    (sort || sub) && <span className="text-xs font-semibold text-ink-soft">{[sort === 'ASC' ? 'A→Z' : sort === 'DESC' ? 'Z→A' : '', sub ? 'Σ' : ''].filter(Boolean).join(' ')}</span>;
   return (
     <div className="h-full overflow-auto p-3">
       <DropZone zone="rows" title={t(chartMode ? 'layout.xAxis' : 'layout.rows')} hint={t('layout.dropLevels')} empty={!spec.rows.length}>
@@ -252,7 +252,7 @@ export function LayoutPanel({
             kind="measure"
             menu={measureMenu(m.id)}
             onRemove={() => onRemoveMeasure(m.id)}
-            badge={(m.sort || (m.kind !== 'base')) && <span className="text-[10px] font-semibold text-ink-soft">{[m.kind !== 'base' ? 'ƒ' : '', m.sort === 'DESC' ? '↓' : m.sort === 'ASC' ? '↑' : ''].join(' ')}</span>}
+            badge={(m.sort || (m.kind !== 'base')) && <span className="text-xs font-semibold text-ink-soft">{[m.kind !== 'base' ? 'ƒ' : '', m.sort === 'DESC' ? '↓' : m.sort === 'ASC' ? '↑' : ''].join(' ')}</span>}
           />
         ))}
       </DropZone>

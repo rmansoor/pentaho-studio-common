@@ -1,0 +1,2 @@
+# CWBA-831: text drawn as part of the content (charts in reports), not UI chrome.
+src/report/reportCharts.ts

@@ -193,14 +193,14 @@ export function DataPicker(props: DataPickerProps) {
         </span>
         {d?.certification && (
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok/10 px-2 py-0.5 text-[11px] text-ok"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok/10 px-2 py-0.5 text-xs text-ok"
             title={d.certification.note ? t('dataPicker.certifiedByNote', { by: d.certification.by, note: d.certification.note }) : t('dataPicker.certifiedBy', { by: d.certification.by })}
           >
             <BadgeCheck size={12} aria-hidden /> {t('dataPicker.certified')}
           </span>
         )}
         {d?.warning && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] text-danger" title={d.warning.message ?? ''}>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger" title={d.warning.message ?? ''}>
             <AlertTriangle size={12} aria-hidden /> {t('dataPicker.refreshFailed')}
           </span>
         )}
@@ -375,8 +375,8 @@ export function DataPreview({ choice, name }: { choice: DataChoice | null; name:
           {cols.slice(0, 60).map((c, i) => (
             <li key={i} className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <span className="shrink-0 font-mono text-[11px] text-ink-soft">{c.type}</span>
-              {c.note && <span className="hidden max-w-[40%] shrink-0 truncate text-[11px] text-ink-faint sm:inline">{c.note}</span>}
+              <span className="shrink-0 font-mono text-xs text-ink-soft">{c.type}</span>
+              {c.note && <span className="hidden max-w-[40%] shrink-0 truncate text-xs text-ink-faint sm:inline">{c.note}</span>}
             </li>
           ))}
         </ul>

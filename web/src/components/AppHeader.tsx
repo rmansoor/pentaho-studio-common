@@ -2,7 +2,7 @@ import { CalendarClock, FileBarChart, FilePlus2, FileSpreadsheet, FolderOpen, La
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { studioUrl } from '../lib/route';
 import { PRODUCT, type FileKind } from '../lib/types';
-import { Divider, IconButton, Menu, cx, type MenuItem } from './ui';
+import { Button, Divider, IconButton, Menu, cx, type MenuItem } from './ui';
 import { commonTexts as t } from '../i18n/common';
 import { useCanCreateContent } from '../lib/permissions';
 
@@ -95,7 +95,7 @@ export function AppHeader({
               {dirty && <span className="ml-1.5 text-accent" title={t('header.unsavedChanges')}>•</span>}
             </button>
           )}
-          <div className="truncate text-[11px] text-ink-faint max-sm:hidden">{path ?? t(`header.unsaved.${kind}`)}</div>
+          <div className="truncate text-xs text-ink-faint max-sm:hidden">{path ?? t(`header.unsaved.${kind}`)}</div>
         </div>
       </div>
       <span className="contents max-sm:hidden">
@@ -110,25 +110,28 @@ export function AppHeader({
           ...(newItems?.length ? [{ separator: true }, ...newItems] : []),
         ]}
         trigger={
-          <IconButton label={t('header.new')}>
-            <FilePlus2 size={17} />
-          </IconButton>
+          <Button size="sm" variant="ghost" title={t('header.new')} aria-label={t('header.new')}>
+            <FilePlus2 size={16} aria-hidden="true" /> <span className="max-lg:sr-only" aria-hidden="true">{t('header.new')}</span>
+          </Button>
         }
       />
-      <IconButton label={t('header.open')} onClick={onOpen}>
-        <FolderOpen size={17} />
-      </IconButton>
+      <Button size="sm" variant="ghost" title={t('header.open')} aria-label={t('header.open')} onClick={onOpen}>
+        <FolderOpen size={16} aria-hidden="true" /> <span className="max-lg:sr-only" aria-hidden="true">{t('header.open')}</span>
+      </Button>
       </span>
       {mode === 'edit' && (
         <>
-          <IconButton
-            label={exploreOnly ? `${t('header.save')}: ${t('header.saveNeedsCreate')}` : t('header.save')}
+          <Button
+            size="sm"
+            variant="ghost"
+            title={exploreOnly ? `${t('header.save')}: ${t('header.saveNeedsCreate')}` : t('header.save')}
+            aria-label={exploreOnly ? `${t('header.save')}: ${t('header.saveNeedsCreate')}` : t('header.save')}
             aria-disabled={exploreOnly || undefined}
             className={exploreOnly ? 'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-ink-soft' : undefined}
             onClick={exploreOnly ? undefined : onSave}
           >
-            <Save size={17} />
-          </IconButton>
+            <Save size={16} aria-hidden="true" /> <span className="max-lg:sr-only" aria-hidden="true">{t('header.saveShort')}</span>
+          </Button>
           <span className="contents max-sm:hidden">
             <IconButton
               label={exploreOnly ? `${t('header.saveAs')}: ${t('header.saveNeedsCreate')}` : t('header.saveAs')}
@@ -139,7 +142,7 @@ export function AppHeader({
               <SaveAll size={17} />
             </IconButton>
             {exploreOnly && (
-              <span className="ml-1 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-soft max-lg:hidden" title={t('header.saveNeedsCreate')}>
+              <span className="ml-1 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-ink-soft max-lg:hidden" title={t('header.saveNeedsCreate')}>
                 {t('header.exploreOnly')}
               </span>
             )}

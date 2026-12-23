@@ -16,6 +16,7 @@ export const en = {
     new: 'New',
     open: 'Open…',
     save: 'Save (Ctrl+S)',
+    saveShort: 'Save',
     saveAs: 'Save as…',
     exploreOnly: 'Explore only',
     saveNeedsCreate: 'You can explore here; saving needs the Create Content permission.',

@@ -20,6 +20,7 @@ export const common: Shape<typeof en> = {
     new: 'Nouveau',
     open: 'Ouvrir…',
     save: 'Enregistrer (Ctrl+S)',
+    saveShort: 'Enregistrer',
     saveAs: 'Enregistrer sous…',
     exploreOnly: 'Exploration seule',
     saveNeedsCreate: 'Vous pouvez explorer ici ; enregistrer demande l’autorisation Créer du contenu.',
