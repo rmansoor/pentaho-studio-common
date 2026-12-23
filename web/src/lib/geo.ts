@@ -110,3 +110,64 @@ export function toUsStateName(caption: string): string {
   const hit = Object.values(US).find((n) => n.toLowerCase() === c.toLowerCase());
   return hit ?? c;
 }
+
+/*
+ * Regions of any country (CWBA-794): Natural Earth admin-1 (public domain), simplified to about 1:50m and kept as one
+ * TopoJSON file per country (src/geo/admin1/XX.json, by ISO 3166-1 alpha-2 code). Each is its own file the build
+ * emits beside the app, fetched the first time a map of that country is drawn; nothing is fetched from outside.
+ */
+const ADMIN1 = import.meta.glob<{ default: unknown }>('../geo/admin1/*.json');
+const admin1Loading = new Map<string, Promise<boolean>>();
+const regionNames = new Map<string, { names: string[]; byKey: Map<string, string> }>();
+
+/** The countries a region map can show, as ISO codes. */
+export const regionMapCountries = (): string[] =>
+  Object.keys(ADMIN1)
+    .map((p) => p.slice(p.lastIndexOf('/') + 1, -'.json'.length))
+    .sort();
+
+/** The map id a country's regions are registered under. */
+export const regionMapId = (country: string) => `admin1-${country.toUpperCase()}`;
+
+const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Loads and registers a country's regions; false when there is no file for the country. */
+export function ensureRegionMap(country: string): Promise<boolean> {
+  const cc = country.toUpperCase();
+  const load = ADMIN1[`../geo/admin1/${cc}.json`];
+  if (!load) return Promise.resolve(false);
+  let p = admin1Loading.get(cc);
+  if (!p) {
+    p = (async () => {
+      const [{ feature }, mod] = await Promise.all([import('topojson-client'), load()]);
+      const t = (mod as { default?: unknown }).default ?? mod;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const obj = (t as any).objects[cc] ?? Object.values((t as any).objects)[0];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const fc = feature(t as any, obj) as unknown as GeoCollection & { features: (GeoFeature & { properties: { name: string; iso_3166_2?: string } })[] };
+      fc.features = fc.features.map(unwrapFeature) as typeof fc.features;
+      echarts.registerMap(regionMapId(cc), fc as unknown as Parameters<typeof echarts.registerMap>[1]);
+      const byKey = new Map<string, string>();
+      for (const f of fc.features) {
+        const { name, iso_3166_2: code } = f.properties;
+        byKey.set(fold(name), name);
+        if (code) {
+          byKey.set(fold(code), name);
+          byKey.set(fold(code.slice(code.indexOf('-') + 1)), name);
+        }
+      }
+      regionNames.set(cc, { names: fc.features.map((f) => f.properties.name), byKey });
+      return true;
+    })();
+    admin1Loading.set(cc, p);
+  }
+  return p;
+}
+
+/** Region names of a loaded country (empty until loaded). */
+export const getRegionNames = (country: string) => regionNames.get(country.toUpperCase())?.names ?? [];
+
+/** A row's caption as the region it names: by name (accents and case aside) or by its ISO 3166-2 code, "DE-BY" or "BY". */
+export function toRegionName(caption: string, country: string): string {
+  return regionNames.get(country.toUpperCase())?.byKey.get(fold(caption)) ?? caption.trim();
+}

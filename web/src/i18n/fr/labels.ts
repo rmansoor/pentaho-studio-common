@@ -27,6 +27,8 @@ export const labels: Shape<typeof en> = {
     heatmap: 'Carte de chaleur',
     boxplot: 'Boîte à moustaches',
     geomap: 'Carte (pays)',
+    regionmap: 'Carte (régions d’un pays)',
+    pointmap: 'Carte (points par latitude et longitude)',
     usmap: 'Carte (États des É.-U.)',
     gauge: 'Jauge',
     kpi: 'Tuiles KPI',
