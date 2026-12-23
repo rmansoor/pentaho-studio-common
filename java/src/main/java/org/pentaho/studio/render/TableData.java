@@ -40,6 +40,8 @@ public class TableData {
   /** The notice asks to save the document again, which the schedule's owner is told too (CWBA-446). */
   public boolean saveAgain;
   public byte[] chartPng;
+  /** The chart's series colours (CWBA-796: a brand theme's, or the dashboard's palette); null for the usual ones. */
+  public List<java.awt.Color> colors;
   /** A forecast, reference lines and event markers drawn on the chart image (CWBA-795); null for none. */
   public ChartExtras extras;
   /** Analyses: the table as the screen shows it; null when only the rows above are known. */
