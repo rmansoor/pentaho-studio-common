@@ -99,6 +99,8 @@ export const en = {
     'arrow-rg': 'Trend arrow: red up / green down',
   },
   chart: {
+    chooseCountry: 'Choose a country for the region map.',
+    needsLatLong: 'A point map needs two measures: latitude, then longitude (a third sizes the points).',
     forecastStep: '+{n}',
     forecastOf: '{name} forecast',
     forecastLow: 'low',

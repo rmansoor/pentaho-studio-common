@@ -91,6 +91,8 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': 'Trendpfeil: Rot nach oben / Grün nach unten',
   },
   chart: {
+    chooseCountry: 'Wählen Sie ein Land für die Regionenkarte.',
+    needsLatLong: 'Eine Punktkarte braucht zwei Kennzahlen: Breitengrad, dann Längengrad (eine dritte bestimmt die Punktgröße).',
     forecastStep: '+{n}',
     forecastOf: 'Prognose {name}',
     forecastLow: 'unten',

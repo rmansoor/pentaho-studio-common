@@ -1,7 +1,7 @@
 import type { EChartsOption } from 'echarts';
 import { formatNumber } from './format';
 import type { PivotModel, PivotRow } from './pivot';
-import { getMapNames, toMapName, toUsStateName } from './geo';
+import { getMapNames, toMapName, toUsStateName, getRegionNames, regionMapId, toRegionName } from './geo';
 import { isAdditive } from './totals';
 import { labelTexts } from '../i18n/labels';
 import { analysisTexts as t } from '../i18n/analysis';
@@ -66,6 +66,8 @@ export const CHART_TYPES: ChartTypeInfo[] = [
   chartType('boxplot', 'Relationship'),
   chartType('geomap', 'Other'),
   chartType('usmap', 'Other'),
+  chartType('regionmap', 'Other'),
+  chartType('pointmap', 'Other'),
   chartType('gauge', 'Other'),
   chartType('kpi', 'Other'),
 ];
@@ -474,11 +476,40 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         resolve: (p) => ({ rowIndex: p.dataIndex !== undefined ? rows.find((r) => (r.row.headers[0]?.caption ?? t('chart.all')) === order[p.dataIndex!])?.index ?? null : null, columnIndex: null }),
       };
     }
+    case 'pointmap': {
+      // places on the rows; latitude, longitude and an optional size from the first three measures (CWBA-794)
+      const [lat, lon, size] = cols;
+      if (!lat || !lon) return { option: { ...base, title: { text: t('chart.needsLatLong'), left: 'center', top: 'middle', textStyle: { fontSize: 12, color: textColor, fontWeight: 'normal' } } }, resolve: () => ({ rowIndex: null, columnIndex: null }) };
+      const points = rows.flatMap((r) => {
+        const y = val(r.row, lat.index);
+        const x = val(r.row, lon.index);
+        if (x === null || y === null || Math.abs(y) > 90 || Math.abs(x) > 180) return [];
+        return [{ name: label(r.row), value: [x, y, size ? val(r.row, size.index) ?? 0 : 1], rowIndex: r.index }];
+      });
+      const sizes = points.map((p) => p.value[2] as number);
+      const big = Math.max(1, ...sizes.map(Math.abs));
+      return {
+        option: {
+          ...base,
+          legend: { show: false },
+          geo: { map: 'world', roam: true, itemStyle: { areaColor: dark ? '#232850' : '#f1f3f9', borderColor: dark ? '#3a4072' : '#c9cfe0' }, emphasis: { disabled: true } },
+          tooltip: { trigger: 'item', confine: true, formatter: (p: unknown) => {
+            const q = p as { name: string; value: number[] };
+            return size ? `${q.name}<br/><b>${fmt(q.value[2], size.index)}</b>` : q.name;
+          } },
+          series: [{ type: 'scatter', coordinateSystem: 'geo', data: points, symbolSize: (v: number[]) => (size ? 6 + 24 * Math.sqrt(Math.abs(v[2]) / big) : 8), itemStyle: { color: palette[0], opacity: 0.8 } }] as EChartsOption['series'],
+        },
+        resolve: (p) => ({ rowIndex: (p.data as { rowIndex?: number } | undefined)?.rowIndex ?? null, columnIndex: size?.index ?? null }),
+      };
+    }
+    case 'regionmap':
     case 'geomap':
     case 'usmap': {
       // Regions come from the innermost row level; the matching ensure*Map() must have run.
-      const mapId = type === 'usmap' ? 'us-states' : 'world';
-      const toName = type === 'usmap' ? toUsStateName : toMapName;
+      const country = (opts.mapCountry ?? '').toUpperCase();
+      if (type === 'regionmap' && !country) return { option: { ...base, title: { text: t('chart.chooseCountry'), left: 'center', top: 'middle', textStyle: { fontSize: 12, color: textColor, fontWeight: 'normal' } } }, resolve: () => ({ rowIndex: null, columnIndex: null }) };
+      const mapId = type === 'usmap' ? 'us-states' : type === 'regionmap' ? regionMapId(country) : 'world';
+      const toName = type === 'usmap' ? toUsStateName : type === 'regionmap' ? (c: string) => toRegionName(c, country) : toMapName;
       const x = cols[0];
       const byName = new Map<string, { value: number; rowIndex: number; label: string }>();
       rows.forEach((r) => {
@@ -489,7 +520,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         const cur = byName.get(name);
         byName.set(name, { value: (cur?.value ?? 0) + v, rowIndex: cur?.rowIndex ?? r.index, label: cur ? `${cur.label}, ${cap}` : cap });
       });
-      const known = new Set(getMapNames(mapId));
+      const known = new Set(type === 'regionmap' ? getRegionNames(country) : getMapNames(mapId as 'world' | 'us-states'));
       const isBlank = (n: string) => n === '#null' || n === '#NULL' || n === '';
       const unmatched = [...byName.keys()].filter((n) => known.size && !known.has(n)).map((n) => (isBlank(n) ? '(blank)' : n));
       // Colour scale from regions that are actually drawn, so a big "(blank)" bucket can't wash them out.

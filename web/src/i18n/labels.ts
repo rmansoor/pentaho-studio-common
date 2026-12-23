@@ -30,6 +30,8 @@ export const en = {
     heatmap: 'Heat grid',
     boxplot: 'Box plot',
     geomap: 'Geo map (countries)',
+    regionmap: 'Geo map (regions of a country)',
+    pointmap: 'Geo map (points by latitude and longitude)',
     usmap: 'Geo map (US states)',
     gauge: 'Gauge',
     kpi: 'KPI tiles',

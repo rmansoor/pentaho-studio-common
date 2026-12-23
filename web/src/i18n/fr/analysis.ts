@@ -91,6 +91,8 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': 'Flèche de tendance : rouge en hausse / vert en baisse',
   },
   chart: {
+    chooseCountry: 'Choisissez un pays pour la carte des régions.',
+    needsLatLong: 'Une carte de points demande deux mesures : la latitude, puis la longitude (une troisième donne la taille des points).',
     forecastStep: '+{n}',
     forecastOf: 'Prévision {name}',
     forecastLow: 'bas',

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
+import { ensureRegionMap, ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
@@ -47,16 +47,23 @@ export function AnalysisView({
 }) {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const [mapReady, setMapReady] = useState<string | null>(null);
-  const isMap = view === 'geomap' || view === 'usmap';
+  const isMap = view === 'geomap' || view === 'usmap' || view === 'regionmap' || view === 'pointmap';
+  // the map a view needs, loaded on first use (a region map: its country's own file, CWBA-794)
+  const mapKey = view === 'regionmap' ? `regionmap:${(options.mapCountry ?? '').toUpperCase()}` : view;
   useEffect(() => {
-    if (view === 'geomap') ensureWorldMap().then(() => setMapReady('geomap'));
+    if (view === 'geomap' || view === 'pointmap') ensureWorldMap().then(() => setMapReady(view));
     if (view === 'usmap') ensureUsStatesMap().then(() => setMapReady('usmap'));
-  }, [view]);
+    if (view === 'regionmap') {
+      const key = `regionmap:${(options.mapCountry ?? '').toUpperCase()}`;
+      if (!options.mapCountry) setMapReady(key);
+      else ensureRegionMap(options.mapCountry).then(() => setMapReady(key));
+    }
+  }, [view, options.mapCountry]);
   const built = useMemo(() => {
-    if (view === 'table' || view === 'kpi' || (isMap && mapReady !== view)) return null;
+    if (view === 'table' || view === 'kpi' || (isMap && mapReady !== mapKey)) return null;
     const b = buildChart(model, view, options, dark);
     return extras ? { ...b, option: withExtras(b.option, view, extras, PALETTES[options.palette] ?? PALETTES.studio) } : b;
-  }, [model, view, options, dark, mapReady, extras]);
+  }, [model, view, options, dark, mapReady, mapKey, extras]);
   const lastPointer = useRef({ x: 0, y: 0 });
   /** The innermost row member of a row: the one a point stands for. */
   const innermost = (rowIndex: number) => [...(model.rows[rowIndex]?.headers ?? [])].reverse().find((h) => h.member) ?? null;
@@ -91,7 +98,7 @@ export function AnalysisView({
       </div>
     );
   }
-  if (isMap && mapReady !== view) return <div className="flex h-full items-center justify-center"><Spinner label={t('view.loadingMap')} /></div>;
+  if (isMap && mapReady !== mapKey) return <div className="flex h-full items-center justify-center"><Spinner label={t('view.loadingMap')} /></div>;
   // a saved chart keeps its type: it says why it can't be drawn rather than show shares of a total that doesn't exist
   const problem = sumsOnly(view, needsSums(view) ? model.columns.filter((c) => !c.key.startsWith('coltotal-') && !c.measure.hideInChart).map((c) => ({ name: c.measure.caption, adds: !!c.additive })) : []);
   if (problem) return <div role="status" className="flex h-full items-center justify-center p-4 text-center text-sm text-ink-soft"><p className="max-w-md">{problem}</p></div>;

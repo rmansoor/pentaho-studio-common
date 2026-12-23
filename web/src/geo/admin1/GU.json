@@ -1,0 +1,1 @@
+{"type":"Topology","arcs":[[[9184,9999],[815,-6144],[-3909,-3525],[-6090,-330],[9184,9999]]],"transform":{"scale":[0.000025254804180415573,0.000020106991199122424],"translate":[144.65447024800005,13.439154364000045]},"objects":{"GU":{"type":"GeometryCollection","geometries":[{"arcs":[[0]],"type":"Polygon","properties":{"name":"Guam","iso_3166_2":"GU-X01~","iso_a2":"GU"}}]}}}
