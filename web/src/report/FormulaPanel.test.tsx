@@ -95,6 +95,10 @@ it('inserts an MDX field in the form that parses, and fixes one typed bare when 
   await show(true, [{ name: '[Measures].[Margin]' }, { name: 'PAID', label: 'Paid' }]);
   await act(async () => { button('[Measures].[Margin]')!.click(); });
   expect(area().value).toBe('=["[Measures].[Margin]"]');
+  // the box doesn't have the focus: the next field goes at the end, not before the "="
+  await act(async () => { area().blur(); });
+  await act(async () => { button('Paid')!.click(); });
+  expect(area().value).toBe('=["[Measures].[Margin]"][PAID]');
   const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
   await act(async () => { set.call(area(), '=[Measures].[Margin] * 2'); area().dispatchEvent(new Event('input', { bubbles: true })); });
   await act(async () => { area().focus(); area().blur(); });

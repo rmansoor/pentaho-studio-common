@@ -141,8 +141,10 @@ export function FormulaPanel({ text, onChange, state, catalog, fields, fieldsErr
   /** Puts `s` where the cursor is, then the cursor `back` characters before its end. */
   const insert = (s: string, back = 0) => {
     const el = area.current;
-    const at = el?.selectionStart ?? text.length;
-    const next = text.slice(0, at) + s + text.slice(el?.selectionEnd ?? text.length);
+    // CWBA-823: a box that doesn't have the focus has its cursor at 0; insert at the end then (after a new formula's "=")
+    const focused = !!el && el === document.activeElement;
+    const at = focused ? el.selectionStart : text.length;
+    const next = text.slice(0, at) + s + text.slice(focused ? el.selectionEnd : text.length);
     const add = leadingEquals && !next.startsWith('=') ? '=' : '';
     onChange(add + next);
     requestAnimationFrame(() => { const p = at + s.length + add.length - back; el?.focus(); el?.setSelectionRange(p, p); });
