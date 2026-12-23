@@ -134,6 +134,12 @@ export interface MeasureField {
   base?: string; // base measure unique name
   caption: string;
   expression?: string; // for calc measures (MDX numeric expression)
+  /**
+   * A metric of the dashboards' certified metrics catalog (CWBA-160): the measure is a calculated one whose formula
+   * (and format, unless the measure sets its own) comes from the catalog when it runs, so a change to the metric reaches
+   * every widget that uses it. A saved widget keeps only the id; a metric that's gone or can't be seen refuses the run.
+   */
+  metric?: string;
   trend?: { type: TrendType; level: string; hierarchy: string; periods: number };
   format?: NumberFormat;
   conditional?: CondFormat;
