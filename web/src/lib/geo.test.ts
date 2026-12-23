@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildChart } from './chart';
 import { ensureRegionMap, getRegionNames, regionMapCountries, regionMapId, toRegionName } from './geo';
@@ -9,21 +6,23 @@ import type { AnalysisOptions } from './types';
 
 /* CWBA-794: region maps of any country, point maps by latitude and longitude, and the size of the geo files. */
 
-const dir = join(process.cwd(), 'src/geo/admin1');
+// every country's file as text, read the way the build reads it
+const FILES = import.meta.glob<string>('../geo/admin1/*.json', { query: '?raw', import: 'default', eager: true });
+const gzipped = async (text: string) => (await new Response(new Response(text).body!.pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength;
 const row = (c: string, values: (number | null)[]) => ({ kind: 'data', headers: [{ caption: c, member: { u: c, c } }], values });
 const model = (rows: ReturnType<typeof row>[], measures: string[]) =>
   ({ rowLevels: [{ level: 'l', caption: 'Place' }], columns: measures.map((m, i) => ({ key: `c${i}`, path: [], measure: { caption: m }, measureIndex: i })), rows }) as unknown as PivotModel;
 const opts = (o: Partial<AnalysisOptions> = {}) => ({ palette: 'studio', legend: 'none', dataLabels: false, ...o }) as unknown as AnalysisOptions;
 
 describe('geo files (CWBA-794)', () => {
-  it('has one file per country, within the 600 KB gzipped cap', () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBeGreaterThan(200);
+  it('has one file per country, within the 600 KB gzipped cap', async () => {
+    const texts = Object.values(FILES);
+    expect(texts.length).toBeGreaterThan(200);
     expect(regionMapCountries()).toContain('DE');
-    const gz = files.reduce((a, f) => a + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0);
+    const gz = (await Promise.all(texts.map(gzipped))).reduce((a, b) => a + b, 0);
     expect(gz).toBeLessThan(600 * 1024);
     // no single country is large
-    expect(Math.max(...files.map((f) => statSync(join(dir, f)).size))).toBeLessThan(200 * 1024);
+    expect(Math.max(...texts.map((x) => x.length))).toBeLessThan(200 * 1024);
   });
 
   it('loads a country’s regions and matches captions by name or ISO code', async () => {
