@@ -53,6 +53,15 @@ export const analysis: Shape<typeof en> = {
     MAX: '所显示行中的最大值',
   },
   noRowsAbove: '此小计上方没有行',
+  describe: {
+    chart: '{type}：{title}。',
+    empty: '没有数据。',
+    values: '{measure} 的 {count, plural, other {# 个值}}。',
+    range: '最高：{top}，{topValue}。最低：{bottom}，{bottomValue}。',
+    trend: '从 {first}（{firstValue}）到 {last}（{lastValue}）。',
+    one: '{label}：{value}。',
+    series: '{count} 个系列：{names}。',
+  },
   filter: {
     is: '{caption} 为 {values}',
     isNot: '{caption} 不为 {values}',

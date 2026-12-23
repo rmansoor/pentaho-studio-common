@@ -717,6 +717,8 @@ export interface DashboardWidget {
   /** Clicking a member or a row opens another dashboard filtered to it (CWBA-155). */
   clickOpen?: WidgetLink;
   refreshSeconds?: number;
+  /** Arrows, highlights and callouts drawn over the widget for storytelling (CWBA-167); shown in the PDF too. */
+  annotations?: WidgetAnnotation[];
   /** A forecast and reference lines (targets) on a chart widget (CWBA-168). */
   chartExtras?: WidgetChartExtras;
 }
@@ -729,6 +731,24 @@ export interface WidgetChartExtras {
   references?: { id: string; label: string; value?: number; parameter?: string; to?: number; color?: string }[];
   /** Show the dashboard's events on this chart's time axis (on when not set). */
   events?: boolean;
+}
+/**
+ * A mark drawn over a widget (CWBA-167), in fractions of the widget's body (0–1 from the top left), so it stays put
+ * when the widget is resized. An arrow runs from (x, y) to (x2, y2); a highlight is the box (x, y, w, h); a callout is
+ * a note at (x, y), optionally pointing at (x2, y2).
+ */
+export interface WidgetAnnotation {
+  id: string;
+  kind: 'arrow' | 'highlight' | 'callout';
+  x: number;
+  y: number;
+  x2?: number;
+  y2?: number;
+  w?: number;
+  h?: number;
+  text?: string;
+  /** #rrggbb; the theme's accent when not set. */
+  color?: string;
 }
 /**
  * What a parameter holds: members picked from a list, a date, a date range, a number range, free text, or a what-if
@@ -830,6 +850,8 @@ export interface DashboardSpec {
     /** What the stale warning measures: when the data was fetched (default), or when the source was loaded. */
     staleFrom?: 'fetched' | 'loaded';
   };
+  /** Chart colours for every chart on the dashboard (CWBA-167), e.g. 'colorblind'; each chart's own when not set. */
+  palette?: string;
   /** Things that happened, marked on every chart's time axis at the period they happened in (CWBA-168). */
   events?: { id: string; at: string; label: string }[];
   /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
