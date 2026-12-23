@@ -195,12 +195,15 @@ export function Modal({
   );
 }
 
-export function Pop({ trigger, children, align = 'start' }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end' }) {
+/** A panel under a button. `open`/`onOpenChange` let the content close it (a picker that closes on a choice); `className` sets its width. */
+export function Pop({ trigger, children, align = 'start', open, onOpenChange, className = 'w-72', label }: {
+  trigger: ReactNode; children: ReactNode; align?: 'start' | 'end'; open?: boolean; onOpenChange?: (open: boolean) => void; className?: string; label?: string;
+}) {
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align={align} sideOffset={4} className="menu-panel z-50 w-72 p-3">
+        <Popover.Content align={align} sideOffset={4} aria-label={label} className={cx('menu-panel z-50 p-3', className)}>
           {children}
         </Popover.Content>
       </Popover.Portal>
