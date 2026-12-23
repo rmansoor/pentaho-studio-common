@@ -27,6 +27,8 @@ export const labels: Shape<typeof en> = {
     heatmap: '热力网格',
     boxplot: '箱线图',
     geomap: '地图（国家/地区）',
+    regionmap: '地图（某国的地区）',
+    pointmap: '地图（按纬度和经度的点）',
     usmap: '地图（美国各州）',
     gauge: '仪表盘',
     kpi: 'KPI 卡片',

@@ -92,6 +92,8 @@ export const analysis: Shape<typeof en> = {
     'arrow-rg': '趋势箭头：红色向上 / 绿色向下',
   },
   chart: {
+    chooseCountry: '请为地区地图选择一个国家。',
+    needsLatLong: '点地图需要两个度量：先纬度，再经度（第三个度量决定点的大小）。',
     forecastStep: '+{n}',
     forecastOf: '{name} 预测',
     forecastLow: '下限',

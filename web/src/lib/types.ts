@@ -212,6 +212,8 @@ export type ChartType =
   | 'boxplot'
   | 'geomap'
   | 'usmap'
+  | 'regionmap'
+  | 'pointmap'
   | 'kpi';
 
 export interface AnalysisOptions {
@@ -222,6 +224,8 @@ export interface AnalysisOptions {
   legend: 'top' | 'right' | 'bottom' | 'none';
   dataLabels: boolean;
   palette: string;
+  /** The country a region map shows (CWBA-794), as its ISO 3166-1 alpha-2 code, e.g. 'DE'. */
+  mapCountry?: string;
   emptyCellText: string;
   autoRefresh: boolean;
   /** Paper of the server's PDF (CWBA-449); A4, and landscape from six columns, unless chosen. */
@@ -665,7 +669,7 @@ export interface ModelChartSpec {
   view: ChartType;
   /** x: a dimension; color: a second dimension, drawn as series. */
   encoding: { x?: string; color?: string | null };
-  options: Pick<AnalysisOptions, 'legend' | 'dataLabels' | 'palette'>;
+  options: Pick<AnalysisOptions, 'legend' | 'dataLabels' | 'palette' | 'mapCountry'>;
 }
 
 export type InlineQuery =
