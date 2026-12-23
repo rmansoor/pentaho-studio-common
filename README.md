@@ -12,7 +12,7 @@ Nothing here is deployed on its own: each plugin bundles it at build time.
 
 ## `java/` — `org.pentaho.studio:studio-common` jar
 
-- `util.Json`, `render.TableData`, `render.TableRenderer` (PDF/CSV), `render.ChartImages`, `render.Formats`,
+- `util.Json`, `render.TableData`, `render.TableRenderer` (PDF/CSV), `render.Formats`,
   `render.StudioParams` (schedule / dashboard parameter overrides), `render.AlertRule`,
   `mdx.SavedAnalysis` (the query of a saved analysis, built and checked on the server; `mdx.MdxBuilder` is the Java copy of
   `web/src/lib/mdx.ts`, and `analysis-golden.json` keeps the two equal), `render.RelativeDates` (dates relative to today, moved to the day of the run).
