@@ -1,5 +1,6 @@
 package org.pentaho.studio.render;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -25,6 +26,35 @@ public class PivotLayout {
   /** The columns that hold totals, by index (CWBA-500); null in a layout made before them, which has none or can't tell. */
   public List<Integer> totalColumns;
   public List<Row> rows = new ArrayList<>();
+  /**
+   * The columns a row's trend runs across (CWBA-795, as trendColumns in PivotTable.tsx): the first measure's columns that
+   * aren't totals, when there are two or more; empty otherwise, and for a layout that can't tell its totals.
+   */
+  public List<Integer> trendColumns() {
+    List<Integer> out = new ArrayList<>();
+    if ( totalColumns == null ) {
+      return out;
+    }
+    String first = null;
+    for ( int c = 0; c < names.size(); c++ ) {
+      if ( totalColumns.contains( c ) ) {
+        continue;
+      }
+      // one measure under column levels has no measures' row: every column is that measure's
+      String measure = measures == null ? "" : c < measures.size() ? measures.get( c ) : null;
+      if ( first == null ) {
+        first = measure;
+      }
+      if ( first != null && first.equals( measure ) ) {
+        out.add( c );
+      }
+    }
+    return out.size() > 1 ? out : List.of();
+  }
+
+  /** A trend column drawn at the right of the table: {@code line} or {@code bar}; null for none (the widget's choice). */
+  @JsonIgnore
+  public String trend;
 
   @JsonIgnoreProperties( ignoreUnknown = true )
   public static class Head {
