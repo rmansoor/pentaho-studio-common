@@ -61,6 +61,15 @@ export const en = {
     MAX: 'largest of the rows shown',
   },
   noRowsAbove: 'This subtotal has no rows above it',
+  describe: {
+    chart: '{type}: {title}.',
+    empty: 'It has no data.',
+    values: '{count, plural, one {# value} other {# values}} of {measure}.',
+    range: 'Highest: {top}, {topValue}. Lowest: {bottom}, {bottomValue}.',
+    trend: 'From {first}, {firstValue}, to {last}, {lastValue}.',
+    one: '{label}: {value}.',
+    series: '{count} series: {names}.',
+  },
   filter: {
     is: '{caption} is {values}',
     isNot: '{caption} is not {values}',

@@ -19,6 +19,8 @@ export const PALETTES: Record<string, string[]> = {
   ocean: ['#03396c', '#005b96', '#6497b1', '#b3cde0', '#011f4b', '#3e8ed0', '#7fb3d5', '#1abc9c', '#16a085', '#2c3e50'],
   warm: ['#c0392b', '#e67e22', '#f1c40f', '#d35400', '#e74c3c', '#f39c12', '#a04000', '#ff7f50', '#ffb142', '#cd6133'],
   mono: ['#1f2937', '#374151', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#111827', '#52525b', '#71717a', '#a1a1aa'],
+  // Okabe–Ito (CWBA-167): told apart with any common colour-vision deficiency; black last, for a light background
+  colorblind: ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9', '#d55e00', '#f0e442', '#000000'],
 };
 
 export interface ChartTypeInfo {
