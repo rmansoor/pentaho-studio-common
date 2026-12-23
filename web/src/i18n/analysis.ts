@@ -90,6 +90,10 @@ export const en = {
     'arrow-rg': 'Trend arrow: red up / green down',
   },
   chart: {
+    forecastStep: '+{n}',
+    forecastOf: '{name} forecast',
+    forecastLow: 'low',
+    forecastBand: 'band',
     needsSumsHint: 'needs a sum or count',
     waterfallSums: 'A waterfall chart adds its bars up to a total, and {what} can’t be added up. Choose another chart type, or a measure that is a plain sum or count.',
     stackedSums: 'A 100% stacked chart shows each part as a share of a total, and {what} can’t be added up. Choose another chart type, or a measure that is a plain sum or count.',

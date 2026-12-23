@@ -717,6 +717,18 @@ export interface DashboardWidget {
   /** Clicking a member or a row opens another dashboard filtered to it (CWBA-155). */
   clickOpen?: WidgetLink;
   refreshSeconds?: number;
+  /** A forecast and reference lines (targets) on a chart widget (CWBA-168). */
+  chartExtras?: WidgetChartExtras;
+}
+/**
+ * What a chart widget draws on top of its data (CWBA-168): the next periods forecast with a band, and reference lines
+ * or bands whose value is a number or a parameter's (a target the viewer can change).
+ */
+export interface WidgetChartExtras {
+  forecast?: { periods: number; season?: number };
+  references?: { id: string; label: string; value?: number; parameter?: string; to?: number; color?: string }[];
+  /** Show the dashboard's events on this chart's time axis (on when not set). */
+  events?: boolean;
 }
 /**
  * What a parameter holds: members picked from a list, a date, a date range, a number range, free text, or a what-if
@@ -818,6 +830,8 @@ export interface DashboardSpec {
     /** What the stale warning measures: when the data was fetched (default), or when the source was loaded. */
     staleFrom?: 'fetched' | 'loaded';
   };
+  /** Things that happened, marked on every chart's time axis at the period they happened in (CWBA-168). */
+  events?: { id: string; at: string; label: string }[];
   /** Written on save: query snapshots for parameter-bound widgets (server rendering / schedules). */
   exec?: { widgets: Record<string, unknown> };
 }

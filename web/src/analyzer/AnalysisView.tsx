@@ -3,7 +3,8 @@ import { ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';
 import { Chart, type ChartHandle } from '../components/Chart';
 import { formatNumber } from '../lib/format';
-import { buildChart, needsSums, sumsOnly, type ChartPointRef } from '../lib/chart';
+import { PALETTES, buildChart, needsSums, sumsOnly, type ChartPointRef } from '../lib/chart';
+import { withExtras, type ChartExtras } from '../lib/chartExtras';
 import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import type { AnalysisOptions, ChartType } from '../lib/types';
 import { PivotTable, type PivotHandlers } from './PivotTable';
@@ -20,6 +21,7 @@ export function AnalysisView({
   onSelect,
   selecting,
   compact,
+  extras,
 }: {
   model: PivotModel;
   view: ChartType;
@@ -40,6 +42,8 @@ export function AnalysisView({
   /** Whether a selection made here is still in force; when it turns false the brushed area is removed. */
   selecting?: boolean;
   compact?: boolean;
+  /** A forecast, reference lines and event markers drawn over the chart (CWBA-168). */
+  extras?: ChartExtras;
 }) {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const [mapReady, setMapReady] = useState<string | null>(null);
@@ -48,10 +52,11 @@ export function AnalysisView({
     if (view === 'geomap') ensureWorldMap().then(() => setMapReady('geomap'));
     if (view === 'usmap') ensureUsStatesMap().then(() => setMapReady('usmap'));
   }, [view]);
-  const built = useMemo(
-    () => (view === 'table' || view === 'kpi' || (isMap && mapReady !== view) ? null : buildChart(model, view, options, dark)),
-    [model, view, options, dark, mapReady],
-  );
+  const built = useMemo(() => {
+    if (view === 'table' || view === 'kpi' || (isMap && mapReady !== view)) return null;
+    const b = buildChart(model, view, options, dark);
+    return extras ? { ...b, option: withExtras(b.option, view, extras, PALETTES[options.palette] ?? PALETTES.studio) } : b;
+  }, [model, view, options, dark, mapReady, extras]);
   const lastPointer = useRef({ x: 0, y: 0 });
   /** The innermost row member of a row: the one a point stands for. */
   const innermost = (rowIndex: number) => [...(model.rows[rowIndex]?.headers ?? [])].reverse().find((h) => h.member) ?? null;
