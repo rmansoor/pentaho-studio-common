@@ -67,7 +67,8 @@ public final class ChartImages {
     return buf.toByteArray();
   }
 
-  static JFreeChart chart( TableData t ) {
+  /** The chart a PDF draws for the table, or null; public for tests of the plugins that set its colours and extras. */
+  public static JFreeChart chart( TableData t ) {
     if ( !supports( t.view ) ) {
       return null;
     }
