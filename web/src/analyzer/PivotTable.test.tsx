@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { buildPivot } from '../lib/pivot';
 import type { AnalysisSpec, CellSetJson, OlapMember } from '../lib/types';
 import { newSpec } from './fields';
-import { PivotTable } from './PivotTable';
+import { PivotTable, trendColumns } from './PivotTable';
 
 /* CWBA-501: Show details opens on every number, totals too; a total without a value has no menu. */
 
@@ -62,4 +62,26 @@ it('opens on subtotals, grand totals, the total column and the corner where they
 it('opens on an empty ordinary cell, as before, but not on a total without a value', () => {
   // with no value in the column there is nothing to add up, so its subtotal and grand total are empty
   expect(menus([null, null])).toEqual([['data', 0], ['data', 0]]);
+});
+
+/* CWBA-793: a trend sparkline per row, across the column members of the first measure. */
+it('draws a trend column across the columns, leaving out column totals', () => {
+  const ships = m('[Product].[Ships]', L, 1);
+  const twoCols: CellSetJson = {
+    columns: [[cars, amount], [ships, amount]],
+    rows: [[m('[Markets].[EMEA].[France]', C, 2)], [m('[Markets].[EMEA].[Spain]', C, 2)]],
+    cells: [[[1, '1'], [3, '3']], [[4, '4'], [2, '2']]],
+  };
+  const model = buildPivot(spec(), twoCols, depthOf);
+  expect(trendColumns(model).map((i) => model.columns[i].path.map((p) => p.caption).join())).toEqual(['[Product].[Cars]', '[Product].[Ships]']);
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  unmount = () => root.unmount();
+  act(() => root.render(<PivotTable model={model} trend="line" />));
+  expect(host.querySelector('[data-trend-head]')?.textContent).toBe('Trend');
+  // every row has one, data and totals
+  expect(host.querySelectorAll('td[data-trend] svg').length).toBe(model.rows.length);
+  // none asked for, or only one column: no trend
+  act(() => root.render(<PivotTable model={buildPivot(spec(), cs([1, 2]), depthOf)} trend="line" />));
+  expect(host.querySelector('[data-trend-head]')).toBeNull();
 });

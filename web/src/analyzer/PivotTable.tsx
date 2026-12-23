@@ -6,6 +6,17 @@ import type { PivotHeaderCell, PivotModel } from '../lib/pivot';
 import { cellStyle, cellText, headerSpans, labelSpans, measureHeading, showsMeasures } from '../lib/pivotLayout';
 import type { LevelField, MeasureField } from '../lib/types';
 import { analysisTexts as t } from '../i18n/analysis';
+import { Sparkline } from '../components/Sparkline';
+
+/**
+ * The columns a row's trend is drawn from (CWBA-793): the first measure's, across the column members, without the
+ * column totals; none when there are fewer than two.
+ */
+export function trendColumns(model: PivotModel): number[] {
+  const first = model.columns.find((c) => !isTotalColumn(c))?.measureIndex;
+  const cols = model.columns.flatMap((c, i) => (c.measureIndex === first && !isTotalColumn(c) ? [i] : []));
+  return cols.length > 1 ? cols : [];
+}
 
 export interface PivotHandlers {
   onMemberMenu?: (cell: PivotHeaderCell, e: MouseEvent) => void;
@@ -16,13 +27,21 @@ export interface PivotHandlers {
   onCellMenu?: (rowIndex: number, colIndex: number, e: MouseEvent) => void;
 }
 
-export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: PivotModel; emptyText?: string; compact?: boolean } & PivotHandlers) {
+export function PivotTable({
+  model,
+  emptyText = '-',
+  compact,
+  trend,
+  trendColor = '#3451d1',
+  ...h
+}: { model: PivotModel; emptyText?: string; compact?: boolean; /** A sparkline of each row across the columns (CWBA-793). */ trend?: 'line' | 'bar'; trendColor?: string } & PivotHandlers) {
   const multiMeasure = showsMeasures(model);
   const headerRows = model.columnLevels.length + (multiMeasure ? 1 : 0);
   const colSpans = headerSpans(model);
   const rowSpan = labelSpans(model);
 
   const pad = compact ? 'text-xs' : 'text-[13px]';
+  const trendCols = trend ? trendColumns(model) : [];
   return (
     <table className={`pivot ${pad}`}>
       <thead>
@@ -86,6 +105,11 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                       {s.caption}
                     </th>
                   ))}
+              {hr === 0 && trendCols.length > 0 && (
+                <th rowSpan={headerRows} className="text-left" data-trend-head>
+                  {t('view.trend')}
+                </th>
+              )}
             </tr>
           );
         })}
@@ -149,6 +173,11 @@ export function PivotTable({ model, emptyText = '-', compact, ...h }: { model: P
                 </td>
               );
             })}
+            {trendCols.length > 0 && (
+              <td className="px-2" data-trend>
+                <Sparkline values={trendCols.map((c) => row.values[c]).filter((v): v is number => v !== null)} type={trend!} color={trendColor} width={compact ? 80 : 110} height={compact ? 14 : 18} />
+              </td>
+            )}
           </tr>
         ))}
       </tbody>

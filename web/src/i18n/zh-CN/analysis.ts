@@ -29,6 +29,7 @@ export const analysis: Shape<typeof en> = {
     remove: '移除 {label}',
   },
   view: {
+    trend: '趋势',
     total: '总计',
     loadingMap: '正在加载地图…',
   },
