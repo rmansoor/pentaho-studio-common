@@ -7,7 +7,8 @@ import org.pentaho.platform.api.action.IStreamProcessingAction;
 import org.pentaho.platform.api.action.IStreamingAction;
 import org.pentaho.platform.api.action.IVarArgsAction;
 import org.pentaho.studio.render.AlertRule;
-import org.pentaho.studio.render.ChartImages;
+import org.pentaho.studio.render.ChartKernel;
+import org.pentaho.studio.render.PdfCharts;
 import org.pentaho.studio.render.StudioParams;
 import org.pentaho.studio.render.TableData;
 import org.pentaho.studio.render.TableRenderer;
@@ -73,14 +74,33 @@ public abstract class TableBackgroundAction implements IStreamingAction, IStream
       }
       return;
     }
-    if ( ChartImages.supports( t.view ) ) {
-      try {
-        t.chartPng = ChartImages.png( t, 900, 420 );
-      } catch ( Exception | LinkageError e ) {
-        LOG.warn( label() + ": chart for '" + t.title + "' could not be drawn; table only", e );
+    if ( PdfCharts.draws( t.view ) ) {
+      // the chart as the browser draws it (CWBA-805): the browser's chart code and ECharts in the sandboxed kernel
+      ChartKernel.configure( chartSettings() );
+      JsonNode doc = file == null ? Json.MAPPER.createObjectNode() : file;
+      t.chartSvg = PdfCharts.svg( t, doc.path( "options" ), doc.path( "measures" ), null, additive( doc, t ), CHART_WIDTH, CHART_HEIGHT );
+      if ( t.chartSvg == null ) {
+        LOG.info( label() + ": the chart of '" + t.title + "' isn't drawn; the PDF shows its table" );
       }
     }
     TableRenderer.pdf( t, out );
+  }
+
+  /** The chart's place on the page, in points (A4 landscape less its margins, a little over half its height). */
+  static final float CHART_WIDTH = 760;
+  static final float CHART_HEIGHT = 400;
+
+  /** The plugin's settings file with the {@code pdf-chart-*} limits ({@link ChartKernel}); null for the defaults. */
+  protected String chartSettings() {
+    return null;
+  }
+
+  /**
+   * Whether a column of {@code t} (by index) may be added up, for the charts that add values up (100% stacked,
+   * waterfall); null when every one may. A plugin that knows its measures' aggregations overrides it.
+   */
+  protected java.util.function.IntPredicate additive( JsonNode file, TableData t ) {
+    return null;
   }
 
   /** The schedule asked for a CSV of the data rows only. */

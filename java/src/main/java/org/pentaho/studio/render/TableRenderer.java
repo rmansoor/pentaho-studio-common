@@ -36,7 +36,7 @@ public final class TableRenderer {
 
   public static void pdf( TableData t, OutputStream out ) throws Exception {
     Document doc = new Document( page( t ), 32, 32, 32, 32 );
-    PdfWriter.getInstance( doc, out );
+    PdfWriter writer = PdfWriter.getInstance( doc, out );
     doc.addTitle( t.title );
     doc.addCreator( "Pentaho Analytics Studio" );
     doc.open();
@@ -52,7 +52,15 @@ public final class TableRenderer {
     }
     doc.add( new Paragraph( " ", sub ) );
 
-    if ( t.chartPng != null && t.chartPng.length > 0 ) {
+    float chartWidth = doc.getPageSize().getWidth() - 64;
+    float chartHeight = ( doc.getPageSize().getHeight() - 64 ) * 0.55f;
+    Image chart = t.chartSvg == null ? null : PdfCharts.image( writer.getDirectContent(), t.chartSvg, chartWidth, chartHeight );
+    if ( chart != null ) {
+      // the chart as the browser draws it, in vectors (CWBA-805)
+      chart.setAlignment( Element.ALIGN_CENTER );
+      doc.add( chart );
+      doc.add( new Paragraph( " ", sub ) );
+    } else if ( t.chartPng != null && t.chartPng.length > 0 ) {
       Image img = Image.getInstance( t.chartPng );
       img.scaleToFit( doc.getPageSize().getWidth() - 64, ( doc.getPageSize().getHeight() - 64 ) * 0.55f );
       img.setAlignment( Element.ALIGN_CENTER );
