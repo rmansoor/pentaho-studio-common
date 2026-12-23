@@ -6,6 +6,8 @@ import { setRouteToFile } from './route';
 import { EXT, type AnySpec, type FileKind } from './types';
 import { sharedTexts as tx } from '../i18n/shared';
 import { onLanguageChange } from './i18n';
+import { canCreateContent } from './permissions';
+import { commonTexts } from '../i18n/common';
 
 /** Why a document that was opened without its query can't be saved; in the user's language. */
 // a live binding: a plugin that imports it reads the text in the current language
@@ -99,7 +101,15 @@ export function useFileDocument<T extends AnySpec>(
     },
     [doc, path, queryHidden],
   );
-  const save = useCallback(() => (path ? saveTo(path) : setSaveAsOpen(true)), [path, saveTo, setSaveAsOpen]);
+  // Ctrl+S too: without Create Content, say why rather than send a save the server refuses (CWBA-783).
+  const save = useCallback(async () => {
+    if (!(await canCreateContent())) {
+      toast(commonTexts('header.saveNeedsCreate'));
+      return;
+    }
+    if (path) await saveTo(path);
+    else setSaveAsOpen(true);
+  }, [path, saveTo, setSaveAsOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,7 +118,7 @@ export function useFileDocument<T extends AnySpec>(
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '');
       if (e.key.toLowerCase() === 's') {
         e.preventDefault();
-        save();
+        void save();
       } else if (!typing && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) doc.redo();

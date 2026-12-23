@@ -17,6 +17,8 @@ export const en = {
     open: 'Open…',
     save: 'Save (Ctrl+S)',
     saveAs: 'Save as…',
+    exploreOnly: 'Explore only',
+    saveNeedsCreate: 'You can explore here; saving needs the Create Content permission.',
     schedule: 'Schedule…',
     view: 'View',
     edit: 'Edit',

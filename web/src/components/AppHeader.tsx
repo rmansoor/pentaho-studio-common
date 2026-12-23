@@ -4,6 +4,7 @@ import { studioUrl } from '../lib/route';
 import { PRODUCT, type FileKind } from '../lib/types';
 import { Divider, IconButton, Menu, cx, type MenuItem } from './ui';
 import { commonTexts as t } from '../i18n/common';
+import { useCanCreateContent } from '../lib/permissions';
 
 export const KIND_META: Record<FileKind, { readonly label: string; icon: ReactNode }> = {
   analysis: { get label() { return t('kind.analysis'); }, icon: <FileBarChart size={18} className="text-accent" /> },
@@ -44,6 +45,8 @@ export function AppHeader({
   right?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  // Without Create Content the tool is for exploring: Save and Save as stay in place, off, with the reason (CWBA-783).
+  const exploreOnly = useCanCreateContent() === false;
   const [draft, setDraft] = useState(title);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(title), [title]);
@@ -118,13 +121,28 @@ export function AppHeader({
       </span>
       {mode === 'edit' && (
         <>
-          <IconButton label={t('header.save')} onClick={onSave}>
+          <IconButton
+            label={exploreOnly ? `${t('header.save')}: ${t('header.saveNeedsCreate')}` : t('header.save')}
+            aria-disabled={exploreOnly || undefined}
+            className={exploreOnly ? 'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-ink-soft' : undefined}
+            onClick={exploreOnly ? undefined : onSave}
+          >
             <Save size={17} />
           </IconButton>
           <span className="contents max-sm:hidden">
-            <IconButton label={t('header.saveAs')} onClick={onSaveAs}>
+            <IconButton
+              label={exploreOnly ? `${t('header.saveAs')}: ${t('header.saveNeedsCreate')}` : t('header.saveAs')}
+              aria-disabled={exploreOnly || undefined}
+              className={exploreOnly ? 'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-ink-soft' : undefined}
+              onClick={exploreOnly ? undefined : onSaveAs}
+            >
               <SaveAll size={17} />
             </IconButton>
+            {exploreOnly && (
+              <span className="ml-1 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-soft max-lg:hidden" title={t('header.saveNeedsCreate')}>
+                {t('header.exploreOnly')}
+              </span>
+            )}
           </span>
         </>
       )}
