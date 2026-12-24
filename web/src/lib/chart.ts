@@ -588,7 +588,10 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
     case 'gauge': {
       const x = cols[0];
       const total = rows.reduce((a, r) => a + (x ? val(r.row, x.index) ?? 0 : 0), 0);
-      const maxv = Math.max(...rows.map((r) => (x ? val(r.row, x.index) ?? 0 : 0)));
+      const valueOf = (r: (typeof rows)[number]) => (x ? val(r.row, x.index) ?? 0 : 0);
+      // CWBA-859: the row the gauge shows is the largest, so that is the one the label names (the first on a tie)
+      const top = rows.reduce<(typeof rows)[number] | undefined>((best, r) => (best === undefined || valueOf(r) > valueOf(best) ? r : best), undefined);
+      const maxv = top ? valueOf(top) : 0;
       const target = rows.length > 1 ? total : maxv;
       const shown = rows.length > 1 ? maxv : total;
       return {
@@ -603,7 +606,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
               axisLabel: { color: textColor, formatter: (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}K` : String(v)) },
               detail: { valueAnimation: true, color: textColor, formatter: (v: number) => fmt(v), fontSize: 20 },
               title: { color: textColor },
-              data: [{ value: shown, name: rows.length > 1 ? t('chart.topOfTotal', { label: label(rows[0]?.row ?? ({} as PivotRow)) }) : x ? seriesName(x.c) : '' }],
+              data: [{ value: shown, name: rows.length > 1 ? t('chart.topOfTotal', { label: label(top?.row ?? ({} as PivotRow)) }) : x ? seriesName(x.c) : '' }],
             },
           ] as EChartsOption['series'],
         },
