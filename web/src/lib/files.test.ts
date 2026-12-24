@@ -50,6 +50,9 @@ describe('files', () => {
 });
 
 describe('a report opened without its query', () => {
+  // each test's page is closed after it, so its Ctrl+S listener doesn't answer the next test's key
+  const roots: ReturnType<typeof createRoot>[] = [];
+  afterEach(() => act(() => roots.splice(0).forEach((r) => r.unmount())));
   async function open(doc: object) {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     answer = () => new Response(JSON.stringify(doc));
@@ -58,7 +61,9 @@ describe('a report opened without its query', () => {
       file = useFileDocument<ReportSpec>('report', '/public/sql.xtable');
       return null;
     };
-    await act(async () => createRoot(document.createElement('div')).render(createElement(Probe)));
+    const root = createRoot(document.createElement('div'));
+    roots.push(root);
+    await act(async () => root.render(createElement(Probe)));
     await vi.waitFor(() => expect(file.doc.value).toBeTruthy());
     return () => file;
   }
@@ -70,6 +75,20 @@ describe('a report opened without its query', () => {
     await act(() => file().saveTo('/home/me/copy.xtable'));
     expect(fileCalls().filter((c) => c.method === 'PUT')).toEqual([]);
     expect(toast.mock.calls).toEqual([[QUERY_HIDDEN, 'error'], [QUERY_HIDDEN, 'error']]);
+  });
+
+  it('saves nothing in View mode, Ctrl+S included (CWBA-860)', async () => {
+    const file = await open({ kind: 'report', title: 'R', source: { type: 'sql', name: 'S', query: 'select 1' } });
+    act(() => file().setReadOnly(true));
+    calls = [];
+    const key = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
+    await act(async () => {
+      window.dispatchEvent(key);
+      await file().save();
+    });
+    expect(key.defaultPrevented).toBe(true);
+    expect(calls).toEqual([]);
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('doesn’t keep anyone else from Save as', async () => {

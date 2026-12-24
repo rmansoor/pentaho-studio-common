@@ -39,6 +39,14 @@ export function useFileDocument<T extends AnySpec>(
   const setPrepare = useCallback((fn: ((s: T) => T | Promise<T>) | null) => {
     prepareRef.current = fn;
   }, []);
+  /**
+   * View mode (CWBA-860): exploring may change the document in the page, but nothing saves it, Ctrl+S included,
+   * until the editor turns this off again (switching to Edit).
+   */
+  const readOnlyRef = useRef(false);
+  const setReadOnly = useCallback((on: boolean) => {
+    readOnlyRef.current = on;
+  }, []);
 
   useEffect(() => {
     if (!initialPath) return;
@@ -112,6 +120,7 @@ export function useFileDocument<T extends AnySpec>(
   const saveAsTo = write;
   // Ctrl+S too: without Create Content, say why rather than send a save the server refuses (CWBA-783).
   const save = useCallback(async () => {
+    if (readOnlyRef.current) return;
     if (!(await canCreateContent())) {
       toast(commonTexts('header.saveNeedsCreate'));
       return;
@@ -146,5 +155,5 @@ export function useFileDocument<T extends AnySpec>(
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  return { doc, path, dirty, loading, loadError, save, saveTo, saveAsTo, saveAsOpen, setSaveAsOpen, setPrepare, ext: EXT[kind] };
+  return { doc, path, dirty, loading, loadError, save, saveTo, saveAsTo, saveAsOpen, setSaveAsOpen, setPrepare, setReadOnly, ext: EXT[kind] };
 }
