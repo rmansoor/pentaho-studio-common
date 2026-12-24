@@ -98,3 +98,32 @@ describe('series colours (CWBA-796)', () => {
     expect(seriesColors({ palette: 'unknown' })).toEqual(PALETTES.studio);
   });
 });
+
+describe('month labels with their year (CWBA-848)', () => {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthly = (years: number[], caption = (m: string) => m) =>
+    ({
+      rowLevels: [{ level: '[Time].[Months]', caption: 'Months' }],
+      columns: [{ key: 'c0', path: [], measure: { caption: 'Sales' }, measureIndex: 0 }],
+      rows: years.flatMap((y) => months.map((m, i) => ({ kind: 'data', headers: [member(`[Time].[${y}].[QTR${Math.floor(i / 3) + 1}].[${m}]`, caption(m))], values: [i] }))),
+    }) as unknown as PivotModel;
+  const axis = (m: PivotModel, type: 'line' | 'bar' = 'line') => {
+    type Axis = { data: string[]; axisLabel: { formatter?: (v: string, i: number) => string } };
+    const o = buildChart(m, type, opts).option as { xAxis: Axis; yAxis: Axis };
+    return type === 'bar' ? o.yAxis : o.xAxis;
+  };
+
+  it('puts the year under months that repeat, and leaves the categories alone', () => {
+    const x = axis(monthly([2004, 2005]));
+    expect(x.data.slice(0, 2)).toEqual(['Jan', 'Feb']);
+    expect(x.axisLabel.formatter?.('Jan', 0)).toBe('Jan\n2004');
+    expect(x.axisLabel.formatter?.('Jan', 12)).toBe('Jan\n2005');
+    expect(axis(monthly([2004, 2005]), 'bar').axisLabel.formatter?.('May', 16)).toBe('May\n2005');
+  });
+
+  it('adds nothing when the names are already distinct or already say the year', () => {
+    expect(axis(monthly([2004])).axisLabel.formatter).toBeUndefined();
+    expect(axis(monthly([2004, 2005], (m) => `${m} 2004`)).axisLabel.formatter).toBeUndefined();
+    expect(axis(model).axisLabel.formatter).toBeUndefined();
+  });
+});
