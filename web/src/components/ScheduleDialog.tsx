@@ -10,6 +10,7 @@ import {
   studioJobParams,
   toggleJobParams,
   toggleShown,
+  formatJobParams,
   type AlertField,
   type AlertForm,
   type AlertOp,
@@ -54,7 +55,6 @@ export function ScheduleDialog({
   path,
   title,
   format,
-  onFormat,
   formats = [{ value: 'pdf', label: 'PDF' }, { value: 'csv', label: 'CSV' }],
   params = [],
   alertFields,
@@ -64,8 +64,12 @@ export function ScheduleDialog({
   onClose: () => void;
   path: string | null;
   title: string;
-  /** Omitted for dashboards, which are always PDF. */
+  /**
+   * The format the dialog starts on (the file's saved default); omitted for dashboards, which are always PDF. The
+   * choice belongs to this schedule only: it is sent as the job's "outputFormat" and never changes the file (CWBA-858).
+   */
   format?: ScheduleFormat;
+  /** @deprecated No longer called: choosing a format no longer changes the file. Kept so older callers compile. */
   onFormat?: (f: ScheduleFormat) => void;
   /** Formats to offer (default PDF and CSV). */
   formats?: { value: ScheduleFormat; label: string }[];
@@ -93,9 +97,11 @@ export function ScheduleDialog({
   const [valueTouched, setValueTouched] = useState(false);
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<ScheduleFormat | undefined>(format);
   const paramKey = params.map((p) => p.name).join('|');
   useEffect(() => {
     if (!open) return;
+    setChosen(format);
     homeFolder().then((h) => setF((x) => ({ ...x, name: title, outputFolder: h })));
     setValueTouched(false);
     setOn({});
@@ -111,14 +117,14 @@ export function ScheduleDialog({
   const alertValueUntouched = !valueTouched && alert.enabled && alert.value.trim() === '' && problem === (alertFields ? alertProblem(alert) : null);
   const shownProblem = alertValueUntouched ? null : problem;
   const set = (p: Partial<ScheduleForm>) => setF((x) => ({ ...x, ...p }));
-  const ext = format ?? 'pdf';
+  const ext = chosen ?? 'pdf';
 
   const submit = async () => {
     if (problem || !path) return;
     setBusy(true);
     try {
       const owner = await currentUser();
-      const extra = [...studioJobParams(params, values, alertFields ? alert : null, alertFields ?? []), ...toggleJobParams(toggles, on, format)];
+      const extra = [...studioJobParams(params, values, alertFields ? alert : null, alertFields ?? []), ...toggleJobParams(toggles, on, chosen), ...formatJobParams(chosen)];
       const body = buildScheduleRequest(f, path, owner, `${f.name}.${ext}`, extra);
       await createSchedule(body);
       toast(
@@ -167,11 +173,11 @@ export function ScheduleDialog({
         </div>
       )}
       {f.repeat === 'monthly' && <Field label={tx('schedule.dayOfMonth')}><input className={cx(inputCls, 'w-24')} inputMode="numeric" value={f.dayOfMonth} onChange={(e) => set({ dayOfMonth: Number(e.target.value) || 0 })} /></Field>}
-      <div className={cx('grid gap-2', format && onFormat ? 'grid-cols-[1fr_140px]' : 'grid-cols-1')}>
+      <div className={cx('grid gap-2', chosen ? 'grid-cols-[1fr_140px]' : 'grid-cols-1')}>
         <Field label={tx('schedule.outputFolder')}><input className={cx(inputCls, 'font-mono text-xs')} value={f.outputFolder} onChange={(e) => set({ outputFolder: e.target.value })} /></Field>
-        {format && onFormat && <Field label={tx('schedule.format')}><Select value={format} onChange={onFormat} options={formats} /></Field>}
+        {chosen && <Field label={tx('schedule.format')}><Select value={chosen} onChange={setChosen} options={formats} /></Field>}
       </div>
-      {toggles.filter((t) => toggleShown(t, format)).map((t) => (
+      {toggles.filter((t) => toggleShown(t, chosen)).map((t) => (
         <div key={t.param} className="mb-3">
           <Toggle checked={!!on[t.param]} onChange={(v) => setOn((x) => ({ ...x, [t.param]: v }))} label={t.label} />
           {t.hint && <p className="mt-1 text-xs text-ink-soft">{t.hint}</p>}

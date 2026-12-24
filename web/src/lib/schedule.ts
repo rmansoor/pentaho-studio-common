@@ -44,6 +44,11 @@ export function toggleJobParams(toggles: ScheduleToggle[], on: Record<string, bo
   return toggles.filter((t) => on[t.param] && toggleShown(t, format)).map((t) => param(t.param, 'true'));
 }
 
+/** The format this schedule writes, as the job parameter the background actions read before the file's own default. */
+export function formatJobParams(format: ScheduleFormat | undefined) {
+  return format ? [param('outputFormat', format)] : [];
+}
+
 export function toggleShown(t: ScheduleToggle, format: ScheduleFormat | undefined) {
   return !t.formats || (format !== undefined && t.formats.includes(format));
 }
