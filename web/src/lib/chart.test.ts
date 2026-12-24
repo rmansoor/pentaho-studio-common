@@ -127,3 +127,23 @@ describe('month labels with their year (CWBA-848)', () => {
     expect(axis(model).axisLabel.formatter).toBeUndefined();
   });
 });
+
+describe('gauge (CWBA-859)', () => {
+  const rows = (values: number[]) =>
+    ({ ...model, rows: values.map((v, i) => ({ kind: 'data', headers: [member(`[Time].[2004].[QTR${i + 1}]`, `QTR${i + 1}`)], values: [v, 0] })) }) as unknown as PivotModel;
+  const shown = (m: PivotModel) => {
+    const series = (buildChart(m, 'gauge', opts).option.series as { data: { value: number; name: string }[] }[])[0];
+    return series.data[0];
+  };
+
+  it('names the row whose value it shows, the largest, not the first', () => {
+    const d = shown(rows([5, 30, 10]));
+    expect(d.value).toBe(30);
+    expect(d.name).toContain('QTR2');
+    expect(d.name).not.toContain('QTR1');
+  });
+
+  it('names the first of rows that tie for the largest', () => {
+    expect(shown(rows([30, 30, 1])).name).toContain('QTR1');
+  });
+});
