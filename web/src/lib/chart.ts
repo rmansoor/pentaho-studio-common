@@ -132,6 +132,22 @@ export interface BuiltChart {
   brush?: BrushMode;
 }
 
+/**
+ * When periods repeat their names ("Jan" in every year) and the names lack the year their members carry
+ * ([Time].[2004].[QTR1].[Jan]), a label formatter that puts the year under each name: "Jan" over "2004" (CWBA-848).
+ * Null otherwise: the axis labels stay the categories. The categories themselves don't change.
+ */
+export function periodYears(rows: PivotRow[], categories: string[]): ((value: string, index: number) => string) | null {
+  if (new Set(categories).size === categories.length) return null;
+  const years = rows.map((r) => {
+    const h = r.headers[r.headers.length - 1];
+    if (!h || /\b\d{4}\b/.test(h.caption)) return null;
+    return h.member?.u?.match(/\[(\d{4})\]/)?.[1] ?? null;
+  });
+  if (years.some((y) => y === null)) return null;
+  return (value, index) => (years[index] ? `${value}\n${years[index]}` : value);
+}
+
 export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOptions, dark = false): BuiltChart {
   const rows = dataRows(model);
   const cols = model.columns
@@ -171,6 +187,7 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
     containLabel: true,
   };
   const categories = rows.map((r) => label(r.row));
+  const yearLabel = periodYears(rows.map((r) => r.row), categories);
   const byCategory: BuiltChart['resolve'] = (p) => ({
     rowIndex: p.dataIndex !== undefined ? rows[p.dataIndex]?.index ?? null : null,
     columnIndex: p.seriesIndex !== undefined ? cols[p.seriesIndex]?.index ?? null : null,
@@ -229,7 +246,11 @@ export function buildChart(model: PivotModel, type: ChartType, opts: AnalysisOpt
         },
         splitLine: { lineStyle: { color: dark ? '#2b313c' : '#e7eaf0' }, show: i === 0 },
       });
-      const catAxis = { type: 'category' as const, data: categories, axisLabel: { color: textColor, hideOverlap: true } };
+      const catAxis = {
+        type: 'category' as const,
+        data: categories,
+        axisLabel: { color: textColor, hideOverlap: true, ...(yearLabel ? { formatter: yearLabel } : {}) },
+      };
       return {
         option: {
           ...base,
