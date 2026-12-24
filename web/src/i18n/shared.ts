@@ -28,6 +28,9 @@ export const en = {
     cannotStore: 'The server cannot store Studio files yet: {detail}',
     saveFailed: 'Saving failed ({status})',
   },
+  session: {
+    expired: 'Your Helix session has expired. Please sign in again.',
+  },
   schedule: {
     failed: 'Scheduling failed ({status})',
     exportFailed: 'Export failed ({status})',

@@ -25,6 +25,9 @@ export const shared: Shape<typeof en> = {
     cannotStore: '服务器尚不能存储 Studio 文件：{detail}',
     saveFailed: '保存失败（{status}）',
   },
+  session: {
+    expired: '您的 Helix 会话已过期。请重新登录。',
+  },
   schedule: {
     failed: '计划失败（{status}）',
     exportFailed: '导出失败（{status}）',
