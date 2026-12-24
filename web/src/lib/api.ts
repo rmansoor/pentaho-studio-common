@@ -1,4 +1,5 @@
 import { PLUGIN, type FileKind } from './types';
+import { sharedTexts } from '../i18n/shared';
 import type {
   CellSetJson,
   CubeMeta,
@@ -39,7 +40,7 @@ export const isRefusal = (e: unknown): e is ApiError => e instanceof ApiError &&
 
 async function handle<T>(res: Response): Promise<T> {
   if (res.status === 401) {
-    throw new ApiError(401, 'Your Pentaho session has expired. Please log in again.');
+    throw new ApiError(401, sharedTexts('session.expired'));
   }
   const text = await res.text();
   if (!res.ok) {

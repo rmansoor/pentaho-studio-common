@@ -25,6 +25,9 @@ export const shared: Shape<typeof en> = {
     cannotStore: 'Der Server kann noch keine Studio-Dateien speichern: {detail}',
     saveFailed: 'Speichern fehlgeschlagen ({status})',
   },
+  session: {
+    expired: 'Ihre Helix-Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
+  },
   schedule: {
     failed: 'Planen fehlgeschlagen ({status})',
     exportFailed: 'Export fehlgeschlagen ({status})',
