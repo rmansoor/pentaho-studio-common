@@ -218,7 +218,7 @@ export function Pop({ trigger, children, align = 'start', open, onOpenChange, cl
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="mb-3 block">
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-soft">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-ink-soft">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
     </label>
