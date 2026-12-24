@@ -711,6 +711,11 @@ export interface DashboardWidget {
     source: PromptSource;
     /** Number range and scenario controls: the slider's bounds and step. */
     range?: { min: number; max: number; step?: number };
+    /**
+     * Draw the label beside the control, in one row with no card title (CWBA-849). Used for a filter bar: a card
+     * container holding only such prompts is drawn as one compact row.
+     */
+    inline?: boolean;
   };
   kpi?: KpiConfig;
   /** A narrative caption under the widget (CWBA-153). */
