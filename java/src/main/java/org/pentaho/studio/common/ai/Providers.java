@@ -19,6 +19,7 @@ public final class Providers {
       case CLAUDE -> new ClaudeProvider( s );
       case OPENAI, AZURE_OPENAI, OPENAI_COMPATIBLE -> new ChatCompletionsProvider( s );
       case GEMINI -> new GeminiProvider( s );
+      case BEDROCK -> new BedrockProvider( s );
     };
   }
 }

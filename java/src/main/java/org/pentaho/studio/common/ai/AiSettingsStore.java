@@ -58,8 +58,15 @@ public class AiSettingsStore {
 
   /** The key's context: the file and the provider it belongs to. */
   static String context( String provider ) {
-    return PATH + "#apiKey:" + provider;
+    return context( "apiKey", provider );
   }
+
+  static String context( String field, String provider ) {
+    return PATH + "#" + field + ":" + provider;
+  }
+
+  /** The fields stored sealed. */
+  static final String[] SEALED = { "apiKey", "sessionToken" };
 
   /** Settings as read, and why a saved key couldn't be used (null when nothing is wrong). */
   public record Decoded( AiSettings settings, String problem ) {
@@ -81,21 +88,24 @@ public class AiSettingsStore {
         + n.path( "version" ).asInt() + "): update this plugin." );
     }
     ObjectNode copy = ( (ObjectNode) n ).deepCopy();
-    String stored = n.path( "apiKey" ).asText( "" );
     String problem = null;
-    if ( !stored.isEmpty() ) {
+    for ( String field : SEALED ) {
+      String stored = n.path( field ).asText( "" );
+      if ( stored.isEmpty() ) {
+        continue;
+      }
       if ( !Secrets.isSealed( stored ) ) {
-        // Never written that way by this class: don't trust a key someone put there in clear.
-        copy.put( "apiKey", "" );
-        problem = "The AI provider setting holds an API key that isn't encrypted: enter the key again.";
-      } else {
-        try {
-          copy.put( "apiKey", secrets.unseal( stored, context( n.path( "provider" ).asText( "" ) ) ) );
-        } catch ( Secrets.Unreadable e ) {
-          copy.put( "apiKey", "" );
-          problem = "The saved API key can't be decrypted with this server's key (" + e.getMessage()
-            + "): the assistants stay off until an administrator enters it again.";
-        }
+        // Never written that way by this class: don't trust a secret someone put there in clear.
+        copy.put( field, "" );
+        problem = "The AI provider setting holds a key that isn't encrypted: enter it again.";
+        continue;
+      }
+      try {
+        copy.put( field, secrets.unseal( stored, context( field, n.path( "provider" ).asText( "" ) ) ) );
+      } catch ( Secrets.Unreadable e ) {
+        copy.put( field, "" );
+        problem = "The saved key can't be decrypted with this server's key (" + e.getMessage()
+          + "): the assistants stay off until an administrator enters it again.";
       }
     }
     return new Decoded( AiSettings.fromNode( copy ), problem );
@@ -104,7 +114,9 @@ public class AiSettingsStore {
   /** The settings as stored: the key sealed for its provider. */
   public static String encode( AiSettings s, Secrets secrets ) {
     ObjectNode n = s.toNode();
-    n.put( "apiKey", s.provider() == null ? "" : secrets.seal( s.apiKey(), context( s.provider() ) ) );
+    for ( String field : SEALED ) {
+      n.put( field, s.provider() == null ? "" : secrets.seal( n.path( field ).asText( "" ), context( field, s.provider() ) ) );
+    }
     return n.toPrettyString();
   }
 
