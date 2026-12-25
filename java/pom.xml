@@ -25,6 +25,16 @@
     <pentaho.lib>/Applications/Pentaho/server/pentaho-server/tomcat/webapps/pentaho/WEB-INF/lib</pentaho.lib>
   </properties>
 
+  <!-- The Jackson modules the Anthropic SDK brings (tests only here; plugins bundle the SDK) match the server's Jackson,
+       as in Studio Pipelines and Dashboards: jackson-module-kotlin 2.19 calls JsonProperty.isRequired(), which 2.18 lacks. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jdk8</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jsr310</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.module</groupId><artifactId>jackson-module-kotlin</artifactId><version>${jackson.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency><groupId>pentaho.sys</groupId><artifactId>pentaho-platform-api</artifactId><version>${pentaho.version}</version><scope>system</scope><systemPath>${pentaho.lib}/pentaho-platform-api-${pentaho.version}.jar</systemPath></dependency>
     <dependency><groupId>pentaho.sys</groupId><artifactId>pentaho-platform-core</artifactId><version>${pentaho.version}</version><scope>system</scope><systemPath>${pentaho.lib}/pentaho-platform-core-${pentaho.version}.jar</systemPath></dependency>
@@ -54,6 +64,8 @@
     <dependency><groupId>pentaho.sys</groupId><artifactId>xml-apis-ext</artifactId><version>1.3.04</version><scope>system</scope><systemPath>${pentaho.lib}/xml-apis-ext-1.3.04.jar</systemPath></dependency>
     <dependency><groupId>pentaho.sys</groupId><artifactId>commons-logging</artifactId><version>1.3.5</version><scope>system</scope><systemPath>${pentaho.lib}/commons-logging-1.3.5.jar</systemPath></dependency>
 
+    <!-- The shared Claude client (CWBA-964): each plugin that uses the assistants bundles the SDK itself. -->
+    <dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java</artifactId><version>3.3.0</version><scope>provided</scope><exclusions><exclusion><groupId>com.fasterxml.jackson.core</groupId><artifactId>*</artifactId></exclusion><exclusion><groupId>org.slf4j</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.2</version><scope>test</scope></dependency>
   </dependencies>
 
