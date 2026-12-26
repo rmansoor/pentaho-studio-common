@@ -19,6 +19,8 @@ export interface NumberFormat {
   maxDecimals?: number;
   currencySymbol?: string;
   scale?: 'none' | 'K' | 'M' | 'B';
+  /** CWBA-1051: false shows the number without thousands separators (a whole-number mask without one: "0", "#"). */
+  grouping?: boolean;
 }
 
 /** A dashboard parameter value: technical value (OLAP unique name or raw value) + display label. */

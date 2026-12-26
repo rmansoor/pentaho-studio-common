@@ -57,3 +57,24 @@ describe('the model mask as the default number format', () => {
     expect(withModelFormats(s, model).columns[0]!.format).toBeUndefined();
   });
 });
+
+describe('CWBA-1051: whole-number masks without a separator', () => {
+  it('reads "0", "#" and "#0" as numbers shown without thousands separators', () => {
+    for (const m of ['0', '#', '#0', '##0']) expect(maskFormat(m)).toEqual({ category: 'number', decimals: 0, grouping: false });
+    expect(formatNumber(25722, maskFormat('0'))).toBe('25722');
+    expect(formatNumber(2024, maskFormat('#'))).toBe('2024');
+  });
+
+  it('keeps grouping for decimal masks without a separator, and for masks with one', () => {
+    expect(maskFormat('0.00')).toEqual({ category: 'number', decimals: 2 });
+    expect(maskFormat('#.#')).toEqual({ category: 'number', decimals: 0, maxDecimals: 1 });
+    expect(formatNumber(1234.5, maskFormat('0.00'))).toBe((1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 }));
+    expect(formatNumber(25722, maskFormat('#,##0'))).toBe((25722).toLocaleString());
+  });
+
+  it('leaves percent and currency masks as they were', () => {
+    expect(maskFormat('0%')).toEqual({ category: 'percent', decimals: 0 });
+    expect(maskFormat('$0')).toEqual({ category: 'currency', decimals: 0, currencySymbol: '$' });
+  });
+});
+

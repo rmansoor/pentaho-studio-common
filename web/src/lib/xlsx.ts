@@ -17,7 +17,8 @@ export function excelFormat(f?: NumberFormat): string | undefined {
   if (f.category === 'percent') return `0${dec}%`;
   const scale = SCALE[f.scale ?? 'none'] ?? '';
   if (f.category === 'currency') return `"${(f.currencySymbol ?? '$').replace(/"/g, '')}"#,##0${dec}${scale}`;
-  return `#,##0${dec}${scale}`;
+  // CWBA-1051: a whole number shown as it is (an id, code or year) has no thousands separator in Excel either
+  return `${f.grouping === false ? '0' : '#,##0'}${dec}${scale}`;
 }
 
 export type Cell = {
