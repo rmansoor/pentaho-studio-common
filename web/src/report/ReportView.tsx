@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Fragment, useMemo, type MouseEvent } from 'react';
 import { metaApi, pluginApi, postJson, sourcesApi } from '../lib/api';
-import { formatValue } from '../lib/format';
+import { formatValue, withModelFormats } from '../lib/format';
 import type { MetaQueryResult, ReportChart, ReportColumn, ReportFilter, ReportSpec } from '../lib/types';
 import { Chart } from '../components/Chart';
 import { chartColors, chartOption, groupSpans } from './reportCharts';
@@ -133,8 +133,16 @@ export function ReportTable({
   onCell?: (c: ReportColumn, value: unknown, e: MouseEvent, line: ReportLine) => void;
   compact?: boolean;
 }) {
+  // CWBA-1040: a number column without its own format shows as its model field's mask says, here as in every tool
+  const model = useQuery({
+    queryKey: ['metaModel', spec.domain, spec.model],
+    queryFn: () => metaApi.model(spec.domain, spec.model),
+    enabled: !!spec.domain && !!spec.model && !spec.source && spec.columns.some((c) => !c.format && !c.calc && c.dataType === 'NUMERIC'),
+    staleTime: 600_000,
+    retry: false,
+  });
   // groups laid out as columns lead the columns (CWBA-97); `lines` were laid out with the same display spec
-  const view = useMemo(() => displaySpec(spec), [spec]);
+  const view = useMemo(() => displaySpec(withModelFormats(spec, model.data)), [spec, model.data]);
   const pages = useMemo(() => paginate(lines, spec.options.pageSize, spec.groups), [lines, spec.options.pageSize, spec.groups]);
   const effects = useMemo(() => evaluateRules(view, lines), [view, lines]);
   const lineIndex = useMemo(() => new Map(lines.map((l, i) => [l, i])), [lines]);
