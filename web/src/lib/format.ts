@@ -15,10 +15,11 @@ export function formatNumber(v: number | null | undefined, f?: NumberFormat, fal
   const [div, suffix] = SCALE[f.scale ?? 'none'] ?? SCALE.none;
   const d = Math.min(10, Math.max(0, f.decimals ?? 0));
   const most = Math.min(10, Math.max(d, f.maxDecimals ?? d));
+  const useGrouping = f.grouping !== false;
   if (f.category === 'percent') {
-    return (v * 100).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most }) + '%';
+    return (v * 100).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + '%';
   }
-  const s = (v / div).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most }) + suffix;
+  const s = (v / div).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + suffix;
   if (f.category === 'currency') {
     const sym = f.currencySymbol ?? '$';
     return v < 0 ? `-${sym}${s.replace('-', '')}` : `${sym}${s}`;
@@ -30,6 +31,8 @@ export function formatNumber(v: number | null | undefined, f?: NumberFormat, fal
  * CWBA-1040: a metadata model column's number mask as a NumberFormat: "$#,##0.00" -> currency with 2 decimals, "0.0%"
  * -> percent with 1, "#,##0" -> a whole number, "#,###.##" -> up to 2 decimals. Undefined without a mask, or for one
  * that isn't a number pattern (dates); then the default applies (whole numbers as they are, others up to 2 decimals).
+ * CWBA-1051: a whole-number mask without a thousands separator ("0", "#", "#0") shows the number as it is, without
+ * one, as printed output does: ids, codes and years. Decimal masks without one ("0.00") keep the grouping.
  */
 export function maskFormat(mask?: string | null): NumberFormat | undefined {
   const positive = (mask ?? '').split(';')[0]!.trim();
@@ -40,7 +43,8 @@ export function maskFormat(mask?: string | null): NumberFormat | undefined {
   if (positive.includes('%')) return { category: 'percent', decimals, ...optional };
   const cur = positive.match(/[$€£¥]/)?.[0];
   if (cur) return { category: 'currency', decimals, ...optional, currencySymbol: cur };
-  return { category: 'number', decimals, ...optional };
+  const asIs = !positive.includes(',') && !positive.includes('.') && /^[#0]+$/.test(positive) ? { grouping: false } : {};
+  return { category: 'number', decimals, ...optional, ...asIs };
 }
 
 /** CWBA-1040: the default number format of a model's field: its mask's, for numbers; undefined otherwise. */

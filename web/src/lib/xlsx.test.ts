@@ -30,6 +30,7 @@ function model(format: NumberFormat, conditional: CondFormat, values: number[], 
 describe('excelFormat (CWBA-862)', () => {
   it('divides by the scale with trailing commas, so the cell keeps the real number', () => {
     expect(excelFormat({ category: 'number', decimals: 1, scale: 'K' })).toBe('#,##0.0,"K"');
+    expect(excelFormat({ category: 'number', decimals: 0, grouping: false })).toBe('0'); // CWBA-1051
     expect(excelFormat({ category: 'number', decimals: 2, scale: 'M' })).toBe('#,##0.00,,"M"');
     expect(excelFormat({ category: 'currency', decimals: 1, currencySymbol: '€', scale: 'B' })).toBe('"€"#,##0.0,,,"B"');
     expect(excelFormat({ category: 'number', decimals: 0, scale: 'none' })).toBe('#,##0');
