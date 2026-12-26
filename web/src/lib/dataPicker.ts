@@ -20,6 +20,15 @@ export interface DatasetItem {
   warning?: { kind: 'REFRESH_FAILED'; at?: string; message?: string } | null;
 }
 
+/**
+ * A published dataset this tool can't use (CWBA-1039): `noCube` when the tool reads only cubes and the dataset has none
+ * (its model has no measures, so Datasets made no cube), `notAvailable` otherwise.
+ */
+export interface UnusableDataset {
+  dataset: DatasetItem;
+  reason: 'noCube' | 'notAvailable';
+}
+
 /** What the user picked. A dataset resolves to its model (a table), or its cube when it has no model. */
 export type DataChoice =
   | { kind: 'dataset'; dataset: DatasetItem; model?: ModelRef; cube?: CubeRef }
@@ -53,6 +62,17 @@ export const datasetsApi = {
       return [];
     }
   },
+  /**
+   * Whether the user may change the dataset (data-access CWBA-1039: the same checks as saving it). False when the
+   * server can't say (older data-access, or an error), so the caller shows no link it can't keep.
+   */
+  canEdit: async (id: string): Promise<boolean> => {
+    try {
+      return (await getJson<{ canEdit?: boolean }>(`${DATASETS}/${encodeURIComponent(id)}/access`)).canEdit === true;
+    } catch {
+      return false;
+    }
+  },
   /** A sample of the dataset's columns (the first 1,000 rows), for the preview. */
   profile: (id: string) =>
     postJson<{ rows: number; truncated: boolean; columns: ColumnProfile[] }>(`${DATASETS}/${encodeURIComponent(id)}/profile?limit=1000`, {}),
@@ -75,6 +95,8 @@ export interface PickerSections {
   groups: DataGroup[];
   /** Datasets that aren't published yet: shown, but can't be picked. */
   unpublished: DatasetItem[];
+  /** Published datasets that publish nothing this tool can use: shown with why, but can't be picked (CWBA-1039). */
+  unusable: UnusableDataset[];
 }
 
 /** Case and accents don't matter when searching. */
@@ -151,6 +173,9 @@ export function pickerSections(input: {
   });
   const listed = datasets.filter((d) => d.published && (!input.onlyCertified || d.certification) && hit(d.name, d.description, d.owner)).map(resolve);
   const usable = listed.filter((c) => c.kind === 'dataset' && (c.model || c.cube));
+  const unusable = listed.flatMap((c): UnusableDataset[] =>
+    c.kind === 'dataset' && !c.model && !c.cube ? [{ dataset: c.dataset, reason: cubesToo && !tables ? 'noCube' : 'notAvailable' }] : [],
+  );
   const modelChoices = models
     .filter((m) => !datasetDomains.has(m.domain) && hit(m.name, m.description, m.model, groupName(m.domain)))
     .map((model): DataChoice => ({ kind: 'model', model }));
@@ -186,5 +211,6 @@ export function pickerSections(input: {
     cubes: cubeChoices,
     groups,
     unpublished: datasets.filter((d) => !d.published && (!input.onlyCertified || d.certification) && hit(d.name, d.description)),
+    unusable,
   };
 }

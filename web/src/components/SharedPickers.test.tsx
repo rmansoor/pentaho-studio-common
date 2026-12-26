@@ -14,6 +14,9 @@ import type { DataChoice } from '../lib/dataPicker';
 let host: HTMLDivElement;
 let root: Root;
 let mayCreate = 'true';
+let datasetList: unknown[] = [];
+let editable: Record<string, number | boolean> = {};
+const accessAsked: string[] = [];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const TREE: Record<string, { name: string; folder: boolean }[]> = {
@@ -30,6 +33,9 @@ const pathOf = (id: string) => '/' + decodeURIComponent(id).split(':').filter(Bo
 
 beforeEach(() => {
   mayCreate = 'true';
+  datasetList = [];
+  editable = {};
+  accessAsked.length = 0;
   resetCanCreateContent();
   vi.stubGlobal(
     'fetch',
@@ -44,7 +50,14 @@ beforeEach(() => {
           { catalog: 'Lake', cube: 'Sales' },
         ]);
       if (url.includes('/meta/models')) return json([]);
-      if (url.includes('/data-access/api/v2/datasets')) return json({ datasets: [] });
+      const access = /\/data-access\/api\/v2\/datasets\/([^/?]+)\/access/.exec(url);
+      if (access) {
+        const id = decodeURIComponent(access[1]!);
+        accessAsked.push(id);
+        const e = editable[id];
+        return typeof e === 'number' ? json({ code: 'not-found' }, e) : json({ canEdit: e === true });
+      }
+      if (url.includes('/data-access/api/v2/datasets')) return json({ datasets: datasetList });
       const tree = /\/api\/repo\/files\/([^/]+)\/tree/.exec(url);
       if (tree) {
         const folder = pathOf(tree[1]!);
@@ -113,6 +126,39 @@ describe('DataPicker', () => {
     expect(all('[role="option"]').map((o) => o.querySelector('.font-medium')!.textContent)).toEqual(['SteelWheelsSales']);
     await type(document.querySelector<HTMLInputElement>('input[aria-label="Search data"]')!, 'zzz');
     expect(document.body.textContent).toContain('Nothing matches.');
+  });
+});
+
+/* CWBA-1039: a published dataset Analysis can't use is listed with why, not dropped. */
+describe('DataPicker: datasets a tool can’t use', () => {
+  const review = { id: 'ds-review', name: 'review-sales', published: { domainId: 'review-sales.xmi', catalogName: 'review-sales' } };
+  const analysable = { id: 'ds-lake', name: 'Lake sales', published: { domainId: 'lake.xmi', catalogName: 'Lake' } };
+
+  it('lists a dataset without a cube under “Can’t be used here”, with a link for those who may change it', async () => {
+    datasetList = [analysable, review];
+    editable = { 'ds-review': true };
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} />);
+    const rows = all('[data-testid="unusable-dataset"]');
+    expect(rows.map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['review-salesNothing to analyse: its model has no measures. Open in Datasets']);
+    expect(byText('h3', 'Can’t be used here')).toBeTruthy();
+    expect(rows[0]!.querySelector('a')!.getAttribute('href')).toBe('/pentaho/console/datasets/ds-review');
+    expect(all('[role="option"]').map((o) => o.textContent)).not.toContainEqual(expect.stringContaining('review-sales'));
+    expect(all('[role="option"]').some((o) => o.textContent?.includes('Lake sales'))).toBe(true);
+    expect(document.body.textContent).not.toMatch(/cube/i);
+    // asked for this row only: the usable dataset isn't asked about
+    expect(accessAsked).toEqual(['ds-review']);
+  });
+
+  it('asks the owner instead when the server says the user may not change it, or can’t say', async () => {
+    datasetList = [review, { ...review, id: 'ds-old', name: 'old server' }];
+    editable = { 'ds-review': false, 'ds-old': 404 };
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} />);
+    const rows = all('[data-testid="unusable-dataset"]');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.querySelector('a')).toBeNull();
+      expect(row.textContent).toContain('Ask the dataset’s owner to add a measure.');
+    }
   });
 });
 

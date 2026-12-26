@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BadgeCheck, Box, Database, Search, Table2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { metaApi, olapApi } from '../lib/api';
+import { CONTEXT, metaApi, olapApi } from '../lib/api';
 import {
   choiceGroup,
   choiceKey,
@@ -13,6 +13,7 @@ import {
   type DataChoice,
   type DataKind,
   type DataRef,
+  type UnusableDataset,
 } from '../lib/dataPicker';
 import { currentLocale } from '../lib/i18n';
 import { commonTexts } from '../i18n/common';
@@ -210,7 +211,7 @@ export function DataPicker(props: DataPickerProps) {
 
   const nothing =
     shown === 'datasets'
-      ? !sections.certified.length && !sections.others.length && !sections.unpublished.length && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
+      ? !sections.certified.length && !sections.others.length && !sections.unpublished.length && !sections.unusable.length && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
       : !sections.groups.length && (search ? t('dataPicker.nothingMatches') : t('dataPicker.noOtherData'));
 
   const body = (
@@ -282,6 +283,18 @@ export function DataPicker(props: DataPickerProps) {
                   <li key={d.id} className="flex items-center gap-2 px-2 py-1.5 text-sm text-ink-faint" title={t('dataPicker.publishFirst')}>
                     <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
                   </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!loading && shown === 'datasets' && sections.unusable.length > 0 && (
+            <section aria-labelledby="data-picker-unusable">
+              <h3 id="data-picker-unusable" className="mb-1 mt-3 px-2 text-xs font-semibold text-ink-soft">
+                {t('dataPicker.cantUseHere')}
+              </h3>
+              <ul className="space-y-0.5">
+                {sections.unusable.map((u) => (
+                  <UnusableRow key={u.dataset.id} item={u} />
                 ))}
               </ul>
             </section>
@@ -383,5 +396,30 @@ export function DataPreview({ choice, name }: { choice: DataChoice | null; name:
         {cols.length > 60 && <p className="mt-1 text-xs text-ink-faint">{t('dataPicker.andMore', { count: cols.length - 60 })}</p>}
       </div>
     </aside>
+  );
+}
+
+/**
+ * A published dataset this tool can't use, and why (CWBA-1039). "Open in Datasets" only for a user the server says may
+ * change it (asked for this row alone, so the list costs nothing more); everyone else is told to ask its owner.
+ */
+function UnusableRow({ item: { dataset: d, reason } }: { item: UnusableDataset }) {
+  const editable = useQuery({ queryKey: ['dataset-access', d.id], queryFn: () => datasetsApi.canEdit(d.id), staleTime: 60_000, retry: false });
+  return (
+    <li className="px-2 py-1.5 text-sm text-ink-faint" data-testid="unusable-dataset">
+      <span className="flex items-center gap-2">
+        <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
+      </span>
+      <span className="ml-6 block text-xs text-ink-soft">
+        {reason === 'noCube' ? t('dataPicker.noCube') : t('dataPicker.notAvailable')}{' '}
+        {editable.data === true ? (
+          <a className="text-accent underline" href={`${CONTEXT}/console/datasets/${encodeURIComponent(d.id)}`} target="_top">
+            {t('dataPicker.openInDatasets')}
+          </a>
+        ) : (
+          t(reason === 'noCube' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
+        )}
+      </span>
+    </li>
   );
 }
