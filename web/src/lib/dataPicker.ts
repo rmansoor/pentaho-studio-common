@@ -18,8 +18,6 @@ export interface DatasetItem {
   published?: { domainId: string; catalogName: string } | null;
   certification?: { by: string; at: string; note?: string } | null;
   warning?: { kind: 'REFRESH_FAILED'; at?: string; message?: string } | null;
-  /** The caller may change it (data-access CWBA-1039); absent from older servers. */
-  canEdit?: boolean;
 }
 
 /**
@@ -62,6 +60,17 @@ export const datasetsApi = {
       return (await getJson<{ datasets: DatasetItem[] }>(DATASETS)).datasets ?? [];
     } catch {
       return [];
+    }
+  },
+  /**
+   * Whether the user may change the dataset (data-access CWBA-1039: the same checks as saving it). False when the
+   * server can't say (older data-access, or an error), so the caller shows no link it can't keep.
+   */
+  canEdit: async (id: string): Promise<boolean> => {
+    try {
+      return (await getJson<{ canEdit?: boolean }>(`${DATASETS}/${encodeURIComponent(id)}/access`)).canEdit === true;
+    } catch {
+      return false;
     }
   },
   /** A sample of the dataset's columns (the first 1,000 rows), for the preview. */

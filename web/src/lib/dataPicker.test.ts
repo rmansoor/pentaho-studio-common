@@ -43,7 +43,7 @@ describe('pickerSections', () => {
   });
 
   it('lists a published dataset the tool can’t use, with why, instead of dropping it (CWBA-1039)', () => {
-    const noCube: DatasetItem = { id: 'd3', name: 'Reviews', published: { domainId: 'sample-data.xmi', catalogName: 'Reviews' }, canEdit: true };
+    const noCube: DatasetItem = { id: 'd3', name: 'Reviews', published: { domainId: 'sample-data.xmi', catalogName: 'Reviews' } };
     const input = { ...base, datasets: [...datasets, noCube] };
     const analysis = pickerSections({ ...input, kinds: ['dataset', 'cube'] });
     expect(analysis.unusable).toEqual([{ dataset: noCube, reason: 'noCube' }]);

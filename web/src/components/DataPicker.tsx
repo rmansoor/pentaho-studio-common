@@ -13,6 +13,7 @@ import {
   type DataChoice,
   type DataKind,
   type DataRef,
+  type UnusableDataset,
 } from '../lib/dataPicker';
 import { currentLocale } from '../lib/i18n';
 import { commonTexts } from '../i18n/common';
@@ -292,22 +293,8 @@ export function DataPicker(props: DataPickerProps) {
                 {t('dataPicker.cantUseHere')}
               </h3>
               <ul className="space-y-0.5">
-                {sections.unusable.map(({ dataset: d, reason }) => (
-                  <li key={d.id} className="px-2 py-1.5 text-sm text-ink-faint" data-testid="unusable-dataset">
-                    <span className="flex items-center gap-2">
-                      <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
-                    </span>
-                    <span className="ml-6 block text-xs text-ink-soft">
-                      {reason === 'noCube' ? t('dataPicker.noCube') : t('dataPicker.notAvailable')}{' '}
-                      {d.canEdit === true ? (
-                        <a className="text-accent underline" href={`${CONTEXT}/console/datasets/${encodeURIComponent(d.id)}`} target="_top">
-                          {t('dataPicker.openInDatasets')}
-                        </a>
-                      ) : (
-                        t(reason === 'noCube' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
-                      )}
-                    </span>
-                  </li>
+                {sections.unusable.map((u) => (
+                  <UnusableRow key={u.dataset.id} item={u} />
                 ))}
               </ul>
             </section>
@@ -409,5 +396,30 @@ export function DataPreview({ choice, name }: { choice: DataChoice | null; name:
         {cols.length > 60 && <p className="mt-1 text-xs text-ink-faint">{t('dataPicker.andMore', { count: cols.length - 60 })}</p>}
       </div>
     </aside>
+  );
+}
+
+/**
+ * A published dataset this tool can't use, and why (CWBA-1039). "Open in Datasets" only for a user the server says may
+ * change it (asked for this row alone, so the list costs nothing more); everyone else is told to ask its owner.
+ */
+function UnusableRow({ item: { dataset: d, reason } }: { item: UnusableDataset }) {
+  const editable = useQuery({ queryKey: ['dataset-access', d.id], queryFn: () => datasetsApi.canEdit(d.id), staleTime: 60_000, retry: false });
+  return (
+    <li className="px-2 py-1.5 text-sm text-ink-faint" data-testid="unusable-dataset">
+      <span className="flex items-center gap-2">
+        <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
+      </span>
+      <span className="ml-6 block text-xs text-ink-soft">
+        {reason === 'noCube' ? t('dataPicker.noCube') : t('dataPicker.notAvailable')}{' '}
+        {editable.data === true ? (
+          <a className="text-accent underline" href={`${CONTEXT}/console/datasets/${encodeURIComponent(d.id)}`} target="_top">
+            {t('dataPicker.openInDatasets')}
+          </a>
+        ) : (
+          t(reason === 'noCube' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
+        )}
+      </span>
+    </li>
   );
 }
