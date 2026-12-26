@@ -84,6 +84,67 @@ class ScheduleNotesTest {
     assertTrue( notes().has( "s" + ScheduleNotes.MAX_NOTES ) );
   }
 
+  private void summary( String schedule, String label, String text ) {
+    Map<String, Object> params = new HashMap<>();
+    if ( schedule != null ) {
+      params.put( "lineage-id", schedule );
+    }
+    ScheduleNotes.summary( params, label, text, NOW, () -> service );
+  }
+
+  /** CWBA-1028 */
+  @Test
+  void theLastSummaryIsKeptAndTakenAwayWhenTheScheduleHasNone() {
+    summary( "a", "Summary written by the AI assistant (Dec 16, 2026)", "Sales rose by $5." );
+    JsonNode a = notes().path( "a" );
+    assertEquals( "summary", a.path( "kind" ).asText() );
+    assertEquals( "Summary written by the AI assistant (Dec 16, 2026)", a.path( "label" ).asText() );
+    assertEquals( "Sales rose by $5.", a.path( "text" ).asText() );
+    assertEquals( "2026-12-16T12:00:00Z", a.path( "at" ).asText() );
+
+    summary( "a", null, "Summary skipped: the report shows no totals" );
+    assertFalse( notes().path( "a" ).has( "label" ), "a skipped line has no label" );
+    assertEquals( "Summary skipped: the report shows no totals", notes().path( "a" ).path( "text" ).asText() );
+
+    summary( "a", null, null );
+    assertFalse( notes().has( "a" ) );
+    int before = writes;
+    summary( "a", null, null );
+    summary( null, "label", "text" );
+    assertEquals( before, writes, "nothing to say, nothing written" );
+  }
+
+  /** CWBA-1028: one note per schedule, so neither the summary nor the rows warning takes the other away. */
+  @Test
+  void aSummaryAndTheRowsWarningLiveTogether() {
+    summary( "a", "Label", "Sales rose." );
+    run( "a", true );
+    assertEquals( "rows-may-differ", notes().path( "a" ).path( "kind" ).asText() );
+    assertEquals( "Sales rose.", notes().path( "a" ).path( "summary" ).path( "text" ).asText() );
+
+    summary( "a", "Label", "Sales fell." ); // the next run: summary first, then the rows check
+    assertEquals( "rows-may-differ", notes().path( "a" ).path( "kind" ).asText() );
+    assertEquals( "Sales fell.", notes().path( "a" ).path( "summary" ).path( "text" ).asText() );
+
+    run( "a", false );
+    assertEquals( "summary", notes().path( "a" ).path( "kind" ).asText() );
+    assertEquals( "Sales fell.", notes().path( "a" ).path( "text" ).asText() );
+    assertEquals( "Label", notes().path( "a" ).path( "label" ).asText() );
+
+    run( "a", true );
+    summary( "a", null, null );
+    assertEquals( "rows-may-differ", notes().path( "a" ).path( "kind" ).asText() );
+    assertFalse( notes().path( "a" ).has( "summary" ) );
+  }
+
+  @Test
+  void theRowsCheckLeavesOtherKindsAlone() {
+    stored.put( ScheduleNotes.SETTING, "{\"p\":{\"kind\":\"run-failed\",\"reason\":\"FAILED\"}}" );
+    run( "p", false );
+    assertEquals( "run-failed", notes().path( "p" ).path( "kind" ).asText() );
+    assertEquals( 0, writes );
+  }
+
   @Test
   void aBrokenNoteOrServiceDoesntStopTheRun() {
     stored.put( ScheduleNotes.SETTING, "{oops" );
@@ -93,5 +154,9 @@ class ScheduleNotesTest {
       throw new IllegalStateException( "no home folder" );
     } );
     ScheduleNotes.rowsMayDiffer( Map.of( "lineage-id", "a" ), true, NOW, () -> null );
+    ScheduleNotes.summary( Map.of( "lineage-id", "a" ), "l", "t", NOW, () -> {
+      throw new IllegalStateException( "no home folder" );
+    } );
+    ScheduleNotes.summary( null, "l", "t", NOW, () -> service );
   }
 }
