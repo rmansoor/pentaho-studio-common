@@ -13,7 +13,10 @@ export const NEW_BEAN: Record<FileKind, string> = { analysis: 'studio.new', repo
 
 export interface NumberFormat {
   category: 'default' | 'number' | 'currency' | 'percent';
+  /** Decimals always shown. */
   decimals: number;
+  /** CWBA-1040: up to this many when the value has them (a model mask's optional decimals, "#,##0.##"). */
+  maxDecimals?: number;
   currencySymbol?: string;
   scale?: 'none' | 'K' | 'M' | 'B';
 }

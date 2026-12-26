@@ -1,4 +1,4 @@
-import type { CondFormat, NumberFormat } from './types';
+import type { CondFormat, MetaModel, NumberFormat, ReportSpec } from './types';
 import { analysisTexts } from '../i18n/analysis';
 import { sharedTexts } from '../i18n/shared';
 
@@ -14,15 +14,57 @@ export function formatNumber(v: number | null | undefined, f?: NumberFormat, fal
   }
   const [div, suffix] = SCALE[f.scale ?? 'none'] ?? SCALE.none;
   const d = Math.min(10, Math.max(0, f.decimals ?? 0));
+  const most = Math.min(10, Math.max(d, f.maxDecimals ?? d));
   if (f.category === 'percent') {
-    return (v * 100).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }) + '%';
+    return (v * 100).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most }) + '%';
   }
-  const s = (v / div).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }) + suffix;
+  const s = (v / div).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most }) + suffix;
   if (f.category === 'currency') {
     const sym = f.currencySymbol ?? '$';
     return v < 0 ? `-${sym}${s.replace('-', '')}` : `${sym}${s}`;
   }
   return s;
+}
+
+/**
+ * CWBA-1040: a metadata model column's number mask as a NumberFormat: "$#,##0.00" -> currency with 2 decimals, "0.0%"
+ * -> percent with 1, "#,##0" -> a whole number, "#,###.##" -> up to 2 decimals. Undefined without a mask, or for one
+ * that isn't a number pattern (dates); then the default applies (whole numbers as they are, others up to 2 decimals).
+ */
+export function maskFormat(mask?: string | null): NumberFormat | undefined {
+  const positive = (mask ?? '').split(';')[0]!.trim();
+  if (!positive || !/[#0]/.test(positive) || /[yMdHhmsa]/.test(positive.replace(/'[^']*'/g, ''))) return undefined;
+  const fraction = positive.split('.')[1]?.match(/^[0#]+/)?.[0] ?? '';
+  const decimals = fraction.match(/^0*/)![0].length;
+  const optional = fraction.length > decimals ? { maxDecimals: fraction.length } : {};
+  if (positive.includes('%')) return { category: 'percent', decimals, ...optional };
+  const cur = positive.match(/[$€£¥]/)?.[0];
+  if (cur) return { category: 'currency', decimals, ...optional, currencySymbol: cur };
+  return { category: 'number', decimals, ...optional };
+}
+
+/** CWBA-1040: the default number format of a model's field: its mask's, for numbers; undefined otherwise. */
+export function modelFormat(column: { dataType?: string; mask?: string | null } | undefined): NumberFormat | undefined {
+  return column && column.dataType === 'NUMERIC' ? maskFormat(column.mask) : undefined;
+}
+
+/**
+ * CWBA-1040: the report as shown: a number column without a format of its own takes its model field's mask, so a
+ * dataset's numbers read the same in Quick, dashboards and analyses. An author's own format always wins; nothing is
+ * stored.
+ */
+export function withModelFormats(spec: ReportSpec, model: MetaModel | null | undefined): ReportSpec {
+  if (!model) return spec;
+  const fields = new Map(model.categories.flatMap((c) => c.columns.map((f) => [f.id, f] as const)));
+  let changed = false;
+  const columns = spec.columns.map((c) => {
+    if (c.format || c.calc) return c;
+    const f = modelFormat(fields.get(c.column));
+    if (!f) return c;
+    changed = true;
+    return { ...c, format: f };
+  });
+  return changed ? { ...spec, columns } : spec;
 }
 
 /** Guesses a NumberFormat from a server-formatted sample like "$1,234.50" or "12.3%". */
