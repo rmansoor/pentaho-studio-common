@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BadgeCheck, Box, Database, Search, Table2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { metaApi, olapApi } from '../lib/api';
+import { CONTEXT, metaApi, olapApi } from '../lib/api';
 import {
   choiceGroup,
   choiceKey,
@@ -210,7 +210,7 @@ export function DataPicker(props: DataPickerProps) {
 
   const nothing =
     shown === 'datasets'
-      ? !sections.certified.length && !sections.others.length && !sections.unpublished.length && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
+      ? !sections.certified.length && !sections.others.length && !sections.unpublished.length && !sections.unusable.length && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
       : !sections.groups.length && (search ? t('dataPicker.nothingMatches') : t('dataPicker.noOtherData'));
 
   const body = (
@@ -281,6 +281,32 @@ export function DataPicker(props: DataPickerProps) {
                 {sections.unpublished.map((d) => (
                   <li key={d.id} className="flex items-center gap-2 px-2 py-1.5 text-sm text-ink-faint" title={t('dataPicker.publishFirst')}>
                     <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!loading && shown === 'datasets' && sections.unusable.length > 0 && (
+            <section aria-labelledby="data-picker-unusable">
+              <h3 id="data-picker-unusable" className="mb-1 mt-3 px-2 text-xs font-semibold text-ink-soft">
+                {t('dataPicker.cantUseHere')}
+              </h3>
+              <ul className="space-y-0.5">
+                {sections.unusable.map(({ dataset: d, reason }) => (
+                  <li key={d.id} className="px-2 py-1.5 text-sm text-ink-faint" data-testid="unusable-dataset">
+                    <span className="flex items-center gap-2">
+                      <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
+                    </span>
+                    <span className="ml-6 block text-xs text-ink-soft">
+                      {reason === 'noCube' ? t('dataPicker.noCube') : t('dataPicker.notAvailable')}{' '}
+                      {d.canEdit === true ? (
+                        <a className="text-accent underline" href={`${CONTEXT}/console/datasets/${encodeURIComponent(d.id)}`} target="_top">
+                          {t('dataPicker.openInDatasets')}
+                        </a>
+                      ) : (
+                        t(reason === 'noCube' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

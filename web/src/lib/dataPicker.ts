@@ -18,6 +18,17 @@ export interface DatasetItem {
   published?: { domainId: string; catalogName: string } | null;
   certification?: { by: string; at: string; note?: string } | null;
   warning?: { kind: 'REFRESH_FAILED'; at?: string; message?: string } | null;
+  /** The caller may change it (data-access CWBA-1039); absent from older servers. */
+  canEdit?: boolean;
+}
+
+/**
+ * A published dataset this tool can't use (CWBA-1039): `noCube` when the tool reads only cubes and the dataset has none
+ * (its model has no measures, so Datasets made no cube), `notAvailable` otherwise.
+ */
+export interface UnusableDataset {
+  dataset: DatasetItem;
+  reason: 'noCube' | 'notAvailable';
 }
 
 /** What the user picked. A dataset resolves to its model (a table), or its cube when it has no model. */
@@ -75,6 +86,8 @@ export interface PickerSections {
   groups: DataGroup[];
   /** Datasets that aren't published yet: shown, but can't be picked. */
   unpublished: DatasetItem[];
+  /** Published datasets that publish nothing this tool can use: shown with why, but can't be picked (CWBA-1039). */
+  unusable: UnusableDataset[];
 }
 
 /** Case and accents don't matter when searching. */
@@ -151,6 +164,9 @@ export function pickerSections(input: {
   });
   const listed = datasets.filter((d) => d.published && (!input.onlyCertified || d.certification) && hit(d.name, d.description, d.owner)).map(resolve);
   const usable = listed.filter((c) => c.kind === 'dataset' && (c.model || c.cube));
+  const unusable = listed.flatMap((c): UnusableDataset[] =>
+    c.kind === 'dataset' && !c.model && !c.cube ? [{ dataset: c.dataset, reason: cubesToo && !tables ? 'noCube' : 'notAvailable' }] : [],
+  );
   const modelChoices = models
     .filter((m) => !datasetDomains.has(m.domain) && hit(m.name, m.description, m.model, groupName(m.domain)))
     .map((model): DataChoice => ({ kind: 'model', model }));
@@ -186,5 +202,6 @@ export function pickerSections(input: {
     cubes: cubeChoices,
     groups,
     unpublished: datasets.filter((d) => !d.published && (!input.onlyCertified || d.certification) && hit(d.name, d.description)),
+    unusable,
   };
 }
