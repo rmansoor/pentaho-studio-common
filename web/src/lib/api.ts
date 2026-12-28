@@ -29,9 +29,15 @@ export const META_API = pluginApi('report');
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** The server's code for the kind of failure, when it gives one (for example "too-many-values", CWBA-1226). */
+  code?: string;
+  /** How large the request was, when the server counts it (for example the combinations a view asked for). */
+  size?: number;
+  constructor(status: number, message: string, code?: string, size?: number) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.size = size;
   }
 }
 
@@ -45,14 +51,20 @@ async function handle<T>(res: Response): Promise<T> {
   const text = await res.text();
   if (!res.ok) {
     let msg = text;
+    let code: string | undefined;
+    let size: number | undefined;
     try {
-      msg = JSON.parse(text).error ?? text;
+      const body = JSON.parse(text);
+      msg = body.error ?? text;
+      if (typeof body.code === 'string') code = body.code;
+      if (typeof body.size === 'number' && Number.isFinite(body.size)) size = body.size;
     } catch {
       /* plain text */
     }
     // Tomcat error pages are noisy HTML; keep the gist.
+    if (typeof msg !== 'string') msg = text;
     if (msg.startsWith('<')) msg = `${res.status} ${res.statusText}`;
-    throw new ApiError(res.status, msg || `${res.status} ${res.statusText}`);
+    throw new ApiError(res.status, msg || `${res.status} ${res.statusText}`, code, size);
   }
   return (text ? JSON.parse(text) : undefined) as T;
 }
