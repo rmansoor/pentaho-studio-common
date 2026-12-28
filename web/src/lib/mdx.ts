@@ -492,7 +492,10 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
     axis: (g) => {
       const set = filtered(g, false);
       const sortField = g.levels.find((l) => l.sort);
-      return sortField?.sort ? `Order(${set}, ${g.hierarchy}.CurrentMember.Caption, ${sortField.sort})` : `Hierarchize(${set})`;
+      if (sortField?.sort) return `Order(${set}, ${g.hierarchy}.CurrentMember.Caption, ${sortField.sort})`;
+      // A level's members already come in hierarchy order. Hierarchize around them would keep Mondrian from working out a
+      // NON EMPTY cross join in SQL: it would build every combination first and hit its result limit (CWBA-1226).
+      return set === `${g.deepest.level}.Members` ? set : `Hierarchize(${set})`;
     },
     acrossColumns: (measure) => {
       const context = beside(colGroups.filter((g) => g.hierarchy !== ownPeriods(measure)).map((g) => ({ g, fs: ordered(g.hierarchy) })), null, false);
