@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import { choiceKey, displayNames, pickerSections, usefulDescription, type DataChoice, type DatasetItem } from './dataPicker';
 import type { CubeRef, ModelRef } from './types';

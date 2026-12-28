@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { conditionalStyle, formatNumber, plainColor, type CondStyle } from './format';
 import type { OlapMember } from './types';
 import { analysisTexts as tx } from '../i18n/analysis';

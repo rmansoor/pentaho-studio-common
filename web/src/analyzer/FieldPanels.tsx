@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 /**
  * The cube query builder's field list and layout (Rows, Columns, Measures, Filters), shared by Analytics Studio and
  * the dashboard builder (CWBA-302). Moved unchanged from Analytics Studio; the host supplies the DndContext.

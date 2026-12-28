@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { analysisExec } from './exec';
 import type { AnalysisSpec, CubeMeta } from '../lib/types';

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 CrossWalk Data
+     SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary -->
 <!--
   Studio common (server side): JSON, table data, PDF/CSV/chart rendering, schedule parameters and
   alerts, file-extension registration and the cross-plugin table contract. Every Studio plugin

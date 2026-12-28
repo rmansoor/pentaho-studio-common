@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import { formatNumber, maskFormat, modelFormat, withModelFormats } from './format';
 import type { MetaModel, ReportSpec } from './types';

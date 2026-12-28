@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { NEEDS_SUMS_HINT, chartChoices, sumsOnly, type ChartMeasure } from '../lib/chart';
 import type { ChartType } from '../lib/types';
 import { Select } from './ui';

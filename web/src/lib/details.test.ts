@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import { newSpec } from '../analyzer/fields';
 import { cellMembers, cellTotal, detailsPlan, detailsQuery, MAX_DETAIL_MEMBERS, sameNumber } from './details';

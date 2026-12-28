@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/ui';
 import { useHistory } from './history';

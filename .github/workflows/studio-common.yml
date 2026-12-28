@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 CrossWalk Data
+# SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary
 name: studio-common
 
 # Builds and tests the shared Studio library (CWBA-173): the studio-common jar (java/) and the

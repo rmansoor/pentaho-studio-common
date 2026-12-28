@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { uid } from '../lib/history';
 import type { AnalysisSpec, CubeMeta, LevelField, LevelMeta, MeasureField, MeasureMeta } from '../lib/types';
 

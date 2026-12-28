@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { Lock, Play } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { Button, cx } from '../components/ui';

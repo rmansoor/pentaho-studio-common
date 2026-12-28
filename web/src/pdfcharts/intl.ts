@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 /**
  * What the kernel's code needs of Intl, for Rhino, which has none (CWBA-165). Number formatting follows the locale's
  * separators, which the server sends (from Java's DecimalFormatSymbols for the schedule's locale), so a German PDF

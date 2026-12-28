@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { ApiError, CONTEXT, getJson, send } from './api';
 import { KIND_BY_EXT, PLUGIN, type FileKind } from './types';
 import { sharedTexts as tx } from '../i18n/shared';

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { texts } from '../lib/i18n';
 import { shared as de } from './de/shared';
 import { shared as es } from './es/shared';

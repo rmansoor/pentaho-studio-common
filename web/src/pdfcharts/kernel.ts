@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 /**
  * The chart kernel for dashboard PDFs (CWBA-165): the browser's own chart code, run on the server by Rhino.
  *

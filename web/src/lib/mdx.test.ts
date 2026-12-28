@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import { buildMdx, drillThroughMdx, formatDatePattern, mdxNumber, relativeDateSet, scenarioRefs, splitUniqueName, withScenarioRefs } from './mdx';
 import { buildPivot, styledCell, type PivotTotals } from './pivot';

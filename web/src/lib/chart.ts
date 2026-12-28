@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import type { EChartsOption } from 'echarts';
 import { formatNumber } from './format';
 import type { PivotModel, PivotRow } from './pivot';

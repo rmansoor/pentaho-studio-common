@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 // ---------- shared ----------
 /** Output formats a schedule can produce (reports offer all of them; analyses PDF and CSV). */
 export type ScheduleFormat = 'pdf' | 'csv' | 'xlsx' | 'rtf' | 'html';

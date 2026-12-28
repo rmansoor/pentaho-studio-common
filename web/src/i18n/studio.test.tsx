@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { DndContext } from '@dnd-kit/core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

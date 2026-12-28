@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import type { EChartsOption } from 'echarts';
 import type { ReportChart, ReportSpec } from '../lib/types';
 import type { ReportLine } from './reportModel';

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { formatValue } from '../lib/format';
 import type { MetaQueryResult, ReportSpec } from '../lib/types';
 import { cx } from '../components/ui';

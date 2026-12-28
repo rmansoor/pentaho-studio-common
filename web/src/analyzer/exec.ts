@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { buildMdx, measureName } from '../lib/mdx';
 import { hasCubeTotal, totalsQueries, wantsTotals, type TotalsQuery } from '../lib/totals';
 import type { AnalysisSpec, CubeMeta, MeasureField, OlapFilter, ParamValue } from '../lib/types';

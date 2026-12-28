@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { reportEditorTexts as t } from '../i18n/reportEditors';
 import type { ReportFilter, ReportPromptControl } from '../lib/types';
 

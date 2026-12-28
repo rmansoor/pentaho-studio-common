@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { analysisTexts as tx } from '../i18n/analysis';
 import type { AnalysisSpec, CubeMeta, LevelField, MeasureField, OlapFilter, ParamValue } from './types';
 

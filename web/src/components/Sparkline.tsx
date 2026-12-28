@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { sharedTexts } from '../i18n/shared';
 
 /** A small inline bar or line chart of a series (CWBA-99), like the engine's sparkline elements. */

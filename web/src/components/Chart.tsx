@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import * as echarts from 'echarts';
 import { useEffect, useRef } from 'react';
 import type { EChartsOption } from 'echarts';

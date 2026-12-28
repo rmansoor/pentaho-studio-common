@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import type { ReportChart, ReportSpec } from '../lib/types';
 import { chartData, chartOption, groupSpans } from './reportCharts';

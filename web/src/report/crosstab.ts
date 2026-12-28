@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import type { MetaQueryResult, ReportSpec } from '../lib/types';
 
 /** A crosstab from query rows (CWBA-100), with the engine's rules: cells summed, a total column per measure. */
