@@ -32,6 +32,13 @@ export const common: Shape<typeof en> = {
     signIn: '登录（新标签页）',
     wentWrong: '出现错误',
   },
+  // CWBA-1226/1227: a query Mondrian stopped at one of its result limits
+  tooMany: {
+    sized: '此视图组合的值过多（约 {n} 个）。请添加筛选器，或将某个字段移到“筛选器”。',
+    unsized: '此视图组合的值过多。请添加筛选器，或将某个字段移到“筛选器”。',
+    rows: '行：{fields}',
+    columns: '列：{fields}',
+  },
   fileDialog: {
     cancel: '取消',
     save: '保存',

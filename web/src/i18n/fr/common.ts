@@ -37,6 +37,13 @@ export const common: Shape<typeof en> = {
     signIn: 'Se connecter (nouvel onglet)',
     wentWrong: 'Une erreur s’est produite',
   },
+  // CWBA-1226/1227: a query Mondrian stopped at one of its result limits
+  tooMany: {
+    sized: 'Cette vue combine trop de valeurs (environ {n}). Ajoutez un filtre ou déplacez un champ vers Filtres.',
+    unsized: 'Cette vue combine trop de valeurs. Ajoutez un filtre ou déplacez un champ vers Filtres.',
+    rows: 'En lignes : {fields}',
+    columns: 'En colonnes : {fields}',
+  },
   fileDialog: {
     cancel: 'Annuler',
     save: 'Enregistrer',

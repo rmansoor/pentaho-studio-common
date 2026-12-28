@@ -16,4 +16,11 @@ describe('ErrorBox', () => {
     expect(shown(new ApiError(500, 'no connection'))).toContain('Something went wrong');
     expect(shown(new ApiError(403, '403 Forbidden'))).toContain('Something went wrong');
   });
+
+  it('says a view combines too many values in the user’s words, not the engine’s (CWBA-1227)', () => {
+    const html = shown(new ApiError(422, 'This view combines too many values.', 'too-many-values', 24129900000));
+    expect(html).toContain('This view combines too many values (about 24,129,900,000). Add a filter or move a field to Filters.');
+    expect(html).not.toContain('Something went wrong');
+    expect(shown(new ApiError(422, 'x', 'too-many-values'))).toContain('This view combines too many values. Add a filter');
+  });
 });

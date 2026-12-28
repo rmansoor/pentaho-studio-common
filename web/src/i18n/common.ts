@@ -32,6 +32,13 @@ export const en = {
     signIn: 'Sign in (new tab)',
     wentWrong: 'Something went wrong',
   },
+  // CWBA-1226/1227: a query Mondrian stopped at one of its result limits
+  tooMany: {
+    sized: 'This view combines too many values (about {n}). Add a filter or move a field to Filters.',
+    unsized: 'This view combines too many values. Add a filter or move a field to Filters.',
+    rows: 'On rows: {fields}',
+    columns: 'On columns: {fields}',
+  },
   fileDialog: {
     cancel: 'Cancel',
     save: 'Save',

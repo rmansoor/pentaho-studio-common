@@ -629,9 +629,14 @@ public final class MdxBuilder {
     }
 
     String axis( Group g ) throws InvalidSpec {
+      return axis( g, true );
+    }
+
+    /** With {@code sorted} false, never sorted by name: {@link MdxBuilder#axisSet} sorts the whole cross join instead. */
+    String axis( Group g, boolean sorted ) throws InvalidSpec {
       String set = filtered( g, false );
       for ( JsonNode l : g.levels ) {
-        if ( !text( l, "sort" ).isEmpty() ) {
+        if ( sorted && !text( l, "sort" ).isEmpty() ) {
           return "Order(" + set + ", " + g.hierarchy + ".CurrentMember.Caption, " + text( l, "sort" ) + ")";
         }
       }
@@ -690,6 +695,48 @@ public final class MdxBuilder {
       where.forEach( x -> braced.add( "{" + x + "}" ) );
       return "\nWHERE " + crossJoin( braced );
     }
+  }
+
+  /** The name sort of a hierarchy's levels on an axis, or "" when none. */
+  private static String sortOf( Group g ) {
+    for ( JsonNode l : g.levels ) {
+      if ( !text( l, "sort" ).isEmpty() ) {
+        return text( l, "sort" );
+      }
+    }
+    return "";
+  }
+
+  /**
+   * One axis: the cross join of its hierarchies' sets. A hierarchy sorted by name is sorted after the cross join, not
+   * before: Mondrian works out a NON EMPTY cross join in SQL only from plain sets, and an Order inside one makes it build
+   * every combination first (CWBA-1227). Sorting is stable, so the keys go from the last sorted hierarchy to the first;
+   * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set. As mdx.ts axisSet.
+   */
+  static String axisSet( List<Group> groups, FilterSets sets ) throws InvalidSpec {
+    int last = -1;
+    for ( int i = 0; i < groups.size(); i++ ) {
+      if ( !sortOf( groups.get( i ) ).isEmpty() ) {
+        last = i;
+      }
+    }
+    List<String> parts = new ArrayList<>();
+    boolean after = groups.size() >= 2 && last >= 0;
+    for ( Group g : groups ) {
+      parts.add( sets.axis( g, !after ) );
+    }
+    String out = crossJoin( parts );
+    if ( !after ) {
+      return out;
+    }
+    for ( int i = last; i >= 0; i-- ) {
+      Group g = groups.get( i );
+      String d = sortOf( g );
+      out = d.isEmpty()
+        ? "Order(" + out + ", Rank(" + g.hierarchy + ".CurrentMember, " + sets.axis( g, false ) + "), BASC)"
+        : "Order(" + out + ", " + g.hierarchy + ".CurrentMember.Caption, " + d + ")";
+    }
+    return out;
   }
 
   static String crossJoin( List<String> sets ) {
@@ -850,16 +897,8 @@ public final class MdxBuilder {
     FilterSets sets = new FilterSets( spec, rowGroups, colGroups, depthOf, today, cube, totalsOf );
     List<String> withs = new ArrayList<>();
 
-    List<String> rowSets = new ArrayList<>();
-    for ( Group g : rowGroups ) {
-      rowSets.add( sets.axis( g ) );
-    }
-    List<String> colSets = new ArrayList<>();
-    for ( Group g : colGroups ) {
-      colSets.add( sets.axis( g ) );
-    }
-    String rowSet = crossJoin( rowSets );
-    String colSet = crossJoin( colSets );
+    String rowSet = axisSet( rowGroups, sets );
+    String colSet = axisSet( colGroups, sets );
 
     withs.addAll( measureDefinitions( measures, rowGroups, rowSet, showEmpty, sets ) );
 

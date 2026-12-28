@@ -130,8 +130,8 @@ function totalsMdx(source: AnalysisSpec, meta: CubeMeta, depthOf: (level: string
   const rowGroups = groupByHierarchy(spec.rows, depthOf);
   const colGroups = groupByHierarchy(spec.columns, depthOf);
   const sets = filterSets(spec, depthOf, meta);
-  const rowSets = rowGroups.map(sets.axis);
-  const colSets = colGroups.map(sets.axis);
+  const rowSets = rowGroups.map((g) => sets.axis(g));
+  const colSets = colGroups.map((g) => sets.axis(g));
   const withs = measureDefinitions(spec, rowGroups, crossJoin(rowSets), sets.acrossColumns);
   const axisHier = new Set([...rowGroups, ...colGroups].map((g) => g.hierarchy));
 

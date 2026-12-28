@@ -8,6 +8,7 @@ import { Check, ChevronRight, X } from 'lucide-react';
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { isRefusal } from '../lib/api';
 import { commonTexts } from '../i18n/common';
+import { TooManyValues, isTooManyValues } from './TooManyValues';
 
 export const cx = clsx;
 
@@ -291,6 +292,8 @@ export function ErrorBox({ error }: { error: unknown }) {
       </div>
     );
   }
+  // not a fault: the view asks for more than the server computes (CWBA-1226); callers that know the fields pass them
+  if (isTooManyValues(error)) return <TooManyValues size={error.size} />;
   // not a fault: the server's sentence says what can't be opened and who can help (CWBA-472)
   if (isRefusal(error)) {
     return (

@@ -6816,6 +6816,233 @@
         "filterParts": [],
         "params": []
       }
+    },
+    {
+      "name": "CWBA-1227: a field sorted by name after an unsorted one: the whole cross join is sorted, keeping the cube's order first",
+      "meta": "SteelWheelsSales",
+      "spec": {
+        "version": 1,
+        "kind": "analysis",
+        "title": "Chart",
+        "catalog": "SteelWheels",
+        "cube": "SteelWheelsSales",
+        "rows": [
+          {
+            "level": "[Markets].[Country]",
+            "hierarchy": "[Markets]",
+            "caption": "Country"
+          },
+          {
+            "level": "[Product].[Line]",
+            "hierarchy": "[Product]",
+            "caption": "Line",
+            "sort": "DESC"
+          }
+        ],
+        "columns": [
+          {
+            "level": "[Time].[Years]",
+            "hierarchy": "[Time]",
+            "caption": "Years"
+          }
+        ],
+        "measures": [
+          {
+            "id": "m1",
+            "kind": "base",
+            "caption": "Sales",
+            "base": "[Measures].[Sales]"
+          },
+          {
+            "id": "m2",
+            "kind": "base",
+            "caption": "Quantity",
+            "base": "[Measures].[Quantity]"
+          }
+        ],
+        "filters": [],
+        "view": "column",
+        "options": {
+          "showEmpty": false,
+          "grandTotalRows": true,
+          "grandTotalCols": false,
+          "legend": "top",
+          "dataLabels": false,
+          "palette": "default",
+          "emptyCellText": "",
+          "autoRefresh": false
+        }
+      },
+      "expected": {
+        "build": 1,
+        "mdx": "SELECT\n  NON EMPTY CrossJoin([Time].[Years].Members, {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS,\n  NON EMPTY Order(Order(CrossJoin([Markets].[Country].Members, [Product].[Line].Members), [Product].CurrentMember.Caption, DESC), Rank([Markets].CurrentMember, [Markets].[Country].Members), BASC) ON ROWS\nFROM [SteelWheelsSales]",
+        "totalsMdx": "SELECT\n  NON EMPTY CrossJoin([Time].[Years].Members, {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS\nFROM [SteelWheelsSales]",
+        "totals": [
+          {
+            "rows": "grand",
+            "mdx": "SELECT\n  NON EMPTY CrossJoin([Time].[Years].Members, {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS,\n  NON EMPTY CrossJoin({Ancestor([Markets].DefaultMember, [Markets].Levels(0))}, {Ancestor([Product].DefaultMember, [Product].Levels(0))}) ON ROWS\nFROM [SteelWheelsSales]"
+          }
+        ],
+        "measureCaptions": {
+          "[Measures].[Sales]": "Sales",
+          "[Measures].[Quantity]": "Quantity"
+        },
+        "filterText": "",
+        "filterParts": [],
+        "params": []
+      }
+    },
+    {
+      "name": "CWBA-1227: two fields sorted by name and one unsorted between them, across columns sorted too",
+      "meta": "SteelWheelsSales",
+      "spec": {
+        "version": 1,
+        "kind": "analysis",
+        "title": "Chart",
+        "catalog": "SteelWheels",
+        "cube": "SteelWheelsSales",
+        "rows": [
+          {
+            "level": "[Product].[Line]",
+            "hierarchy": "[Product]",
+            "caption": "Line",
+            "sort": "ASC"
+          },
+          {
+            "level": "[Time].[Years]",
+            "hierarchy": "[Time]",
+            "caption": "Years"
+          },
+          {
+            "level": "[Markets].[Territory]",
+            "hierarchy": "[Markets]",
+            "caption": "Territory",
+            "sort": "DESC"
+          }
+        ],
+        "columns": [
+          {
+            "level": "[Ship Time].[Years]",
+            "hierarchy": "[Ship Time]",
+            "caption": "Ship years",
+            "sort": "DESC"
+          }
+        ],
+        "measures": [
+          {
+            "id": "m1",
+            "kind": "base",
+            "caption": "Sales",
+            "base": "[Measures].[Sales]"
+          },
+          {
+            "id": "m2",
+            "kind": "base",
+            "caption": "Quantity",
+            "base": "[Measures].[Quantity]"
+          }
+        ],
+        "filters": [],
+        "view": "column",
+        "options": {
+          "showEmpty": false,
+          "grandTotalRows": true,
+          "grandTotalCols": false,
+          "legend": "top",
+          "dataLabels": false,
+          "palette": "default",
+          "emptyCellText": "",
+          "autoRefresh": false
+        }
+      },
+      "expected": {
+        "build": 1,
+        "mdx": "SELECT\n  NON EMPTY CrossJoin(Order([Ship Time].[Years].Members, [Ship Time].CurrentMember.Caption, DESC), {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS,\n  NON EMPTY Order(Order(Order(CrossJoin(CrossJoin([Product].[Line].Members, [Time].[Years].Members), [Markets].[Territory].Members), [Markets].CurrentMember.Caption, DESC), Rank([Time].CurrentMember, [Time].[Years].Members), BASC), [Product].CurrentMember.Caption, ASC) ON ROWS\nFROM [SteelWheelsSales]",
+        "totalsMdx": "SELECT\n  NON EMPTY CrossJoin(Order([Ship Time].[Years].Members, [Ship Time].CurrentMember.Caption, DESC), {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS\nFROM [SteelWheelsSales]",
+        "totals": [
+          {
+            "rows": "grand",
+            "mdx": "SELECT\n  NON EMPTY CrossJoin([Ship Time].[Years].Members, {[Measures].[Sales], [Measures].[Quantity]}) ON COLUMNS,\n  NON EMPTY CrossJoin(CrossJoin({Ancestor([Product].DefaultMember, [Product].Levels(0))}, {Ancestor([Time].DefaultMember, [Time].Levels(0))}), {Ancestor([Markets].DefaultMember, [Markets].Levels(0))}) ON ROWS\nFROM [SteelWheelsSales]"
+          }
+        ],
+        "measureCaptions": {
+          "[Measures].[Sales]": "Sales",
+          "[Measures].[Quantity]": "Quantity"
+        },
+        "filterText": "",
+        "filterParts": [],
+        "params": []
+      }
+    },
+    {
+      "name": "CWBA-1227: rows sorted by name and by a measure",
+      "meta": "SteelWheelsSales",
+      "spec": {
+        "version": 1,
+        "kind": "analysis",
+        "title": "Chart",
+        "catalog": "SteelWheels",
+        "cube": "SteelWheelsSales",
+        "rows": [
+          {
+            "level": "[Markets].[Territory]",
+            "hierarchy": "[Markets]",
+            "caption": "Territory",
+            "sort": "ASC"
+          },
+          {
+            "level": "[Product].[Line]",
+            "hierarchy": "[Product]",
+            "caption": "Line"
+          }
+        ],
+        "columns": [],
+        "measures": [
+          {
+            "id": "m1",
+            "kind": "base",
+            "caption": "Sales",
+            "base": "[Measures].[Sales]",
+            "sort": "DESC"
+          },
+          {
+            "id": "m2",
+            "kind": "base",
+            "caption": "Quantity",
+            "base": "[Measures].[Quantity]"
+          }
+        ],
+        "filters": [],
+        "view": "column",
+        "options": {
+          "showEmpty": false,
+          "grandTotalRows": true,
+          "grandTotalCols": false,
+          "legend": "top",
+          "dataLabels": false,
+          "palette": "default",
+          "emptyCellText": "",
+          "autoRefresh": false
+        }
+      },
+      "expected": {
+        "build": 1,
+        "mdx": "SELECT\n  NON EMPTY {[Measures].[Sales], [Measures].[Quantity]} ON COLUMNS,\n  NON EMPTY Order(Order(CrossJoin([Markets].[Territory].Members, [Product].[Line].Members), [Markets].CurrentMember.Caption, ASC), [Measures].[Sales], DESC) ON ROWS\nFROM [SteelWheelsSales]",
+        "totalsMdx": "SELECT\n  NON EMPTY {[Measures].[Sales], [Measures].[Quantity]} ON COLUMNS\nFROM [SteelWheelsSales]",
+        "totals": [
+          {
+            "rows": "grand",
+            "mdx": "SELECT\n  NON EMPTY {[Measures].[Sales], [Measures].[Quantity]} ON COLUMNS,\n  NON EMPTY CrossJoin({Ancestor([Markets].DefaultMember, [Markets].Levels(0))}, {Ancestor([Product].DefaultMember, [Product].Levels(0))}) ON ROWS\nFROM [SteelWheelsSales]"
+          }
+        ],
+        "measureCaptions": {
+          "[Measures].[Sales]": "Sales",
+          "[Measures].[Quantity]": "Quantity"
+        },
+        "filterText": "",
+        "filterParts": [],
+        "params": []
+      }
     }
   ]
 }
