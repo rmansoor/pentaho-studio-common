@@ -635,7 +635,9 @@ public final class MdxBuilder {
           return "Order(" + set + ", " + g.hierarchy + ".CurrentMember.Caption, " + text( l, "sort" ) + ")";
         }
       }
-      return "Hierarchize(" + set + ")";
+      // A level's members already come in hierarchy order. Hierarchize around them would keep Mondrian from working out a
+      // NON EMPTY cross join in SQL: it would build every combination first and hit its result limit (CWBA-1226).
+      return set.equals( deepest( g ) + ".Members" ) ? set : "Hierarchize(" + set + ")";
     }
 
     /** A measure as the columns show it, for ranking rows: within the columns' filters. */

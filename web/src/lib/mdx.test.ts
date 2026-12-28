@@ -32,7 +32,7 @@ describe('buildMdx', () => {
   it('builds a simple pivot', () => {
     const { mdx } = buildMdx(base(), 'SteelWheelsSales', depthOf);
     expect(mdx).toBe(
-      'SELECT\n  NON EMPTY {[Measures].[Sales]} ON COLUMNS,\n  NON EMPTY Hierarchize([Markets].[Territory].Members) ON ROWS\nFROM [SteelWheelsSales]',
+      'SELECT\n  NON EMPTY {[Measures].[Sales]} ON COLUMNS,\n  NON EMPTY [Markets].[Territory].Members ON ROWS\nFROM [SteelWheelsSales]',
     );
   });
 
@@ -40,8 +40,18 @@ describe('buildMdx', () => {
     const s = base();
     s.rows.push({ level: '[Markets].[Country]', hierarchy: '[Markets]', caption: 'Country' }, { level: '[Time].[Years]', hierarchy: '[Time]', caption: 'Years' });
     const { mdx } = buildMdx(s, 'SteelWheelsSales', depthOf);
-    expect(mdx).toContain('CrossJoin(Hierarchize([Markets].[Country].Members), Hierarchize([Time].[Years].Members))');
+    expect(mdx).toContain('CrossJoin([Markets].[Country].Members, [Time].[Years].Members)');
     expect(mdx).not.toContain('[Markets].[Territory].Members');
+  });
+
+  it('leaves a level of plain members unwrapped, so Mondrian runs a NON EMPTY cross join in SQL (CWBA-1226)', () => {
+    const s = base();
+    s.rows.push({ level: '[Time].[Years]', hierarchy: '[Time]', caption: 'Years' }, { level: '[Product].[Line]', hierarchy: '[Product]', caption: 'Line' });
+    const { mdx } = buildMdx(s, 'SteelWheelsSales', depthOf);
+    expect(mdx).toContain('NON EMPTY CrossJoin(CrossJoin([Markets].[Territory].Members, [Time].[Years].Members), [Product].[Line].Members) ON ROWS');
+    expect(mdx).not.toContain('Hierarchize');
+    s.filters = [{ id: 'f1', kind: 'members', mode: 'include', level: '[Markets].[Territory]', hierarchy: '[Markets]', caption: 'Territory', members: [{ u: '[Markets].[EMEA]', c: 'EMEA' }] }];
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Hierarchize(Intersect([Markets].[Territory].Members, ');
   });
 
   it('puts filters on axis hierarchies into the axis set and others into the slicer', () => {
@@ -79,7 +89,7 @@ describe('buildMdx', () => {
   it('sorts by measure with BDESC for a flat axis', () => {
     const s = base();
     s.measures[0].sort = 'DESC';
-    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Order(Hierarchize([Markets].[Territory].Members), [Measures].[Sales], BDESC)');
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Order([Markets].[Territory].Members, [Measures].[Sales], BDESC)');
   });
 
   it('rejects non-numeric measure filter values', () => {
@@ -121,9 +131,9 @@ describe('filter order (CWBA-409)', () => {
     s.measures = [{ ...s.measures[0], sort: 'DESC' }];
     const cube = (hasAll: boolean) => ({ dimensions: [{ hierarchies: [{ uniqueName: '[Measures]', hasAll: false }, { uniqueName: '[Year]', hasAll }] }] }) as unknown as CubeMeta;
     const measure = s.measures[0].base;
-    expect(buildMdx(s, 'C', depthOf, cube(true)).mdx).toContain(`NON EMPTY Order(Hierarchize([Markets].[Territory].Members), ${measure}, BDESC) ON ROWS`);
+    expect(buildMdx(s, 'C', depthOf, cube(true)).mdx).toContain(`NON EMPTY Order([Markets].[Territory].Members, ${measure}, BDESC) ON ROWS`);
     const named = buildMdx(s, 'C', depthOf, cube(false)).mdx;
-    expect(named).toContain(`SET [__sorted] AS Order(NonEmpty(Hierarchize([Markets].[Territory].Members), {${measure}}), ${measure}, BDESC)`);
+    expect(named).toContain(`SET [__sorted] AS Order(NonEmpty([Markets].[Territory].Members, {${measure}}), ${measure}, BDESC)`);
     expect(named).toContain('NON EMPTY [__sorted] ON ROWS');
   });
 });
