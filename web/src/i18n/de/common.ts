@@ -30,6 +30,13 @@ export const common: Shape<typeof en> = {
     signIn: 'Anmelden (neuer Tab)',
     wentWrong: 'Etwas ist schiefgegangen',
   },
+  // CWBA-1226/1227: a query Mondrian stopped at one of its result limits
+  tooMany: {
+    sized: 'Diese Ansicht kombiniert zu viele Werte (etwa {n}). Fügen Sie einen Filter hinzu oder verschieben Sie ein Feld nach „Filter“.',
+    unsized: 'Diese Ansicht kombiniert zu viele Werte. Fügen Sie einen Filter hinzu oder verschieben Sie ein Feld nach „Filter“.',
+    rows: 'In den Zeilen: {fields}',
+    columns: 'In den Spalten: {fields}',
+  },
   fileDialog: {
     cancel: 'Abbrechen',
     save: 'Speichern',

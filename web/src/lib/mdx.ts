@@ -208,6 +208,25 @@ export function crossJoin(sets: string[]): string {
   return sets.reduce((acc, s) => (acc ? `CrossJoin(${acc}, ${s})` : s), '');
 }
 
+/**
+ * One axis: the cross join of its hierarchies' sets. A hierarchy sorted by name is sorted after the cross join, not
+ * before: Mondrian works out a NON EMPTY cross join in SQL only from plain sets, and an Order inside one makes it build
+ * every combination first (CWBA-1227). Sorting is stable, so the keys go from the last sorted hierarchy to the first;
+ * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set.
+ */
+export function axisSet(groups: AxisHierarchy[], sets: Pick<FilterSets, 'axis'>): string {
+  const dir = (g: AxisHierarchy) => g.levels.find((l) => l.sort)?.sort ?? null;
+  const last = groups.map((g) => dir(g) !== null).lastIndexOf(true);
+  if (groups.length < 2 || last < 0) return crossJoin(groups.map((g) => sets.axis(g)));
+  let out = crossJoin(groups.map((g) => sets.axis(g, false)));
+  for (let i = last; i >= 0; i--) {
+    const g = groups[i]!;
+    const d = dir(g);
+    out = d ? `Order(${out}, ${g.hierarchy}.CurrentMember.Caption, ${d})` : `Order(${out}, Rank(${g.hierarchy}.CurrentMember, ${sets.axis(g, false)}), BASC)`;
+  }
+  return out;
+}
+
 function currentTuple(groups: AxisHierarchy[]): string {
   const parts = groups.map((g) => `${g.hierarchy}.CurrentMember`);
   return parts.length === 1 ? parts[0] : `(${parts.join(', ')})`;
@@ -321,8 +340,11 @@ function byStage(depthOf: (l: string) => number) {
 }
 
 export interface FilterSets {
-  /** The axis set of one hierarchy's levels: its filters in order, then sorted by name or in the cube's order. */
-  axis: (g: AxisHierarchy) => string;
+  /**
+   * The axis set of one hierarchy's levels: its filters in order, then sorted by name or in the cube's order. With
+   * `sorted` false, never sorted by name (see `axisSet`, which sorts the whole cross join instead).
+   */
+  axis: (g: AxisHierarchy, sorted?: boolean) => string;
   /** "\nWHERE …" (or nothing) for the filtered hierarchies that aren't on an axis. */
   slicer: () => string;
   /** The cube has a hierarchy without an All member: a set that depends on a measure needs a name, see `share`. */
@@ -489,10 +511,10 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
   return {
     definitions,
     someWithoutAll: all.some((x) => x.hasAll === false && x.uniqueName !== '[Measures]'),
-    axis: (g) => {
+    axis: (g, sorted = true) => {
       const set = filtered(g, false);
       const sortField = g.levels.find((l) => l.sort);
-      if (sortField?.sort) return `Order(${set}, ${g.hierarchy}.CurrentMember.Caption, ${sortField.sort})`;
+      if (sorted && sortField?.sort) return `Order(${set}, ${g.hierarchy}.CurrentMember.Caption, ${sortField.sort})`;
       // A level's members already come in hierarchy order. Hierarchize around them would keep Mondrian from working out a
       // NON EMPTY cross join in SQL: it would build every combination first and hit its result limit (CWBA-1226).
       return set === `${g.deepest.level}.Members` ? set : `Hierarchize(${set})`;
@@ -533,8 +555,8 @@ export function buildMdx(spec: AnalysisSpec, cubeName: string, depthOf: (level: 
   const rowGroups = groupByHierarchy(spec.rows, depthOf);
   const colGroups = groupByHierarchy(spec.columns, depthOf);
   const sets = filterSets(spec, depthOf, cube, totalsOf);
-  const rowSet = crossJoin(rowGroups.map(sets.axis));
-  const colSet = crossJoin(colGroups.map(sets.axis));
+  const rowSet = axisSet(rowGroups, sets);
+  const colSet = axisSet(colGroups, sets);
 
   const definitions = measureDefinitions(spec, rowGroups, rowSet, sets.acrossColumns);
 
