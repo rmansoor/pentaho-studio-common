@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { CONTEXT } from './api';
 import { pathId } from './repo';
 import { KIND_BY_EXT, NEW_BEAN, PLUGIN, type FileKind } from './types';

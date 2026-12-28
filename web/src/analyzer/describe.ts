@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { analysisTexts as t } from '../i18n/analysis';
 import type { OlapFilter } from '../lib/types';
 

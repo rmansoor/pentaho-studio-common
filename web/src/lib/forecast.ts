@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 /*
  * Forecasts for charts (CWBA-168), computed in the browser: exponential smoothing (ETS) with an additive trend and, when
  * the series holds two full seasons, additive seasonality (Holt–Winters). The band is the forecast ± 1.96 standard

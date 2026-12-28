@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { inferFormat } from './format';
 import { measureName, splitUniqueName } from './mdx';
 import { defaultTotals, hasCubeTotal, isAdditive, isPositional, memberKey, rowKey, subtotalLevels, totalsLookup, type TotalRows, type TotalsQuery } from './totals';

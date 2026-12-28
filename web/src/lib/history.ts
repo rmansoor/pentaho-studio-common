@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { useCallback, useState } from 'react';
 
 /** Value with undo/redo. `set` pushes a snapshot; `replace` swaps without history (e.g. after load). */

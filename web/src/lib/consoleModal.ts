@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { useEffect } from 'react';
 
 type GlassPaneHost = { mantle_notifyGlasspaneListeners?: (shown: boolean) => void };

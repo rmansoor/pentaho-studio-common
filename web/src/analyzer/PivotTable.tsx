@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { ArrowDown, ArrowUp, ArrowRight } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { styleColor } from '../lib/format';

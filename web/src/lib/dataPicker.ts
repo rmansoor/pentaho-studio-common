@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { CONTEXT, getJson, postJson } from './api';
 import type { CubeRef, ModelRef } from './types';
 

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetLanguage } from '../lib/i18n';
 import { describeChart } from './describe';

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import type { ReportFilter } from '../lib/types';
 import { cascadeWhere, dependents, promptControl, validatePrompt } from './prompts';

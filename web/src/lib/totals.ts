@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { bracket, crossJoin, filterSets, groupByHierarchy, measureDefinitions, measureName, splitUniqueName, type AxisHierarchy } from './mdx';
 import type { AnalysisSpec, CellSetJson, CubeMeta, LevelField, MeasureField, MeasureMeta, OlapMember, TotalType } from './types';
 

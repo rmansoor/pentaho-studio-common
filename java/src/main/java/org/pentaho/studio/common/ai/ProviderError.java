@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 package org.pentaho.studio.common.ai;
 
 /** A provider's failed call: its HTTP status (401, 429, 500…; 0 when it can't be reached) and a short message. */

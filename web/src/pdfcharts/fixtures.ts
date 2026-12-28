@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 /**
  * One kernel input per chart type (CWBA-165), for the parity check (the same SVG from Node and from the server's
  * Rhino) and the timings in the PR. Labels hold the characters an SVG must escape, so every type is also an escaping

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { bracket, crossJoin, filterSets, groupByHierarchy } from './mdx';
 import type { PivotModel } from './pivot';
 import { defaultTotals } from './totals';

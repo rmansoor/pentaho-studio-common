@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { ensureRegionMap, ensureUsStatesMap, ensureWorldMap } from '../lib/geo';
 import { Spinner } from '../components/ui';

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import type { MetaColumn, ReportSpec, SummaryType } from '../lib/types';
 import { defaultSummary, layoutReport, summaryAllowed, totalsQueries, type ReportTotals } from './reportModel';

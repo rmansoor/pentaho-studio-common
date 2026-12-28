@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import type { CondFormat, MetaModel, NumberFormat, ReportSpec } from './types';
 import { analysisTexts } from '../i18n/analysis';
 import { sharedTexts } from '../i18n/shared';

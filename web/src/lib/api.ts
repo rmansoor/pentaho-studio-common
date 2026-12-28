@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { PLUGIN, type FileKind } from './types';
 import { sharedTexts } from '../i18n/shared';
 import type {

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { describe, expect, it } from 'vitest';
 import { brushedPoints, brushOption, rangePoints } from '../components/Chart';
 import { buildChart, chartChoices, PALETTES, seriesColors, sumsOnly } from './chart';

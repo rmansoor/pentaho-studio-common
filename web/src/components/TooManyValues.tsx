@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import { commonTexts as t } from '../i18n/common';
 import { currentLocale } from '../lib/i18n';
 import type { LevelField } from '../lib/types';

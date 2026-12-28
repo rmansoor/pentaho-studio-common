@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 // Builds the PDF chart kernel (CWBA-165, moved here by CWBA-805; java/pom.xml runs it before packaging): vite bundles src/pdfcharts/kernel.ts with ECharts (vite.kernel.config.ts),
 // then TypeScript 5 (typescript-es5; TypeScript 7 has no ES5 target) lowers it to ES5, which Rhino runs. Writes
 //   dist-kernel/chart-kernel.js, chart-kernel.json ({echarts, bytes, sha256}) and maps/ (the topologies the browser

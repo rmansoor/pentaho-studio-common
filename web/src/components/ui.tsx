@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import * as Dialog from '@radix-ui/react-dialog';
 import { useConsoleModal } from '../lib/consoleModal';
 import * as DM from '@radix-ui/react-dropdown-menu';

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 CrossWalk Data
+ * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
+
 import type { CondRule, ReportSpec } from '../lib/types';
 import type { ReportLine } from './reportModel';
 
