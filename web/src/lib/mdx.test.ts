@@ -53,8 +53,33 @@ describe('buildMdx', () => {
     const { mdx } = buildMdx(s, 'SteelWheelsSales', depthOf);
     expect(mdx).toContain('NON EMPTY CrossJoin(CrossJoin([Markets].[Territory].Members, [Time].[Years].Members), [Product].[Line].Members) ON ROWS');
     expect(mdx).not.toContain('Hierarchize');
+    // members picked on the shown level stay a plain list; one Hierarchize around the cross join puts it in order
+    s.filters = [{ id: 'f1', kind: 'members', mode: 'include', level: '[Markets].[Territory]', hierarchy: '[Markets]', caption: 'Territory', members: [{ u: '[Markets].[NA]', c: 'NA' }, { u: '[Markets].[EMEA]', c: 'EMEA' }] }];
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain(
+      'NON EMPTY Hierarchize(CrossJoin(CrossJoin({[Markets].[NA], [Markets].[EMEA]}, [Time].[Years].Members), [Product].[Line].Members)) ON ROWS',
+    );
+    // one member above the shown level: its descendants at it
+    s.rows[0] = { level: '[Markets].[Country]', hierarchy: '[Markets]', caption: 'Country' };
     s.filters = [{ id: 'f1', kind: 'members', mode: 'include', level: '[Markets].[Territory]', hierarchy: '[Markets]', caption: 'Territory', members: [{ u: '[Markets].[EMEA]', c: 'EMEA' }] }];
-    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Hierarchize(Intersect([Markets].[Territory].Members, ');
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain(
+      'NON EMPTY Hierarchize(CrossJoin(CrossJoin(Descendants([Markets].[EMEA], [Markets].[Country]), [Time].[Years].Members), [Product].[Line].Members)) ON ROWS',
+    );
+    // what has no such form keeps its own, still in one Hierarchize around the cross join
+    s.filters[0] = { ...s.filters[0]!, members: [{ u: '[Markets].[EMEA]', c: 'EMEA' }, { u: '[Markets].[NA]', c: 'NA' }] } as OlapFilter;
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain(
+      'Hierarchize(CrossJoin(CrossJoin(Intersect([Markets].[Country].Members, Descendants({[Markets].[EMEA], [Markets].[NA]}, [Markets].[Country])), ',
+    );
+    s.filters[0] = { ...s.filters[0]!, mode: 'exclude' } as OlapFilter;
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Hierarchize(CrossJoin(CrossJoin(Except([Markets].[Country].Members, ');
+    // a top N after them breaks ties by their order: the cube's, as before
+    s.filters = [
+      { id: 'f1', kind: 'members', mode: 'include', level: '[Markets].[Country]', hierarchy: '[Markets]', caption: 'Country', members: [{ u: '[Markets].[NA].[USA]', c: 'USA' }, { u: '[Markets].[EMEA].[France]', c: 'France' }] },
+      { id: 'f2', kind: 'topN', mode: 'top', count: 1, measure: '[Measures].[Sales]', level: '[Markets].[Country]', hierarchy: '[Markets]', caption: 'Country' },
+    ];
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Intersect([Markets].[Country].Members, Descendants({[Markets].[NA].[USA], [Markets].[EMEA].[France]}, [Markets].[Country]))');
+    // a parameter's members are filled in later: they keep the Intersect
+    s.filters = [{ ...s.filters[0]!, param: 'country', members: [{ u: '[Markets].[EMEA].[France]', c: 'France' }] } as OlapFilter];
+    expect(buildMdx(s, 'SteelWheelsSales', depthOf).mdx).toContain('Hierarchize(CrossJoin(CrossJoin(Intersect([Markets].[Country].Members, Descendants(/*@p:country*/');
   });
 
   it('puts filters on axis hierarchies into the axis set and others into the slicer', () => {
@@ -64,7 +89,7 @@ describe('buildMdx', () => {
       { id: 'f2', kind: 'members', mode: 'exclude', level: '[Product].[Line]', hierarchy: '[Product]', caption: 'Line', members: [{ u: '[Product].[Ships]', c: 'Ships' }] },
     ];
     const { mdx } = buildMdx(s, 'SteelWheelsSales', depthOf);
-    expect(mdx).toContain('Intersect([Markets].[Territory].Members, Descendants({[Markets].[EMEA]}, [Markets].[Territory]))');
+    expect(mdx).toContain('NON EMPTY Hierarchize({[Markets].[EMEA]}) ON ROWS');
     expect(mdx).toContain('WHERE {Except([Product].[Line].Members, {[Product].[Ships]})}');
   });
 

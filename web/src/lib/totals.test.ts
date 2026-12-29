@@ -53,7 +53,7 @@ describe('totalsQueries', () => {
 
   it("reads the parent's own value when nothing is filtered below it", () => {
     const [sub] = totalsQueries(spec({ filters: [members(T, '[Markets]', '[Markets].[EMEA]')] }), META, depthOf);
-    expect(sub.mdx).toContain('[Markets].[Territory].Members');
+    expect(sub.mdx).toContain('NON EMPTY Hierarchize({[Markets].[EMEA]}) ON ROWS');
     expect(sub.mdx).not.toContain('Aggregate');
   });
 
