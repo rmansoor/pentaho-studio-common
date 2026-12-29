@@ -215,13 +215,17 @@ export function crossJoin(sets: string[]): string {
  * One axis: the cross join of its hierarchies' sets. A hierarchy sorted by name is sorted after the cross join, not
  * before: Mondrian works out a NON EMPTY cross join in SQL only from plain sets, and an Order inside one makes it build
  * every combination first (CWBA-1227). Sorting is stable, so the keys go from the last sorted hierarchy to the first;
- * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set.
+ * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set. For the same reason
+ * the cube's order comes from one Hierarchize around the whole cross join, not one around each of its sets: it puts
+ * the combinations in the same order (CWBA-1226). As MdxBuilder.axisSet.
  */
-export function axisSet(groups: AxisHierarchy[], sets: Pick<FilterSets, 'axis'>): string {
+export function axisSet(groups: AxisHierarchy[], sets: Pick<FilterSets, 'axis' | 'crossJoinArg'>): string {
+  if (groups.length < 2) return crossJoin(groups.map((g) => sets.axis(g)));
   const dir = (g: AxisHierarchy) => g.levels.find((l) => l.sort)?.sort ?? null;
   const last = groups.map((g) => dir(g) !== null).lastIndexOf(true);
-  if (groups.length < 2 || last < 0) return crossJoin(groups.map((g) => sets.axis(g)));
-  let out = crossJoin(groups.map((g) => sets.axis(g, false)));
+  const parts = groups.map((g) => sets.crossJoinArg(g));
+  const joined = crossJoin(parts);
+  let out = parts.some((set, i) => set !== `${groups[i]!.deepest.level}.Members`) ? `Hierarchize(${joined})` : joined;
   for (let i = last; i >= 0; i--) {
     const g = groups[i]!;
     const d = dir(g);
@@ -348,6 +352,8 @@ export interface FilterSets {
    * `sorted` false, never sorted by name (see `axisSet`, which sorts the whole cross join instead).
    */
   axis: (g: AxisHierarchy, sorted?: boolean) => string;
+  /** What the filters leave of one hierarchy, in any order, for a cross join that `axisSet` puts in order. */
+  crossJoinArg: (g: AxisHierarchy) => string;
   /** "\nWHERE …" (or nothing) for the filtered hierarchies that aren't on an axis. */
   slicer: () => string;
   /** The cube has a hierarchy without an All member: a set that depends on a measure needs a name, see `share`. */
@@ -470,6 +476,19 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
     }
   };
 
+  /**
+   * The first filter on a hierarchy that keeps some members, written as a set Mondrian can still use in a NON EMPTY cross
+   * join worked out in SQL: the members themselves when they are of the shown level, one member's descendants at it when
+   * that member is above it. Null for any other filter: an Intersect would make Mondrian build every combination of the
+   * cross join first (CWBA-1226). The members themselves come in the order they were picked, which `axisSet` puts right,
+   * but a ranking filter after them would break ties by: with one, null too. As MdxBuilder.plainMembers.
+   */
+  function plainMembers(f: Extract<OlapFilter, { kind: 'members' }>, D: string, above: boolean, ranked: boolean): string | null {
+    if (f.param || !f.members.length || new Set(f.members.map((m) => m.u)).size !== f.members.length) return null;
+    if (!above) return ranked ? null : filterMemberSet(f);
+    return f.members.length === 1 ? `Descendants(${f.members[0]!.u}, ${D})` : null;
+  }
+
   /** Members of level `D` that pass these filters on `h`, in this order. */
   function apply(h: string, D: string, fs: OlapFilter[], inWhere: boolean): string {
     const cur = `${h}.CurrentMember`;
@@ -481,7 +500,7 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
       if (stage(f) === 0) {
         // Filter on a level below what is shown: keep members that have a matching descendant.
         if (below) set = `Filter(${set}, Count(Intersect(Descendants(${cur}, ${f.level}), ${filteredLevelSet(f)})) > 0)`;
-        else if (f.kind === 'members') set = `${f.mode === 'include' ? 'Intersect' : 'Except'}(${set}, Descendants(${filterMemberSet(f)}, ${D}))`;
+        else if (f.kind === 'members') set = (f.mode === 'include' && set === `${D}.Members` && plainMembers(f, D, above, fs.some((x) => stage(x) > 0))) || `${f.mode === 'include' ? 'Intersect' : 'Except'}(${set}, Descendants(${filterMemberSet(f)}, ${D}))`;
         else if (f.kind === 'captions') {
           const cond = f.captions.map((c) => `${anc}.Caption = ${mdxString(c)}`).join(' OR ') || 'false';
           set = f.mode === 'include' ? `Filter(${set}, ${cond})` : `Filter(${set}, NOT (${cond}))`;
@@ -522,6 +541,7 @@ export function filterSets(spec: AnalysisSpec, depthOf: (level: string) => numbe
       // NON EMPTY cross join in SQL: it would build every combination first and hit its result limit (CWBA-1226).
       return set === `${g.deepest.level}.Members` ? set : `Hierarchize(${set})`;
     },
+    crossJoinArg: (g) => filtered(g, false),
     acrossColumns: (measure) => {
       const context = beside(colGroups.filter((g) => g.hierarchy !== ownPeriods(measure)).map((g) => ({ g, fs: ordered(g.hierarchy) })), null, false);
       return context.length ? `(${[...context, measure].join(', ')})` : measure;

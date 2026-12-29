@@ -591,9 +591,11 @@ public final class MdxBuilder {
             continue;
           }
           switch ( text( f, "kind" ) ) {
-            case "members":
-              set = ( include ? "Intersect" : "Except" ) + "(" + set + ", Descendants(" + membersOf( f ) + ", " + d + "))";
+            case "members": {
+              String plain = include && set.equals( d + ".Members" ) ? plainMembers( f, d, above, fs.stream().anyMatch( x -> stage( x ) > 0 ) ) : null;
+              set = plain != null ? plain : ( include ? "Intersect" : "Except" ) + "(" + set + ", Descendants(" + membersOf( f ) + ", " + d + "))";
               break;
+            }
             case "captions": {
               String cond = captionCondition( f, anc );
               set = include ? "Filter(" + set + ", " + cond + ")" : "Filter(" + set + ", NOT (" + cond + "))";
@@ -631,8 +633,42 @@ public final class MdxBuilder {
       return set;
     }
 
+    /**
+     * The first filter on a hierarchy that keeps some members, written as a set Mondrian can still use in a NON EMPTY
+     * cross join worked out in SQL: the members themselves when they are of the shown level, one member's descendants
+     * at it when that member is above it. Null for any other filter: an Intersect would make Mondrian build every
+     * combination of the cross join first (CWBA-1226). The members themselves come in the order they were picked, which
+     * {@link MdxBuilder#axisSet} puts right, but a ranking filter after them would break ties by: with one, null too.
+     */
+    private String plainMembers( JsonNode f, String d, boolean above, boolean ranked ) throws InvalidSpec {
+      JsonNode members = f.path( "members" );
+      if ( !Json.text( f, "param", "" ).isEmpty() || members.size() == 0 ) {
+        return null;
+      }
+      String set = membersOf( f );
+      Set<String> names = new LinkedHashSet<>();
+      members.forEach( m -> names.add( text( m, "u" ) ) );
+      if ( names.size() != members.size() ) {
+        return null;
+      }
+      if ( !above ) {
+        return ranked ? null : set;
+      }
+      return names.size() == 1 ? "Descendants(" + names.iterator().next() + ", " + d + ")" : null;
+    }
+
     String axis( Group g ) throws InvalidSpec {
       return axis( g, true );
+    }
+
+    /** What the filters leave of {@code g}, in any order, for a cross join that {@link MdxBuilder#axisSet} puts in order. */
+    String crossJoinArg( Group g ) throws InvalidSpec {
+      return filtered( g, false );
+    }
+
+    /** {@code set} of {@code g} already comes in the cube's order. */
+    static boolean inCubeOrder( Group g, String set ) {
+      return set.equals( deepest( g ) + ".Members" );
     }
 
     /** With {@code sorted} false, never sorted by name: {@link MdxBuilder#axisSet} sorts the whole cross join instead. */
@@ -645,7 +681,7 @@ public final class MdxBuilder {
       }
       // A level's members already come in hierarchy order. Hierarchize around them would keep Mondrian from working out a
       // NON EMPTY cross join in SQL: it would build every combination first and hit its result limit (CWBA-1226).
-      return set.equals( deepest( g ) + ".Members" ) ? set : "Hierarchize(" + set + ")";
+      return inCubeOrder( g, set ) ? set : "Hierarchize(" + set + ")";
     }
 
     /** A measure as the columns show it, for ranking rows: within the columns' filters. */
@@ -714,9 +750,14 @@ public final class MdxBuilder {
    * One axis: the cross join of its hierarchies' sets. A hierarchy sorted by name is sorted after the cross join, not
    * before: Mondrian works out a NON EMPTY cross join in SQL only from plain sets, and an Order inside one makes it build
    * every combination first (CWBA-1227). Sorting is stable, so the keys go from the last sorted hierarchy to the first;
-   * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set. As mdx.ts axisSet.
+   * an unsorted hierarchy before a sorted one keeps the cube's order by its rank in its own set. For the same reason
+   * the cube's order comes from one Hierarchize around the whole cross join, not one around each of its sets: it puts
+   * the combinations in the same order (CWBA-1226). As mdx.ts axisSet.
    */
   static String axisSet( List<Group> groups, FilterSets sets ) throws InvalidSpec {
+    if ( groups.size() < 2 ) {
+      return groups.isEmpty() ? "" : sets.axis( groups.get( 0 ) );
+    }
     int last = -1;
     for ( int i = 0; i < groups.size(); i++ ) {
       if ( !sortOf( groups.get( i ) ).isEmpty() ) {
@@ -724,12 +765,14 @@ public final class MdxBuilder {
       }
     }
     List<String> parts = new ArrayList<>();
-    boolean after = groups.size() >= 2 && last >= 0;
+    boolean hierarchize = false;
     for ( Group g : groups ) {
-      parts.add( sets.axis( g, !after ) );
+      String set = sets.crossJoinArg( g );
+      hierarchize |= !FilterSets.inCubeOrder( g, set );
+      parts.add( set );
     }
-    String out = crossJoin( parts );
-    if ( !after ) {
+    String out = hierarchize ? "Hierarchize(" + crossJoin( parts ) + ")" : crossJoin( parts );
+    if ( last < 0 ) {
       return out;
     }
     for ( int i = last; i >= 0; i-- ) {
