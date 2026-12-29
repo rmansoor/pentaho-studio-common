@@ -55,6 +55,30 @@ async function run(runner: MdxRunner) {
 }
 const shown = (res: Awaited<ReturnType<typeof run>>) => res.model!.rows.map((r) => [r.kind, r.values[0]]);
 
+/** Renders the hook, then asks a second question (another run key: new queries) while some answers are held back. */
+async function rerun(first: MdxRunner, second: MdxRunner) {
+  let res: ReturnType<typeof useAnalysisResult> | undefined;
+  let key = 'a';
+  const Probe = () => {
+    res = useAnalysisResult(spec, META, undefined, true, key === 'a' ? first : second, key);
+    return null;
+  };
+  const root = createRoot(document.createElement('div'));
+  unmount = () => root.unmount();
+  const client = new QueryClient();
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await act(async () => new Promise((r) => setTimeout(r, 5)));
+  };
+  const draw = () => root.render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>);
+  await act(async () => draw());
+  await settle();
+  const before = res!;
+  key = 'b';
+  await act(async () => draw());
+  await settle();
+  return { before, during: () => res!, settle };
+}
+
 describe('useAnalysisResult', () => {
   it('shows the cube’s totals without the caller doing anything', async () => {
     const asked: string[] = [];
@@ -72,6 +96,46 @@ describe('useAnalysisResult', () => {
     expect(res.queryError).toBeNull();
     expect(shown(res)).toEqual([['data', 0.4], ['data', 0.3], ['subtotal', null], ['total', 0.35]]);
     expect(res.totalsProblem).toContain('Result too large');
+  });
+
+  // CWBA-1247: after a filter change the report's answer came back before its totals', and the table showed a total
+  // of 0 (or blank) for a moment
+  it('keeps the last complete table until every answer to a change is in', async () => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const changed = (mdx: string): CellSetJson =>
+      isMain(mdx)
+        ? { columns: [margin], rows: [[emea, line('Cars')]], cells: [[[0.5, '50%']]] }
+        : { columns: [margin], rows: [isSubtotal(mdx) ? [emea] : []], cells: [[[0.5, '']]] };
+    const { before, during, settle } = await rerun(
+      async (_c, mdx) => answer(mdx),
+      async (_c, mdx) => (isMain(mdx) ? changed(mdx) : held.then(() => changed(mdx))),
+    );
+    expect(shown(before)).toEqual([['data', 0.4], ['data', 0.3], ['subtotal', 0.36], ['total', 0.35]]);
+
+    // the report's new answer is in, its totals are not: the previous table stays, marked as loading
+    expect(shown(during())).toEqual(shown(before));
+    expect(during().loading).toBe(true);
+    expect(during().totalsProblem).toBeNull();
+
+    await act(async () => release());
+    await settle();
+    expect(shown(during())).toEqual([['data', 0.5], ['subtotal', 0.5], ['total', 0.5]]);
+    expect(during().loading).toBe(false);
+  });
+
+  it('keeps the last complete table while the report’s own answer is still coming', async () => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const { before, during, settle } = await rerun(
+      async (_c, mdx) => answer(mdx),
+      async (_c, mdx) => (isMain(mdx) ? held.then(() => answer(mdx)) : { ...answer(mdx), cells: [[[0, '']]] }),
+    );
+    expect(shown(during())).toEqual(shown(before));
+    expect(during().loading).toBe(true);
+    await act(async () => release());
+    await settle();
+    expect(shown(during())).toEqual([['data', 0.4], ['data', 0.3], ['subtotal', 0], ['total', 0]]);
   });
 
   it('says so when Mondrian marks a total as an error', async () => {

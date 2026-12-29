@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
 
 import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { olapApi } from '../lib/api';
 import { buildMdx } from '../lib/mdx';
 import { buildPivot } from '../lib/pivot';
@@ -49,6 +49,8 @@ function combineTotals(rs: UseQueryResult<CellSetJson, Error>[]) {
     // Mondrian answers but marks the cell, e.g. a distinct count over more members than it can filter by
     cellError: rs.some((r) => !!r.data?.cells.some((row) => row.some((c) => c?.[1]?.startsWith('#ERR')))),
     refetch: () => Promise.all(rs.map((r) => (r.isEnabled ? r.refetch() : undefined))),
+    /** A totals query asked for has neither its answer nor an error yet (CWBA-1247). */
+    waiting: rs.some((r) => r.isEnabled && r.data === undefined && !r.error),
   };
 }
 
@@ -97,19 +99,26 @@ export function useAnalysisResult(spec: AnalysisSpec | null | undefined, meta: C
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const model = useMemo(() => {
-    if (!q.data || !totalled || !meta) return null;
+  // CWBA-1247: the table is built from one question's answers only, the report's and all its totals'. While a change
+  // is still being answered (the report's answer is the previous one, or a total hasn't come back), the last complete
+  // table stays, so a total never shows 0 or blank for a moment.
+  const settled = !!q.data && !q.isPlaceholderData && !tq.waiting;
+  const fresh = useMemo(() => {
+    if (!settled || !q.data || !totalled || !meta) return null;
     try {
       return buildPivot(totalled, q.data, depthOf, { meta, queries, results: tq.results });
     } catch {
       return null;
     }
-  }, [q.data, tq.results, queries, totalled, meta, depthOf]);
+  }, [settled, q.data, tq.results, queries, totalled, meta, depthOf]);
+  const lastComplete = useRef<ReturnType<typeof buildPivot> | null>(null);
+  if (settled) lastComplete.current = fresh;
+  const model = settled ? fresh : lastComplete.current;
   return {
     mdx: built.mdx,
     buildError: built.error,
     queryError: q.error as Error | null,
-    loading: q.isFetching,
+    loading: q.isFetching || tq.waiting,
     /** Why some totals are blank (null when none are missing, or while they load). */
     totalsProblem: buildFailed || queries.some((x) => x.mdx === null) ? t('totals.unavailable') : tq.error ? t('totals.failed', { error: tq.error }) : tq.cut ? t('totals.cut') : tq.cellError ? t('totals.error') : null,
     elapsedMs: q.data?.elapsedMs,
