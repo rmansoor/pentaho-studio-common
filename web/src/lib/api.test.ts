@@ -60,8 +60,26 @@ it('reads the sources list’s version and saves from it', async () => {
   expect(saved.version).toBe('"v2"');
   expect(saved.sql[0]!.name).toBe('Sales');
   expect(seen.at(-1)).toEqual({ method: 'PUT', ifMatch: '"v1"' });
-  await sourcesApi.save({ sql: [], olap: [] });
-  expect(seen.at(-1)).toEqual({ method: 'PUT', ifMatch: null });
+});
+
+it('treats a save without a version (428, CWBA-1391) like a changed list, with the list and its version', async () => {
+  const { sourcesApi, SourcesChanged } = await import('./api');
+  const now = { sql: [{ name: 'Sales', label: 'Sales' }], olap: [] };
+  const seen: (string | null)[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/csrf/token')) return new Response(null, { status: 204 });
+      seen.push(new Headers(init?.headers).get('If-Match'));
+      return new Response(JSON.stringify({ error: 'Say which version…', code: 'required', approved: now }), { status: 428, headers: { ETag: '"v4"' } });
+    }),
+  );
+  const e = await sourcesApi.save({ sql: [], olap: [] }, undefined).catch((x: unknown) => x);
+  expect(seen).toEqual([null]);
+  expect(e).toBeInstanceOf(SourcesChanged);
+  const c = e as InstanceType<typeof SourcesChanged>;
+  expect([c.status, c.code, c.version]).toEqual([428, 'required', '"v4"']);
+  expect(c.approved).toEqual(now);
 });
 
 it('says the sources list changed, with the list as it is now and its version', async () => {

@@ -208,19 +208,20 @@ export interface SourcesInfo {
   admin: boolean;
   author: boolean;
   candidates?: { sql: string[]; olap: string[] };
-  /** CWBA-1283: the list's version (the server's ETag), to save from; absent on an older server. */
+  /** CWBA-1283: the list's version (the server's ETag), to save from (CWBA-1391: a save needs it). */
   version?: string;
 }
 
 /**
- * CWBA-1283: the list was changed by someone else since it was read, so nothing was saved. Holds the list as it is now
- * and its version, to re-apply the change on and save again.
+ * CWBA-1283: the list was changed by someone else since it was read (409), or the save didn't say which version it was
+ * from (CWBA-1391: 428), so nothing was saved. Holds the list as it is now and its version, to re-apply the change on
+ * and save again.
  */
 export class SourcesChanged extends ApiError {
   approved: SourcesInfo['approved'];
   version?: string;
-  constructor(message: string, approved: SourcesInfo['approved'], version?: string) {
-    super(409, message, 'changed');
+  constructor(message: string, approved: SourcesInfo['approved'], version?: string, status = 409, code = 'changed') {
+    super(status, message, code);
     this.approved = approved;
     this.version = version;
   }
@@ -234,16 +235,18 @@ export const sourcesApi = {
     return version ? { ...info, version } : info;
   },
   /**
-   * Saves the list. With `version` (CWBA-1283) only when the list is still that version: otherwise SourcesChanged, with
-   * the list as it is now. Answers the saved list and its new version.
+   * Saves the list, only when it is still `version` (CWBA-1283; the server requires it, CWBA-1391): otherwise
+   * SourcesChanged, with the list as it is now and its version. Answers the saved list and its new version.
    */
-  save: async (approved: SourcesInfo['approved'], version?: string): Promise<SourcesInfo['approved'] & { version?: string }> => {
+  save: async (approved: SourcesInfo['approved'], version: string | undefined): Promise<SourcesInfo['approved'] & { version?: string }> => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (version) headers['If-Match'] = version;
     const res = await send('PUT', `${META_API}/sources`, { body: JSON.stringify(approved), headers });
     const body = (await res.json().catch(() => null)) as ({ error?: string; code?: string; approved?: SourcesInfo['approved'] } & SourcesInfo['approved']) | null;
     const tag = res.headers.get('ETag') ?? undefined;
-    if (res.status === 409 && body?.approved) throw new SourcesChanged(body.error ?? 'The list was changed by someone else.', body.approved, tag);
+    if ((res.status === 409 || res.status === 428) && body?.approved) {
+      throw new SourcesChanged(body.error ?? 'The list was changed by someone else.', body.approved, tag, res.status, body.code ?? 'changed');
+    }
     if (!res.ok) throw new Error(body?.error ?? `Saving failed (${res.status})`);
     return { ...(body as SourcesInfo['approved']), version: tag };
   },
