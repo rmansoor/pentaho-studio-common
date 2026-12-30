@@ -40,10 +40,19 @@ public final class HelixLicenses {
    * @param licenseId as asked
    * @param state     LICENSED, TRIAL, ENDING, ENDED, NOT_LICENSED, {@value #NOT_REQUIRED} or {@value #UNKNOWN}
    * @param usable    whether the plugin may be used fully now
-   * @param reason    a sentence for an administrator; empty when there is nothing to say
+   * @param reason    a sentence for an administrator, in the server's caller's language; empty when there is nothing to
+   *                  say
    * @param endsAt    {@code yyyy-mm-dd} (UTC), or null when it doesn't end or isn't licensed
+   * @param reasonCode the reason as a stable code (CWBA-1278), for a plugin's own words or for support: for example
+   *                  {@code NOT_INCLUDED}, {@code ENDED}, {@code ENDING}, {@code GRACE}, {@code NO_LICENSE}. Empty when
+   *                  there is nothing to say, and from servers older than CWBA-1278.
    */
-  public record Answer( String licenseId, String state, boolean usable, String reason, String endsAt ) {
+  public record Answer( String licenseId, String state, boolean usable, String reason, String endsAt,
+                        String reasonCode ) {
+    /** Without a code, as before CWBA-1278. */
+    public Answer( String licenseId, String state, boolean usable, String reason, String endsAt ) {
+      this( licenseId, state, usable, reason, endsAt, "" );
+    }
   }
 
   /** The server's answer for {@code licenseId}; never null, never throws. */
@@ -78,8 +87,9 @@ public final class HelixLicenses {
     Object reason = a.get( "reason" );
     Object endsAt = a.get( "endsAt" );
     Object asked = a.get( "licenseId" );
+    Object code = a.get( "reasonCode" );
     return new Answer( asked instanceof String s ? s : id, state instanceof String s ? s : UNKNOWN,
       Boolean.TRUE.equals( a.get( "usable" ) ), reason instanceof String s ? s : "",
-      endsAt instanceof String s ? s : null );
+      endsAt instanceof String s ? s : null, code instanceof String s ? s : "" );
   }
 }
