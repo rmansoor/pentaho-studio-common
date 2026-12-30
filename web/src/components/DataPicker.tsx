@@ -124,6 +124,8 @@ export function DataPicker(props: DataPickerProps) {
   const usedGroup = { label: props.usedLabel ?? t('dataPicker.used'), items: sections.used };
   // one list (CWBA-1271): certified datasets, other datasets, then the data sources grouped by model or catalog
   const sourceGroups = sections.groups.map((g, i) => (shown === 'one' && i === 0 ? { ...g, heading: t('dataPicker.dataSources') } : g));
+  // a line between the datasets and the data sources, only when there are datasets above it
+  const datasetsAbove = sections.used.length + sections.certified.length + sections.others.length > 0;
   const groups: { label: string; items: DataChoice[]; heading?: string }[] =
     shown === 'datasets'
       ? [
@@ -290,7 +292,7 @@ export function DataPicker(props: DataPickerProps) {
                   g.items.length > 0 && (
                     <div key={g.label} role="group" aria-label={g.label}>
                       {g.heading && (
-                        <div role="presentation" className="mb-1 mt-4 border-t border-line px-2 pt-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                        <div role="presentation" className={cx('mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-ink-soft', datasetsAbove && 'mt-4 border-t border-line pt-3')}>
                           {g.heading}
                         </div>
                       )}
