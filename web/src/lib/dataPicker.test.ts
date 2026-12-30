@@ -50,6 +50,11 @@ describe('pickerSections', () => {
     const input = { ...base, datasets: [...datasets, noCube] };
     const analysis = pickerSections({ ...input, kinds: ['dataset', 'cube'] });
     expect(analysis.unusable).toEqual([{ dataset: noCube, reason: 'noCube' }]);
+    // the server's reason, when it gives one (CWBA-1271)
+    const why = (reason: string) => pickerSections({ ...base, datasets: [{ ...noCube, published: { ...noCube.published!, analysis: { available: false, reason } } }], kinds: ['dataset', 'cube'] }).unusable[0]!.reason;
+    expect(why('ROW_SECURITY')).toBe('rowSecurity');
+    expect(why('NO_MEASURES')).toBe('noMeasures');
+    expect(why('SOMETHING_NEW')).toBe('noCube');
     expect([...analysis.certified, ...analysis.others].map(choiceKey)).toEqual(['d:d1']);
     // Dashboards and Reporting read its model: usable there
     const dashboards = pickerSections({ ...input, kinds: ['dataset', 'model', 'cube'] });

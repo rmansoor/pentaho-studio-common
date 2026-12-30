@@ -54,6 +54,11 @@ export interface DataPickerProps {
    */
   onSelect?: (choice: DataChoice) => void;
   value?: DataChoice | null;
+  /**
+   * One list of datasets and data sources, without the Datasets / All data switch (CWBA-1271: Analytics Studio's New
+   * analysis, where the user starts from whichever they want).
+   */
+  oneList?: boolean;
 }
 
 /**
@@ -105,8 +110,10 @@ export function DataPicker(props: DataPickerProps) {
   const failed = (wantModels ? models.error : null) ?? (wantCubes ? cubes.error : null);
   const hasDatasets = withDatasets && (datasets.data ?? []).length > 0;
   // tabs only when there are datasets and other data to choose between; else one list
-  const tabs = hasDatasets && (wantModels || wantCubes);
-  const shown = tabs ? tab ?? 'datasets' : hasDatasets ? 'datasets' : 'all';
+  const tabs = !props.oneList && hasDatasets && (wantModels || wantCubes);
+  const shown: 'datasets' | 'all' | 'one' = props.oneList ? 'one' : tabs ? tab ?? 'datasets' : hasDatasets ? 'datasets' : 'all';
+  // datasets that can't be picked are listed below the list, with why
+  const datasetNotes = shown === 'datasets' || shown === 'one';
 
   // the names, with the model after names that repeat anywhere in the lists: in all of them, not only those a search
   // leaves, so a name doesn't change while typing
@@ -114,14 +121,26 @@ export function DataPicker(props: DataPickerProps) {
     const everything = pickerSections({ datasets: datasets.data ?? [], models: models.data ?? [], cubes: cubes.data ?? [], used: [], onlyCertified, search: '', kinds });
     return displayNames([...everything.certified, ...everything.others, ...everything.models, ...everything.cubes]);
   }, [datasets.data, models.data, cubes.data, onlyCertified, kinds]);
-  const groups: { label: string; items: DataChoice[] }[] =
+  const usedGroup = { label: props.usedLabel ?? t('dataPicker.used'), items: sections.used };
+  // one list (CWBA-1271): certified datasets, other datasets, then the data sources grouped by model or catalog
+  const sourceGroups = sections.groups.map((g, i) => (shown === 'one' && i === 0 ? { ...g, heading: t('dataPicker.dataSources') } : g));
+  // a line between the datasets and the data sources, only when there are datasets above it
+  const datasetsAbove = sections.used.length + sections.certified.length + sections.others.length > 0;
+  const groups: { label: string; items: DataChoice[]; heading?: string }[] =
     shown === 'datasets'
       ? [
-          { label: props.usedLabel ?? t('dataPicker.used'), items: sections.used },
+          usedGroup,
           { label: t('dataPicker.certified'), items: sections.certified },
           { label: onlyCertified ? t('dataPicker.others') : t('dataPicker.notCertified'), items: sections.others },
         ]
-      : [{ label: props.usedLabel ?? t('dataPicker.used'), items: sections.used }, ...sections.groups];
+      : shown === 'one'
+        ? [
+            usedGroup,
+            { label: t('dataPicker.certifiedDatasets'), items: sections.certified },
+            { label: t('dataPicker.datasets'), items: sections.others },
+            ...sourceGroups,
+          ]
+        : [usedGroup, ...sections.groups];
   const flat = groups.flatMap((g) => g.items);
 
   const pick = async (c: DataChoice | null = chosen) => {
@@ -212,10 +231,13 @@ export function DataPicker(props: DataPickerProps) {
     );
   };
 
+  const noDatasets = !sections.certified.length && !sections.others.length && !sections.unpublished.length && !sections.unusable.length;
   const nothing =
     shown === 'datasets'
-      ? !sections.certified.length && !sections.others.length && !sections.unpublished.length && !sections.unusable.length && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
-      : !sections.groups.length && (search ? t('dataPicker.nothingMatches') : t('dataPicker.noOtherData'));
+      ? noDatasets && (search ? t('dataPicker.noDatasetsMatch') : t('dataPicker.noDatasets'))
+      : shown === 'one'
+        ? noDatasets && !sections.groups.length && (search ? t('dataPicker.nothingMatches') : t('dataPicker.noDataYet'))
+        : !sections.groups.length && (search ? t('dataPicker.nothingMatches') : t('dataPicker.noOtherData'));
 
   const body = (
     <>
@@ -269,6 +291,11 @@ export function DataPicker(props: DataPickerProps) {
                 (g) =>
                   g.items.length > 0 && (
                     <div key={g.label} role="group" aria-label={g.label}>
+                      {g.heading && (
+                        <div role="presentation" className={cx('mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-ink-soft', datasetsAbove && 'mt-4 border-t border-line pt-3')}>
+                          {g.heading}
+                        </div>
+                      )}
                       <div role="presentation" className="mb-1 mt-3 px-2 text-xs font-semibold text-ink-soft first:mt-0">
                         {g.label}
                       </div>
@@ -278,7 +305,7 @@ export function DataPicker(props: DataPickerProps) {
               )}
             </div>
           )}
-          {!loading && shown === 'datasets' && sections.unpublished.length > 0 && (
+          {!loading && datasetNotes && sections.unpublished.length > 0 && (
             <section>
               <h3 className="mb-1 mt-3 px-2 text-xs font-semibold text-ink-soft">{t('dataPicker.notPublished')}</h3>
               <ul className="space-y-0.5">
@@ -290,7 +317,7 @@ export function DataPicker(props: DataPickerProps) {
               </ul>
             </section>
           )}
-          {!loading && shown === 'datasets' && sections.unusable.length > 0 && (
+          {!loading && datasetNotes && sections.unusable.length > 0 && (
             <section aria-labelledby="data-picker-unusable">
               <h3 id="data-picker-unusable" className="mb-1 mt-3 px-2 text-xs font-semibold text-ink-soft">
                 {t('dataPicker.cantUseHere')}
@@ -407,20 +434,23 @@ export function DataPreview({ choice, name }: { choice: DataChoice | null; name:
  * change it (asked for this row alone, so the list costs nothing more); everyone else is told to ask its owner.
  */
 function UnusableRow({ item: { dataset: d, reason } }: { item: UnusableDataset }) {
-  const editable = useQuery({ queryKey: ['dataset-access', d.id], queryFn: () => datasetsApi.canEdit(d.id), staleTime: 60_000, retry: false });
+  // editing the dataset doesn't help with row security, so no link is offered (and nothing is asked) for it
+  const editable = useQuery({ queryKey: ['dataset-access', d.id], queryFn: () => datasetsApi.canEdit(d.id), staleTime: 60_000, retry: false, enabled: reason !== 'rowSecurity' });
   return (
     <li className="px-2 py-1.5 text-sm text-ink-faint" data-testid="unusable-dataset">
       <span className="flex items-center gap-2">
         <Database size={15} aria-hidden className="shrink-0" /> <span className="truncate">{d.name}</span>
       </span>
       <span className="ml-6 block text-xs text-ink-soft">
-        {reason === 'noCube' ? t('dataPicker.noCube') : t('dataPicker.notAvailable')}{' '}
-        {editable.data === true ? (
+        {t(`dataPicker.${reason}`)}{' '}
+        {reason === 'rowSecurity' ? (
+          t('dataPicker.useInReport')
+        ) : editable.data === true ? (
           <a className="text-accent underline" href={`${CONTEXT}/console/datasets/${encodeURIComponent(d.id)}`} target="_top">
             {t('dataPicker.openInDatasets')}
           </a>
         ) : (
-          t(reason === 'noCube' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
+          t(reason === 'noMeasures' ? 'dataPicker.askOwnerMeasure' : 'dataPicker.askOwner')
         )}
       </span>
     </li>
