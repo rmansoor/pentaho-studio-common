@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 CrossWalk Data
+# SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary
+name: bump-label
+
+# Every pull request carries exactly one label that says how it changes the version: bump:major, bump:minor, bump:patch,
+# or bump:none (documentation-only changes). The next release version is the highest label since the last tag
+# (RELEASING.md). Nothing is released or tagged here.
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened, labeled, unlabeled ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: bump-label-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: bump label
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          allowed='bump:major bump:minor bump:patch bump:none'
+          found=$(echo "$LABELS" | jq -r '.[] | select(startswith("bump:"))')
+          n=$(echo -n "$found" | grep -c . || true)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::Put exactly one label on this pull request: bump:major, bump:minor, bump:patch or bump:none (found $n)."
+            exit 1
+          fi
+          case " $allowed " in *" $found "*) ;; *) echo "::error::Unknown label '$found'. Allowed: $allowed"; exit 1 ;; esac
+          if [ "$found" = bump:none ]; then
+            code=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' \
+                   | grep -vE '^(docs/|LICENSES/)|\.md$|^(NOTICE|\.gitignore)$' || true)
+            if [ -n "$code" ]; then
+              echo "$code"
+              echo "::error::bump:none is only for documentation changes (docs/, *.md, LICENSES/, NOTICE, .gitignore); the files above are not. Use bump:patch, bump:minor or bump:major."
+              exit 1
+            fi
+          fi
+          echo "$found" >> "$GITHUB_STEP_SUMMARY"
