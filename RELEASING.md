@@ -30,6 +30,17 @@ scripts/version.sh next minor         # 0.3.0-SNAPSHOT
 
 Every build attaches a short `build-info.md`: the commit and the Pentaho Server jars compiled against.
 
+## Pull request labels and checks
+
+Every pull request carries exactly one label: `bump:major`, `bump:minor`, `bump:patch`, or `bump:none` (only for
+documentation changes: `docs/`, `*.md`, `LICENSES/`, `NOTICE`, `.gitignore`). The check `bump label` fails otherwise. The
+label records the size of the change for the next release; `scripts/version.sh` and the release workflow still decide the
+number, and nothing is tagged or released by a label.
+
+A pull request that changes only documentation skips the build. The check `studio-common gate` always reports: green when
+the build passed or was skipped for that reason, red when the build failed. Checks meant for branch protection:
+`studio-common gate`, `bump label` and `headers`.
+
 ## Cutting a release
 
 1. Merge what goes in, and make sure `main` is green.
