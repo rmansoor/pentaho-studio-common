@@ -38,3 +38,47 @@ it('keeps the server’s code and size of a failure', async () => {
   expect(plain.message).toBe('plain failure');
   expect(plain.code).toBeUndefined();
 });
+
+// CWBA-1283: the report data sources list is saved from the version that was read; a list changed meanwhile isn't
+// overwritten, and the caller gets the list as it is now to re-apply its change on.
+it('reads the sources list’s version and saves from it', async () => {
+  const { sourcesApi } = await import('./api');
+  const seen: { method: string; ifMatch: string | null }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/csrf/token')) return new Response(null, { status: 204 });
+      const h = new Headers(init?.headers);
+      seen.push({ method: init?.method ?? 'GET', ifMatch: h.get('If-Match') });
+      if ((init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ approved: { sql: [], olap: [] }, admin: true, author: true }), { headers: { ETag: '"v1"' } });
+      return new Response(JSON.stringify({ sql: [{ name: 'Sales', label: 'Sales' }], olap: [] }), { headers: { ETag: '"v2"' } });
+    }),
+  );
+  const info = await sourcesApi.list();
+  expect(info.version).toBe('"v1"');
+  const saved = await sourcesApi.save({ sql: [{ name: 'Sales', label: 'Sales' }], olap: [] }, info.version);
+  expect(saved.version).toBe('"v2"');
+  expect(saved.sql[0]!.name).toBe('Sales');
+  expect(seen.at(-1)).toEqual({ method: 'PUT', ifMatch: '"v1"' });
+  await sourcesApi.save({ sql: [], olap: [] });
+  expect(seen.at(-1)).toEqual({ method: 'PUT', ifMatch: null });
+});
+
+it('says the sources list changed, with the list as it is now and its version', async () => {
+  const { sourcesApi, SourcesChanged } = await import('./api');
+  const now = { sql: [{ name: 'Finance', label: 'Finance' }], olap: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      String(url).includes('/csrf/token')
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ error: 'Another administrator changed the report data sources. Reload and try again.', code: 'changed', approved: now }), { status: 409, headers: { ETag: '"v3"' } }),
+    ),
+  );
+  const e = await sourcesApi.save({ sql: [], olap: [] }, '"v1"').catch((x: unknown) => x);
+  expect(e).toBeInstanceOf(SourcesChanged);
+  const c = e as InstanceType<typeof SourcesChanged>;
+  expect([c.status, c.code, c.version]).toEqual([409, 'changed', '"v3"']);
+  expect(c.approved).toEqual(now);
+  expect(c.message).toContain('Another administrator changed');
+});
