@@ -87,3 +87,4 @@ The Studio pages show texts in the language the user chose in the Helix console,
 - Layout: `src/i18n/<area>.ts` holds the English object and the `texts(en, { de, es, fr, 'zh-CN': zhCN })` call; `src/i18n/<language>/<area>.ts` holds one language, typed `Shape<typeof en>`.
 - A machine-translated file starts with `// Machine translation, <date>. Not reviewed (CWBA-54).` and exports `reviewed = false`. A reviewer sets it to `true`.
 - Pseudo-locale: a user locale of `qps` (or `qps-ploc`) shows every text made from English by `pseudo()`: accented, about 40% longer, inside ⟦ ⟧. Clipped text and text that isn't translatable stand out. It isn't offered in any menu.
+
