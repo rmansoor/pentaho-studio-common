@@ -79,10 +79,9 @@ describe('text on the accent (CWBA-1092)', () => {
     });
   }
 
-  it('gives white text on the accent the accent’s ink, in exactly the two shapes plugins use', () => {
-    const rule = /\*\/\s*([^{}/]+)\{\s*color:\s*var\(--hx-accent-ink\);\s*\}/.exec(css);
-    expect(rule, 'the safety-net rule').toBeTruthy();
-    expect(rule![1]!.split(',').map((s) => s.trim())).toEqual(['.bg-accent.text-white', '.text-white.hover\\:bg-accent-strong:hover']);
+  // CWBA-1390: every Studio plugin writes text-accent-ink (each has its own guard), so no rule turns white into the ink
+  it('has no rule that turns white text on the accent into the ink any more', () => {
+    expect(css).not.toMatch(/\.bg-accent\.text-white|\.text-white\.hover/);
   });
 
   it('is never written as white in this package: use text-accent-ink', () => {
