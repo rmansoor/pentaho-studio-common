@@ -45,16 +45,6 @@
 .theme-ocean { --hx-accent: #0e7490; --hx-accent-hover: #155e75; --hx-accent-soft: #d5f0f5; --hx-accent-ink: #ffffff; }
 /* (CWBA-1092: these accents are dark in either mode, so their text stays white even when the system is dark.) */
 
-/*
- * CWBA-1092 safety net: plugins that still write white text on the accent get the accent's ink instead, which is white
- * in light mode and the dark ink in dark mode (white on the dark mode's accent is 2.8:1). Outside Tailwind's layers, so
- * it wins over text-white. Exactly two shapes: remove this rule once the plugins use text-accent-ink (CWBA-1390).
- */
-.bg-accent.text-white,
-.text-white.hover\:bg-accent-strong:hover {
-  color: var(--hx-accent-ink);
-}
-
 html,
 body,
 #root {
