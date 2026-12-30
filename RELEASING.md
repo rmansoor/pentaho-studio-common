@@ -41,6 +41,28 @@ A pull request that changes only documentation skips the build. The check `studi
 the build passed or was skipped for that reason, red when the build failed. Checks meant for branch protection:
 `studio-common gate`, `bump label` and `headers`.
 
+The check is a reusable workflow, so every public repo that releases with `MAJOR.MINOR.PATCH` can use the same one: copy the
+caller from the header of `.github/workflows/bump-label.yml` (about ten lines, pinned to a commit of this repo) and create the four
+labels in that repo. It needs no secret and also runs for pull requests from forks. Private repos do not get it.
+
+## Release notes template
+
+Use this for the notes of a release (the generated notes list the pull requests; the labels tell which part changes):
+
+```
+## X.Y.Z
+
+### Breaking (bump:major, or bump:minor while MAJOR is 0)
+- ...
+### New (bump:minor)
+- ...
+### Fixes (bump:patch)
+- ...
+```
+
+The 0.y.z rule: until 1.0.0, a MINOR release may break consumers, and the notes must say so under "Breaking". From 1.0.0 on,
+only a MAJOR release may break. The release number is the highest label since the last tag; `bump:none` does not count.
+
 ## Cutting a release
 
 1. Merge what goes in, and make sure `main` is green.

@@ -5,9 +5,27 @@ name: bump-label
 # Every pull request carries exactly one label that says how it changes the version: bump:major, bump:minor, bump:patch,
 # or bump:none (documentation-only changes). The next release version is the highest label since the last tag
 # (RELEASING.md). Nothing is released or tagged here.
+#
+# This file is also the reusable workflow (workflow_call) for the other public repos, CWBA-1306. A caller is about ten
+# lines and passes no secrets and no inputs; the check needs only the token the caller's run already has, so it also
+# works for pull requests from forks. The caller needs the same trigger types and read permissions:
+#
+#   name: bump-label
+#   on:
+#     pull_request:
+#       types: [ opened, synchronize, reopened, labeled, unlabeled ]
+#   permissions:
+#     contents: read
+#     pull-requests: read
+#   jobs:
+#     bump-label:
+#       uses: rmansoor/pentaho-studio-common/.github/workflows/bump-label.yml@<commit sha of main>
+#
+# Pin the commit sha, not main. The labels must exist in the caller's repo (RELEASING.md). Private repos get none.
 on:
   pull_request:
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
+  workflow_call:
 
 permissions:
   contents: read
