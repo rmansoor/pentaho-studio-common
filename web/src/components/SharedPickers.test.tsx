@@ -134,7 +134,8 @@ describe('DataPicker', () => {
 
 /* CWBA-1039: a published dataset Analysis can't use is listed with why, not dropped. */
 describe('DataPicker: datasets a tool can’t use', () => {
-  const review = { id: 'ds-review', name: 'review-sales', published: { domainId: 'review-sales.xmi', catalogName: 'review-sales' } };
+  const noMeasures = { available: false, reason: 'NO_MEASURES' };
+  const review = { id: 'ds-review', name: 'review-sales', published: { domainId: 'review-sales.xmi', catalogName: 'review-sales', analysis: noMeasures } };
   const analysable = { id: 'ds-lake', name: 'Lake sales', published: { domainId: 'lake.xmi', catalogName: 'Lake' } };
 
   it('lists a dataset without a cube under “Can’t be used here”, with a link for those who may change it', async () => {
@@ -162,6 +163,67 @@ describe('DataPicker: datasets a tool can’t use', () => {
       expect(row.querySelector('a')).toBeNull();
       expect(row.textContent).toContain('Ask the dataset’s owner to add a measure.');
     }
+  });
+
+  it('says “Row security” for a dataset kept out of analysis by its row rules, with no link and nothing asked (CWBA-1271)', async () => {
+    const secured = { id: 'ds-retail', name: 'Retail: sales by customer region', published: { domainId: 'r.xmi', catalogName: 'Retail: sales', analysis: { available: false, reason: 'ROW_SECURITY' } } };
+    datasetList = [secured];
+    editable = { 'ds-retail': true };
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} />);
+    const rows = all('[data-testid="unusable-dataset"]');
+    expect(rows.map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Retail: sales by customer regionRow security: an analysis would show every row. Use it in a report.',
+    ]);
+    expect(rows[0]!.querySelector('a')).toBeNull();
+    expect(accessAsked).toEqual([]);
+    expect(document.body.textContent).not.toContain('no measures');
+  });
+
+  it('says only “Not offered for analysis” when the server doesn’t say why (older data-access)', async () => {
+    datasetList = [{ ...review, published: { domainId: 'review-sales.xmi', catalogName: 'review-sales' } }];
+    editable = { 'ds-review': false };
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} />);
+    expect(all('[data-testid="unusable-dataset"]').map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'review-salesNot offered for analysis. Ask the dataset’s owner.',
+    ]);
+  });
+});
+
+describe('DataPicker: one list (CWBA-1271)', () => {
+  const lake = { id: 'ds-lake', name: 'Lake sales', published: { domainId: 'lake.xmi', catalogName: 'Lake' }, certification: { by: 'pat', at: '2026-12-01' } };
+  const orders = { id: 'ds-orders', name: 'Orders', published: { domainId: 'o.xmi', catalogName: 'Orders' } };
+  const draft = { id: 'ds-draft', name: 'Draft', published: null };
+  const secured = { id: 'ds-sec', name: 'Secured', published: { domainId: 's.xmi', catalogName: 'Secured', analysis: { available: false, reason: 'ROW_SECURITY' } } };
+  const groupsShown = () => all('[role="group"]').map((g) => g.getAttribute('aria-label'));
+
+  it('lists datasets and data sources together, without the Datasets / All data switch', async () => {
+    datasetList = [lake, orders, draft, secured];
+    // Orders has no cube on this server, but it isn't marked: it is listed apart as well
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} oneList />);
+    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(groupsShown()).toEqual(['Certified datasets', 'SampleData', 'SteelWheels']);
+    expect(byText('div', 'Data sources')).toBeTruthy();
+    const options = all('[role="option"]').map((o) => o.textContent ?? '');
+    expect(options[0]).toContain('Lake sales');
+    // the Lake catalog is the dataset's: offered once, as the dataset
+    expect(options.filter((o) => o.includes('Sales'))).toHaveLength(2);
+    expect(byText('h3', 'Not published yet')).toBeTruthy();
+    expect(all('[data-testid="unusable-dataset"]').map((r) => r.textContent?.trim().split('.')[0])).toEqual(['OrdersNot offered for analysis', 'SecuredRow security: an analysis would show every row']);
+  });
+
+  it('searches across datasets and data sources', async () => {
+    datasetList = [lake, orders];
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} oneList />);
+    await type(document.querySelector('input')!, 'steel');
+    expect(all('[role="option"]').map((o) => o.textContent)).toEqual([expect.stringContaining('SteelWheelsSales')]);
+    await type(document.querySelector('input')!, 'zzz');
+    expect(document.body.textContent).toContain('Nothing matches.');
+  });
+
+  it('keeps the switch where one list isn’t asked for (Reporting, Dashboards)', async () => {
+    datasetList = [lake];
+    await render(<DataPicker open onClose={() => {}} kinds={['dataset', 'cube']} onPick={() => {}} preview={false} />);
+    expect(document.querySelector('[role="tablist"]')).toBeTruthy();
   });
 });
 
