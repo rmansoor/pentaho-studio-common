@@ -31,7 +31,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
         'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-40',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
         size === 'sm' ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-sm',
-        variant === 'primary' && 'bg-accent text-white hover:bg-accent-strong',
+        variant === 'primary' && 'bg-accent text-accent-ink hover:bg-accent-strong',
         variant === 'secondary' && 'border border-line bg-surface text-ink hover:bg-sunken',
         variant === 'ghost' && 'text-ink-soft hover:bg-sunken hover:text-ink',
         variant === 'danger' && 'bg-danger text-white hover:opacity-90',
@@ -291,7 +291,7 @@ export function ErrorBox({ error }: { error: unknown }) {
       <div className="m-4 rounded-lg border border-line bg-surface p-4 text-sm text-ink">
         <div className="font-medium">{commonTexts('ui.sessionEnded')}</div>
         <p className="mt-1 text-ink-soft">{commonTexts('ui.signInAgain')}</p>
-        <a className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href={`${ctx}/Login`} target="_blank" rel="noreferrer">{commonTexts('ui.signIn')}</a>
+        <a className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-3 text-sm font-medium text-accent-ink" href={`${ctx}/Login`} target="_blank" rel="noreferrer">{commonTexts('ui.signIn')}</a>
       </div>
     );
   }
