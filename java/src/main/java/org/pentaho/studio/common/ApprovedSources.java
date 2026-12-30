@@ -44,6 +44,8 @@ public final class ApprovedSources {
   /** Analysis (Mondrian) catalogs. */
   public static final String OLAP = "olap";
 
+  private static final org.apache.commons.logging.Log LOG = org.apache.commons.logging.LogFactory.getLog( ApprovedSources.class );
+
   private ApprovedSources() {
   }
 
@@ -146,6 +148,10 @@ public final class ApprovedSources {
    * The approved names of a type, in their order; none when no list was saved yet. Connections count only by the rule of
    * {@link #counts}. Throws when the list can't be read, or, for connections, when the server's connections can't be
    * listed (IllegalStateException), so callers treat it as "nothing approved".
+   *
+   * <p>Whichever plugin reads the connections first (CWBA-1296) keeps the list current: entries saved before CWBA-1295
+   * are tied once to the connection that has their name, and entries whose connection was deleted, renamed or never
+   * existed are dropped from the file, so every plugin sees the same list after that.</p>
    */
   public static Set<String> names( String type ) throws IOException {
     return names( file(), type );
@@ -156,13 +162,18 @@ public final class ApprovedSources {
     if ( !Files.exists( file ) ) {
       return out;
     }
-    JsonNode list = Json.MAPPER.readTree( Files.readString( file, StandardCharsets.UTF_8 ) ).path( type );
+    JsonNode whole = Json.MAPPER.readTree( Files.readString( file, StandardCharsets.UTF_8 ) );
+    JsonNode list = whole.path( type );
     if ( SQL.equals( type ) ) {
       Map<String, String> now = connections.get();
       if ( now == null ) {
         throw new IllegalStateException( "The server's connections can't be listed, so no connection counts as approved" );
       }
-      list = current( list, now ).entries;
+      Current c = current( list, now );
+      list = c.entries;
+      if ( c.changed() && whole.isObject() ) {
+        keepCurrent( file, (ObjectNode) whole, c );
+      }
     }
     for ( JsonNode s : list ) {
       String name = s.path( "name" ).asText( "" ).trim();
@@ -171,5 +182,34 @@ public final class ApprovedSources {
       }
     }
     return out;
+  }
+
+  /**
+   * Writes the list back with its connection entries as they count now (ties and drops), logging each; a list that
+   * can't be written is still read the same way, and the next reader tries again.
+   */
+  private static void keepCurrent( Path file, ObjectNode whole, Current c ) {
+    c.tied.forEach( n -> LOG.info( "Approved connection \"" + n + "\" was tied to the connection that has that name now" ) );
+    c.unknown.forEach( n -> LOG.info( "Approved connection \"" + n + "\" was dropped: no connection has that name now" ) );
+    c.stale.forEach( n -> LOG.info( "Approved connection \"" + n + "\" was dropped: it was deleted or renamed" ) );
+    ObjectNode out = whole.deepCopy();
+    out.set( SQL, c.entries );
+    try {
+      store( file, out );
+    } catch ( IOException | RuntimeException e ) {
+      LOG.warn( "The approved connections couldn't be written back: " + e.getMessage() );
+    }
+  }
+
+  /** Writes a list in one step (a temporary file moved over the old one), so a reader never sees half of it. */
+  public static void store( Path file, JsonNode list ) throws IOException {
+    Files.createDirectories( file.getParent() );
+    Path tmp = Files.createTempFile( file.getParent(), "sources", ".tmp" );
+    try {
+      Files.writeString( tmp, list.toString(), StandardCharsets.UTF_8 );
+      Files.move( tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE );
+    } finally {
+      Files.deleteIfExists( tmp );
+    }
   }
 }
