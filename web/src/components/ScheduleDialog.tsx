@@ -169,7 +169,7 @@ export function ScheduleDialog({
       {f.repeat === 'weekly' && (
         <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label={tx('schedule.days')}>
           {DAYS.map((d) => (
-            <button key={d.v} className={cx('rounded-full border px-3 py-1 text-xs font-medium', f.weekdays.includes(d.v) ? 'border-accent bg-accent text-white' : 'border-line hover:bg-sunken')} onClick={() => set({ weekdays: f.weekdays.includes(d.v) ? f.weekdays.filter((x) => x !== d.v) : [...f.weekdays, d.v] })}>
+            <button key={d.v} className={cx('rounded-full border px-3 py-1 text-xs font-medium', f.weekdays.includes(d.v) ? 'border-accent bg-accent text-accent-ink' : 'border-line hover:bg-sunken')} onClick={() => set({ weekdays: f.weekdays.includes(d.v) ? f.weekdays.filter((x) => x !== d.v) : [...f.weekdays, d.v] })}>
               {tx(`schedule.weekday.${d.l}`)}
             </button>
           ))}

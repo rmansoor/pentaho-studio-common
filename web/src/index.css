@@ -37,10 +37,13 @@
 .theme-dark {
   --hx-bg: #0f1230; --hx-surface: #171b3d; --hx-fg: #e6e8f7; --hx-fg-soft: #c9cde8; --hx-fg-muted: #a3a9cc;
   --hx-border: #2a2f5c; --hx-accent: #7c93ff; --hx-accent-hover: #9aadff; --hx-accent-soft: #252c63;
+  /* CWBA-1092: text on the light accent is the dark ink, as in Helix's dark mode (6.6:1) */
+  --hx-accent-ink: #0f1230;
   --studio-level: #3d3415; color-scheme: dark;
 }
-.theme-slate { --hx-accent: #475569; --hx-accent-hover: #334155; --hx-accent-soft: #e2e8f0; }
-.theme-ocean { --hx-accent: #0e7490; --hx-accent-hover: #155e75; --hx-accent-soft: #d5f0f5; }
+.theme-slate { --hx-accent: #475569; --hx-accent-hover: #334155; --hx-accent-soft: #e2e8f0; --hx-accent-ink: #ffffff; }
+.theme-ocean { --hx-accent: #0e7490; --hx-accent-hover: #155e75; --hx-accent-soft: #d5f0f5; --hx-accent-ink: #ffffff; }
+/* (CWBA-1092: these accents are dark in either mode, so their text stays white even when the system is dark.) */
 
 html,
 body,

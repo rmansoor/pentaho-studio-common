@@ -53,3 +53,42 @@ describe('faint text contrast (CWBA-748)', () => {
     });
   }
 });
+
+/*
+ * CWBA-1092: text on the accent meets 4.5:1 on the accent and on its hover colour, in Helix's light and dark modes and
+ * in every dashboard theme (.theme-*), and white text on the accent follows the accent's ink. Nothing in this package
+ * writes white text on the accent any more.
+ */
+const themeBlock = (name: string) => tokens(css.slice(css.indexOf(`.theme-${name}`), css.indexOf('}', css.indexOf(`.theme-${name}`))));
+
+describe('text on the accent (CWBA-1092)', () => {
+  const modes: [string, Record<string, string>][] = [
+    ['light', light],
+    ['dark', dark],
+    ['dashboard theme dark', { ...light, ...themeBlock('dark') }],
+    ['dashboard theme slate, system dark', { ...dark, ...themeBlock('slate') }],
+    ['dashboard theme ocean, system dark', { ...dark, ...themeBlock('ocean') }],
+    ['dashboard theme slate', { ...light, ...themeBlock('slate') }],
+    ['dashboard theme ocean', { ...light, ...themeBlock('ocean') }],
+  ];
+  for (const [mode, t] of modes) {
+    it(`is at least 4.5:1 on the accent and its hover colour, ${mode}`, () => {
+      const ink = hex(t['hx-accent-ink']!);
+      expect(contrast(ink, hex(t['hx-accent']!)), `${mode} on the accent`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(ink, hex(t['hx-accent-hover']!)), `${mode} on the hover colour`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  // CWBA-1390: every Studio plugin writes text-accent-ink (each has its own guard), so no rule turns white into the ink
+  it('has no rule that turns white text on the accent into the ink any more', () => {
+    expect(css).not.toMatch(/\.bg-accent\.text-white|\.text-white\.hover/);
+  });
+
+  it('is never written as white in this package: use text-accent-ink', () => {
+    const files = import.meta.glob('./**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    const offenders = Object.entries(files).flatMap(([file, src]) =>
+      src.split('\n').flatMap((line, i) => (/\bbg-accent\b[^'"`]*\btext-white\b|\btext-white\b[^'"`]*\bbg-accent\b/.test(line) ? [`${file}:${i + 1}`] : [])),
+    );
+    expect(offenders).toEqual([]);
+  });
+});

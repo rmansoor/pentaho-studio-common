@@ -17,20 +17,30 @@ export interface DatasetItem {
   description?: string;
   owner?: string;
   sourceType?: string;
-  /** Once published: its metadata domain and Mondrian catalog. */
-  published?: { domainId: string; catalogName: string } | null;
+  /**
+   * Once published: its metadata domain and Mondrian catalog, and (data-access CWBA-1271) whether it is offered for
+   * analysis, with the kind of reason when it isn't. Older data-access leaves `analysis` out.
+   */
+  published?: { domainId: string; catalogName: string; analysis?: { available: boolean; reason?: string } } | null;
   certification?: { by: string; at: string; note?: string } | null;
   warning?: { kind: 'REFRESH_FAILED'; at?: string; message?: string } | null;
 }
 
 /**
- * A published dataset this tool can't use (CWBA-1039): `noCube` when the tool reads only cubes and the dataset has none
- * (its model has no measures, so Datasets made no cube), `notAvailable` otherwise.
+ * A published dataset this tool can't use (CWBA-1039). When the tool reads only cubes and the dataset has none, the
+ * server says why (CWBA-1271): `rowSecurity` (its row rules apply to reports; a cube would show every row) or
+ * `noMeasures`; `noCube` when it doesn't say (older data-access). `notAvailable` otherwise.
  */
 export interface UnusableDataset {
   dataset: DatasetItem;
-  reason: 'noCube' | 'notAvailable';
+  reason: 'rowSecurity' | 'noMeasures' | 'noCube' | 'notAvailable';
 }
+
+/** Why a dataset has no cube, as the server says (CWBA-1271). */
+export const noCubeReason = (d: DatasetItem): UnusableDataset['reason'] => {
+  const why = d.published?.analysis?.available === false ? d.published.analysis.reason : undefined;
+  return why === 'ROW_SECURITY' ? 'rowSecurity' : why === 'NO_MEASURES' ? 'noMeasures' : 'noCube';
+};
 
 /** What the user picked. A dataset resolves to its model (a table), or its cube when it has no model. */
 export type DataChoice =
@@ -177,7 +187,7 @@ export function pickerSections(input: {
   const listed = datasets.filter((d) => d.published && (!input.onlyCertified || d.certification) && hit(d.name, d.description, d.owner)).map(resolve);
   const usable = listed.filter((c) => c.kind === 'dataset' && (c.model || c.cube));
   const unusable = listed.flatMap((c): UnusableDataset[] =>
-    c.kind === 'dataset' && !c.model && !c.cube ? [{ dataset: c.dataset, reason: cubesToo && !tables ? 'noCube' : 'notAvailable' }] : [],
+    c.kind === 'dataset' && !c.model && !c.cube ? [{ dataset: c.dataset, reason: cubesToo && !tables ? noCubeReason(c.dataset) : 'notAvailable' }] : [],
   );
   const modelChoices = models
     .filter((m) => !datasetDomains.has(m.domain) && hit(m.name, m.description, m.model, groupName(m.domain)))
