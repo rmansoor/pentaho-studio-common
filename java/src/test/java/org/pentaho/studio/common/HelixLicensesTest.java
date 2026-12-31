@@ -40,6 +40,22 @@ class HelixLicensesTest {
   }
 
   @Test
+  void readsTheReasonCodeAndAnOlderServerGivesNone() {
+    Function<String, Map<String, Object>> newer = id -> {
+      Map<String, Object> a = serverAnswer( id, "ENDED", false, "Studio Reporting's license ended on 2 January 2027.",
+        "2027-01-02" );
+      a.put( "reasonCode", "ENDED" );
+      return a;
+    };
+    assertEquals( "ENDED", HelixLicenses.answer( "helix.studio-reporting", newer ).reasonCode() );
+    Function<String, Map<String, Object>> older = id -> serverAnswer( id, "NOT_LICENSED", false, "x", null );
+    assertEquals( "", HelixLicenses.answer( "helix.studio-reporting", older ).reasonCode(), "before CWBA-1278" );
+    assertEquals( "", HelixLicenses.answer( "helix.studio-reporting", (Function<String, Map<String, Object>>) null )
+      .reasonCode() );
+    assertEquals( "", new HelixLicenses.Answer( "a.b", "LICENSED", true, "", null ).reasonCode() );
+  }
+
+  @Test
   void notLicensedIsNotUsableWithTheReason() {
     Function<String, Map<String, Object>> server = id -> serverAnswer( id, "NOT_LICENSED", false,
       "The license doesn't include helix.studio-reporting.", null );
