@@ -22,7 +22,8 @@
  *   node l10n.mjs tm <out.json> <dir …>      a translation memory from Pentaho's .properties bundles
  *   node l10n.mjs glossary [--html]          the agreed terms (glossary.csv next to this script's l10n folder)
  *
- * Options: --config <l10n.config.json> (default: ./l10n.config.json). The config names the English files, where each
+ * Options: --config <l10n.config.json> (default: ./l10n.config.json); --glossary <glossary.csv> for export and draft
+ * (default: studio-common's web/l10n/glossary.csv, next to this script). The config names the English files, where each
  * language's files are, and the languages (see README in this folder). Only Node; no dependencies.
  */
 
@@ -510,7 +511,7 @@ export function main(argv = process.argv.slice(2), out = console) {
       const what = command === 'draft' ? 'new' : option(rest, '--what', 'new');
       const tmPath = option(rest, '--tm');
       const tm = tmPath ? JSON.parse(readFileSync(tmPath, 'utf8')) : null;
-      const rows = exportRows(config, lang, what, { tm, glossary: loadGlossary() });
+      const rows = exportRows(config, lang, what, { tm, glossary: loadGlossary(option(rest, '--glossary', GLOSSARY)) });
       const file = option(rest, '--out', `l10n-${lang}-${command === 'draft' ? 'draft' : what}.csv`);
       writeFileSync(file, toCsv(rows));
       out.log(`${file}: ${rows.length} texts (${lang}, ${command === 'draft' ? 'draft' : what})`);
