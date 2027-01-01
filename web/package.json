@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "check:text-size": "node scripts/check-text-size.mjs src"
+    "check:text-size": "node scripts/check-text-size.mjs src",
+    "l10n:check": "node scripts/l10n/l10n.mjs check"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

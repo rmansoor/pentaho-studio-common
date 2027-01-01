@@ -163,6 +163,8 @@ jobs:
           npm run typecheck
           npm run check:text-size
           npm test
+          # CWBA-1458: a complete language missing a text, an extra text or other placeholders fail the build
+          npm run l10n:check
 
       - name: Versioned jar, checksum and build notes
         working-directory: pentaho-studio-common
