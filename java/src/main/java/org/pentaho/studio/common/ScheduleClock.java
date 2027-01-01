@@ -3,11 +3,11 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.scheduler2.IJob;
 import org.pentaho.platform.api.scheduler2.IScheduler;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -30,7 +30,7 @@ public final class ScheduleClock {
 
   /** Today for the job these parameters belong to. */
   public static LocalDate today( Map<String, Object> jobParams ) {
-    return today( jobParams, Clock.systemDefaultZone(), () -> PentahoSystem.get( IScheduler.class, "IScheduler2", null ) );
+    return today( jobParams, Clock.systemDefaultZone(), () -> PlatformAccess.get( IScheduler.class, "IScheduler2", null ) );
   }
 
   static LocalDate today( Map<String, Object> jobParams, Clock clock, Supplier<IScheduler> scheduler ) {

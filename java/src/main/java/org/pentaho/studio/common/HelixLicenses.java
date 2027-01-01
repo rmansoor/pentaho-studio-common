@@ -3,8 +3,8 @@
 
 package org.pentaho.studio.common;
 
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -26,7 +26,7 @@ import java.util.function.Function;
  */
 public final class HelixLicenses {
 
-  /** The server's bean: {@code PentahoSystem.get( Function.class, "helixLicenses", null )}. */
+  /** The server's bean: {@code PlatformAccess.get( Function.class, "helixLicenses", null )}. */
   public static final String BEAN = "helixLicenses";
 
   /** A plugin that needs no license. */
@@ -63,7 +63,7 @@ public final class HelixLicenses {
   public static Answer answer( String licenseId ) {
     Object service;
     try {
-      service = PentahoSystem.get( Function.class, BEAN, null );
+      service = PlatformAccess.get( Function.class, BEAN, null );
     } catch ( RuntimeException | LinkageError e ) {
       service = null;
     }

@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.pdi;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.logging.Log;
@@ -10,7 +11,6 @@ import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.repository2.unified.IUnifiedRepository;
 import org.pentaho.platform.api.repository2.unified.RepositoryFile;
 import org.pentaho.platform.api.repository2.unified.data.simple.SimpleRepositoryFileData;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,7 +50,7 @@ public final class TransformationRules {
   /** The rules as data-access keeps them, read as the system; the defaults when they can't be read. */
   public static TransformationRules fromRepository() {
     try {
-      return TransformationFiles.InRepository.system( () -> read( PentahoSystem.get( IUnifiedRepository.class ) ) );
+      return TransformationFiles.InRepository.system( () -> read( PlatformAccess.get( IUnifiedRepository.class ) ) );
     } catch ( RuntimeException e ) {
       LOG.warn( "The transformation settings couldn't be read; the defaults apply (code steps refused)", e );
       return defaults();

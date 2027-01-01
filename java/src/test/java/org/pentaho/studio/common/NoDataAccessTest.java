@@ -3,10 +3,10 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.pentaho.platform.api.engine.IPentahoSession;
-import org.pentaho.platform.engine.core.system.PentahoSessionHolder;
 import org.pentaho.platform.util.messages.LocaleHelper;
 
 import java.lang.reflect.Proxy;
@@ -27,7 +27,7 @@ class NoDataAccessTest {
 
   @AfterEach
   void clear() {
-    PentahoSessionHolder.removeSession();
+    PlatformAccess.removeSession();
     LocaleHelper.setThreadLocaleOverride( null );
     LocaleHelper.setThreadLocaleBase( null );
   }
@@ -44,14 +44,14 @@ class NoDataAccessTest {
 
   @Test
   void itUsesTheLanguageChosenInTheConsole() {
-    PentahoSessionHolder.setSession( session( "de_DE" ) );
+    PlatformAccess.setSession( session( "de_DE" ) );
     LocaleHelper.setThreadLocaleBase( Locale.US );
     assertTrue( new NoDataAccess( "SALES" ).getMessage().startsWith( "Diese Daten" ) );
   }
 
   @Test
   void aScheduleUsesItsOwnersLanguage() {
-    PentahoSessionHolder.setSession( session( null ) );
+    PlatformAccess.setSession( session( null ) );
     LocaleHelper.setThreadLocaleOverride( Locale.GERMAN );
     assertTrue( new NoDataAccess( "SALES" ).getMessage().startsWith( "Diese Daten" ) );
   }

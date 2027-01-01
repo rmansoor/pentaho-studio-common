@@ -3,11 +3,11 @@
 
 package org.pentaho.studio.pdi;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.pentaho.platform.api.engine.IUserRoleListService;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileAce;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileAcl;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileSid;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -24,7 +24,7 @@ public final class AdminOnly {
 
   /**
    * The platform's administrator role: {@code singleTenantAdminAuthorityName} in repository.spring.properties. The id
-   * must exist: for an unknown one {@link PentahoSystem} answers with any String that is published.
+   * must exist: for an unknown one the platform answers with any String that is published.
    */
   public static String adminRole() {
     return bean( "singleTenantAdminAuthorityName", DEFAULT_ADMIN_ROLE );
@@ -73,7 +73,7 @@ public final class AdminOnly {
       return true;
     }
     try {
-      IUserRoleListService users = PentahoSystem.get( IUserRoleListService.class );
+      IUserRoleListService users = PlatformAccess.get( IUserRoleListService.class );
       List<String> roles = users == null ? null : users.getRolesForUser( null, owner.getName() );
       return roles != null && roles.contains( role );
     } catch ( RuntimeException | LinkageError e ) {
@@ -98,7 +98,7 @@ public final class AdminOnly {
   static String bean( String name, String fallback ) {
     String v = null;
     try {
-      v = PentahoSystem.get( String.class, name, null );
+      v = PlatformAccess.get( String.class, name, null );
     } catch ( RuntimeException | LinkageError e ) {
       // no such bean, or no platform (tests): the default
     }

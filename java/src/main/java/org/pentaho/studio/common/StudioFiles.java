@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.ws.rs.core.MediaType;
@@ -17,7 +18,6 @@ import org.pentaho.platform.api.repository2.unified.RepositoryFilePermission;
 import org.pentaho.platform.api.repository2.unified.UnifiedRepositoryAccessDeniedException;
 import org.pentaho.platform.api.repository2.unified.VersionSummary;
 import org.pentaho.platform.api.repository2.unified.data.simple.SimpleRepositoryFileData;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.platform.repository2.unified.fileio.RepositoryFileOutputStream;
 import org.pentaho.studio.util.Json;
 
@@ -59,7 +59,7 @@ public class StudioFiles {
 
   /** @param readable the file extensions this plugin's pages open, in lower case */
   public static StudioFiles of( String... readable ) {
-    return new StudioFiles( PentahoSystem.get( IUnifiedRepository.class ), Set.of( readable ) );
+    return new StudioFiles( PlatformAccess.get( IUnifiedRepository.class ), Set.of( readable ) );
   }
 
   /** The file's text, or 400, 403 or 404 with a message for the user. */
@@ -184,7 +184,7 @@ public class StudioFiles {
 
   /** Whether the repository keeps a new version on every save of this file; when it doesn't, there is only one. */
   boolean versioningEnabled( String path ) {
-    IRepositoryVersionManager versions = PentahoSystem.get( IRepositoryVersionManager.class );
+    IRepositoryVersionManager versions = PlatformAccess.get( IRepositoryVersionManager.class );
     return versions == null || versions.isVersioningEnabled( path );
   }
 
@@ -267,7 +267,7 @@ public class StudioFiles {
 
   /** The right the repository asks for on every write; asked here first for a message that names it. */
   boolean mayCreate() {
-    IAuthorizationPolicy policy = PentahoSystem.get( IAuthorizationPolicy.class );
+    IAuthorizationPolicy policy = PlatformAccess.get( IAuthorizationPolicy.class );
     return policy != null && policy.isAllowed( "org.pentaho.repository.create" );
   }
 

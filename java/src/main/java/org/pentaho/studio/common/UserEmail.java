@@ -3,13 +3,12 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.engine.IPentahoSession;
 import org.pentaho.platform.api.usersettings.IUserSettingService;
 import org.pentaho.platform.api.usersettings.pojo.IUserSetting;
-import org.pentaho.platform.engine.core.system.PentahoSessionHolder;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -45,7 +44,7 @@ public final class UserEmail {
 
   /** The current session user's own setting, or empty. */
   public static Optional<String> own() {
-    return own( () -> PentahoSystem.get( IUserSettingService.class, PentahoSessionHolder.getSession() ) );
+    return own( () -> PlatformAccess.get( IUserSettingService.class, PlatformAccess.session() ) );
   }
 
   static Optional<String> own( Supplier<IUserSettingService> settings ) {
@@ -73,7 +72,7 @@ public final class UserEmail {
     if ( !v.isEmpty() && !valid( v ) ) {
       throw new IllegalArgumentException( "Enter one email address, like name@example.com" );
     }
-    IUserSettingService service = PentahoSystem.get( IUserSettingService.class, PentahoSessionHolder.getSession() );
+    IUserSettingService service = PlatformAccess.get( IUserSettingService.class, PlatformAccess.session() );
     if ( service == null ) {
       throw new IllegalStateException( "User settings aren't available" );
     }
@@ -85,7 +84,7 @@ public final class UserEmail {
    * A scheduled run has its owner's session, so this is the owner's.
    */
   public static Optional<String> forCurrentUser() {
-    IPentahoSession s = PentahoSessionHolder.getSession();
+    IPentahoSession s = PlatformAccess.session();
     return of( s == null ? null : s.getName(), UserEmail::own, UserEmail::ssoLookup );
   }
 
@@ -98,7 +97,7 @@ public final class UserEmail {
     if ( user == null || user.isBlank() ) {
       return null;
     }
-    IPentahoSession s = PentahoSessionHolder.getSession();
+    IPentahoSession s = PlatformAccess.session();
     Supplier<Optional<String>> own = s != null && user.equals( s.getName() ) ? UserEmail::own : () -> ownOf( user );
     return of( user, own, UserEmail::ssoLookup ).orElse( null );
   }
@@ -106,7 +105,7 @@ public final class UserEmail {
   /** Another user's own setting, read in a session of theirs (user settings are per session user). */
   static Optional<String> ownOf( String user ) {
     try {
-      return org.pentaho.platform.engine.security.SecurityHelper.getInstance().runAsUser( user, UserEmail::own );
+      return PlatformAccess.security().runAsUser( user, UserEmail::own );
     } catch ( Exception | LinkageError e ) {
       LOG.warn( "Couldn't read a user's email setting", e );
       return Optional.empty();
@@ -137,7 +136,7 @@ public final class UserEmail {
     try {
       // by its published id only: a lookup by key falls back to any Function the server has, which must never be used
       org.pentaho.platform.api.engine.IPentahoObjectReference<Function> ref =
-        PentahoSystem.getObjectReference( Function.class, null, java.util.Map.of( "id", SSO_LOOKUP ) );
+        PlatformAccess.getObjectReference( Function.class, null, java.util.Map.of( "id", SSO_LOOKUP ) );
       if ( ref == null || ref.getAttributes() == null || !SSO_LOOKUP.equals( ref.getAttributes().get( "id" ) ) ) {
         return null;
       }

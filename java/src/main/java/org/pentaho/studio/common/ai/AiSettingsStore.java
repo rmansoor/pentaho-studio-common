@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common.ai;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -19,8 +20,6 @@ import org.pentaho.platform.api.repository2.unified.RepositoryFileAcl;
 import org.pentaho.platform.api.repository2.unified.RepositoryFilePermission;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileSid;
 import org.pentaho.platform.api.repository2.unified.data.simple.SimpleRepositoryFileData;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
-import org.pentaho.platform.engine.security.SecurityHelper;
 import org.pentaho.studio.common.secrets.Secrets;
 import org.pentaho.studio.pdi.AdminOnly;
 
@@ -134,7 +133,7 @@ public class AiSettingsStore {
     if ( c != null && System.currentTimeMillis() - cachedAt < CACHE_MILLIS ) {
       return c;
     }
-    AiSettings fresh = SecurityHelper.getInstance().runAsSystem( this::readNow );
+    AiSettings fresh = PlatformAccess.security().runAsSystem( this::readNow );
     cached = fresh;
     cachedAt = System.currentTimeMillis();
     return fresh;
@@ -142,11 +141,11 @@ public class AiSettingsStore {
 
   /** Whether a setting file exists at all (trusted or not): an import (CWBA-969) runs only when there is none. */
   public boolean exists() throws Exception {
-    return SecurityHelper.getInstance().runAsSystem( () -> PentahoSystem.get( IUnifiedRepository.class ).getFile( PATH ) != null );
+    return PlatformAccess.security().runAsSystem( () -> PlatformAccess.get( IUnifiedRepository.class ).getFile( PATH ) != null );
   }
 
   private AiSettings readNow() throws Exception {
-    IUnifiedRepository repo = PentahoSystem.get( IUnifiedRepository.class );
+    IUnifiedRepository repo = PlatformAccess.get( IUnifiedRepository.class );
     RepositoryFile f = repo.getFile( PATH );
     if ( f == null ) {
       problem = null;
@@ -174,8 +173,8 @@ public class AiSettingsStore {
   /** Saves the setting, administrators-only and unversioned (no history keeps an earlier key). */
   public void write( AiSettings s ) throws Exception {
     String body = encode( s, secrets );
-    SecurityHelper.getInstance().runAsSystem( () -> {
-      IUnifiedRepository repo = PentahoSystem.get( IUnifiedRepository.class );
+    PlatformAccess.security().runAsSystem( () -> {
+      IUnifiedRepository repo = PlatformAccess.get( IUnifiedRepository.class );
       String role = AdminOnly.adminRole();
       RepositoryFile folder = repo.getFile( FOLDER );
       if ( folder == null ) {

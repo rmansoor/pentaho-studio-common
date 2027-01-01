@@ -3,14 +3,13 @@
 
 package org.pentaho.studio.pdi;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.pentaho.platform.api.repository2.unified.IUnifiedRepository;
 import org.pentaho.platform.api.repository2.unified.RepositoryFile;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileAce;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileAcl;
 import org.pentaho.platform.api.repository2.unified.RepositoryFilePermission;
 import org.pentaho.platform.api.repository2.unified.RepositoryFileSid;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
-import org.pentaho.platform.engine.security.SecurityHelper;
 
 import java.util.concurrent.Callable;
 
@@ -34,7 +33,7 @@ public interface TransformationFiles {
 
     @Override
     public String stamp( String path ) {
-      return system( () -> stamp( PentahoSystem.get( IUnifiedRepository.class ), path ) );
+      return system( () -> stamp( PlatformAccess.get( IUnifiedRepository.class ), path ) );
     }
 
     public static String stamp( IUnifiedRepository repo, String path ) {
@@ -49,7 +48,7 @@ public interface TransformationFiles {
 
     @Override
     public String writableByOthers( String path ) {
-      return system( () -> writableByOthers( PentahoSystem.get( IUnifiedRepository.class ), path, AdminOnly.adminRole() ) );
+      return system( () -> writableByOthers( PlatformAccess.get( IUnifiedRepository.class ), path, AdminOnly.adminRole() ) );
     }
 
     public static String writableByOthers( IUnifiedRepository repo, String path, String adminRole ) {
@@ -79,7 +78,7 @@ public interface TransformationFiles {
 
     static <T> T system( Callable<T> work ) {
       try {
-        return SecurityHelper.getInstance().runAsSystem( work );
+        return PlatformAccess.security().runAsSystem( work );
       } catch ( RuntimeException e ) {
         throw e;
       } catch ( Exception e ) {

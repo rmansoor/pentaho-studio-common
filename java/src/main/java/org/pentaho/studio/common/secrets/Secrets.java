@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common.secrets;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
@@ -181,7 +182,7 @@ public final class Secrets {
       if ( set != null && !set.isBlank() ) {
         return Path.of( set );
       }
-      return Path.of( org.pentaho.platform.engine.core.system.PentahoSystem.getApplicationContext()
+      return Path.of( PlatformAccess.applicationContext()
         .getSolutionPath( "system/studio-secrets/" + plugin + ".key" ) );
     } );
   }

@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.commons.logging.Log;
@@ -10,8 +11,6 @@ import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.scheduler2.IScheduler;
 import org.pentaho.platform.api.usersettings.IUserSettingService;
 import org.pentaho.platform.api.usersettings.pojo.IUserSetting;
-import org.pentaho.platform.engine.core.system.PentahoSessionHolder;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.studio.util.Json;
 
 import java.time.Instant;
@@ -43,7 +42,7 @@ public final class ScheduleNotes {
 
   /** Adds or takes away the note on the schedule these parameters belong to. Never fails: the run matters more. */
   public static void rowsMayDiffer( Map<String, Object> jobParams, boolean differ ) {
-    rowsMayDiffer( jobParams, differ, Instant.now(), () -> PentahoSystem.get( IUserSettingService.class, PentahoSessionHolder.getSession() ) );
+    rowsMayDiffer( jobParams, differ, Instant.now(), () -> PlatformAccess.get( IUserSettingService.class, PlatformAccess.session() ) );
   }
 
   static void rowsMayDiffer( Map<String, Object> jobParams, boolean differ, Instant now, Supplier<IUserSettingService> settings ) {
@@ -89,7 +88,7 @@ public final class ScheduleNotes {
    * schedule no longer has one). {@code label} is null for a "Summary skipped" line. Never fails: the run matters more.
    */
   public static void summary( Map<String, Object> jobParams, String label, String text ) {
-    summary( jobParams, label, text, Instant.now(), () -> PentahoSystem.get( IUserSettingService.class, PentahoSessionHolder.getSession() ) );
+    summary( jobParams, label, text, Instant.now(), () -> PlatformAccess.get( IUserSettingService.class, PlatformAccess.session() ) );
   }
 
   static void summary( Map<String, Object> jobParams, String label, String text, Instant now, Supplier<IUserSettingService> settings ) {
