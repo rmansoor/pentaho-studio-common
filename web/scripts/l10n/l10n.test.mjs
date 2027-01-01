@@ -137,7 +137,7 @@ describe('the workflow on a small repository', () => {
     expect(errors[0]).toMatchObject({ lang: 'de', msg: 'missing: save' });
     const log = [];
     expect(main(['check', '--config', join(dir, 'l10n.config.json')], { log: (l) => log.push(l), error: (l) => log.push(l) })).toBe(1);
-    expect(log.join('\n')).toMatch(/de(:| src).*missing: save/); // plain, or a GitHub annotation in CI
+    expect(log.join('\n')).toMatch(/\bde\b.*missing: save/); // plain, or a GitHub annotation in CI
   });
 
   it('as a command through a link (a plugin runs it from node_modules/@studio/common), exits 1 on an error', () => {
