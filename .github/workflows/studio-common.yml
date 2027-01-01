@@ -217,6 +217,50 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # API compatibility report (CWBA-1321), report only: the jar of this pull request against the jar of the latest release,
+  # with japicmp (scripts/api-compat.sh). The job summary names the smallest version bump the difference needs and compares
+  # it with the pull request's bump label. Never fails a pull request (continue-on-error, and the script exits 0) and is not
+  # part of the gate. Blocking is a later story (CWBA-1316), after two weeks of reports.
+  api-compat:
+    name: api compat (report only)
+    needs: build
+    if: github.event_name == 'pull_request' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-common-${{ github.sha }}
+          path: built
+      - name: Compare with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_NAME: studio-common
+          API_BASELINE_REPO: ${{ github.repository }}
+          API_BASELINE_ASSET: studio-common-{version}.jar
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+          API_OUT: api-compat-out
+        run: |
+          for l in $LABELS; do case "$l" in bump:*) export API_PR_LABEL="$l" ;; esac; done
+          API_NEW_JAR=$(ls built/studio-common-*.jar | head -1)
+          export API_NEW_JAR
+          bash scripts/api-compat.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-compat-report
+          path: |
+            api-compat-out/report*.md
+            api-compat-out/report*.xml
+          retention-days: 30
+          if-no-files-found: ignore
+
   # Each push to main replaces the rolling "snapshot" pre-release with this build.
   snapshot:
     if: github.event_name == 'push'
