@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hashText, placeholders, readCatalog, setReviewed, textsOf, writeTexts } from './catalog.mjs';
@@ -137,6 +138,21 @@ describe('the workflow on a small repository', () => {
     const log = [];
     expect(main(['check', '--config', join(dir, 'l10n.config.json')], { log: (l) => log.push(l), error: (l) => log.push(l) })).toBe(1);
     expect(log.join('\n')).toContain('error de');
+  });
+
+  it('as a command through a link (a plugin runs it from node_modules/@studio/common), exits 1 on an error', () => {
+    const config = repo();
+    const link = join(dir, 'common');
+    symlinkSync(resolve(__dirname, '../..'), link);
+    const run = () => spawnSync(process.execPath, [join(link, 'scripts/l10n/l10n.mjs'), 'check'], { cwd: dir, encoding: 'utf8' });
+    expect(run().status).toBe(0);
+    expect(run().stdout).toContain('l10n check: no errors');
+    const de = join(dir, 'src/i18n/de/common.ts');
+    writeFileSync(de, readFileSync(de, 'utf8').replace("  save: 'Speichern',\n", ''));
+    const failed = run();
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain('missing: save');
+    expect(config.languages.de).toBe('complete');
   });
 
   it('only warns for a preview language, and always fails differing placeholders', () => {

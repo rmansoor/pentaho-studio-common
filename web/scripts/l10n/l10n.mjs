@@ -26,7 +26,7 @@
  * language's files are, and the languages (see README in this folder). Only Node; no dependencies.
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashText, placeholders, readCatalog, setReviewed, writeTexts } from './catalog.mjs';
@@ -557,7 +557,8 @@ export function main(argv = process.argv.slice(2), out = console) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Run as a command, also through a link (a plugin's node_modules/@studio/common is one)
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     process.exitCode = main();
   } catch (e) {
