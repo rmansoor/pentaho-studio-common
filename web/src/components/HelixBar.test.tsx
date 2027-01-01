@@ -132,3 +132,27 @@ describe('the tab name with a brand (CWBA-1491)', () => {
     resetBrand();
   });
 });
+
+// CWBA-1491: a landing page keeps the module as its title (index.html); the bar adds the product, with the brand
+describe('a landing page title (CWBA-1491)', () => {
+  it('turns a bare module title into {module} · {product}, and leaves a document title alone', async () => {
+    const { resetBrand } = await import('../lib/brand');
+    resetBrand();
+    document.title = 'Analytics Studio';
+    let release!: (r: Response) => void;
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      String(url).endsWith('/api/helix/brand') ? new Promise<Response>((r) => { release = r; }) : Promise.resolve(new Response('en_US'))));
+    await show();
+    expect(document.title).toBe('Analytics Studio · Helix');
+    await act(async () => {
+      release(new Response(JSON.stringify({ schema: 1, isDefault: false, name: 'Acme Analytics', shortName: 'Acme', css: '/pentaho/api/helix/brand.css?v=1' }), { status: 200 }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.title).toBe('Analytics Studio · Acme Analytics');
+    // a page that set its own title (a document) keeps it
+    document.title = 'Sales · Studio Reporting · Acme Analytics';
+    await act(async () => root.render(<HelixBar />));
+    expect(document.title).toBe('Sales · Studio Reporting · Acme Analytics');
+    resetBrand();
+  });
+});
