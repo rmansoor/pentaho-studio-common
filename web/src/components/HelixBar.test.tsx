@@ -84,6 +84,11 @@ describe('the way back to the console (CWBA-387)', () => {
     ['Margins – Analytics Studio', 'Margins'],
     ['Studio Models', 'Studio Models'],
     ['Plan – Actual', 'Plan – Actual'],
+    // CWBA-1491: {document} · {module} · {product}, and {module} · {product} without a document
+    ['Sales · Studio Reporting · Helix', 'Sales'],
+    ['• Sales · Studio Dashboards · Helix', 'Sales'],
+    ['Studio Models · Helix', 'Studio Models'],
+    ['Plan · Actual · Analytics Studio · Helix', 'Plan · Actual'],
   ])('names the tab after the page: %s', (pageTitle, title) => {
     expect(consoleUrl({ pathname: '/pentaho/x', search: '', hash: '' }, pageTitle)).toBe(`/pentaho/console/content?url=%2Fpentaho%2Fx&title=${encodeURIComponent(title)}`);
   });
@@ -110,6 +115,20 @@ describe('the bar names the brand (CWBA-1490)', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Acme console');
+    resetBrand();
+  });
+});
+
+// CWBA-1491: the brand's name ends the title; the console's tab gets the document (or the module) without it
+describe('the tab name with a brand (CWBA-1491)', () => {
+  it('strips the brand name the page shows', async () => {
+    const { loadBrand, resetBrand } = await import('../lib/brand');
+    resetBrand();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ schema: 1, isDefault: false, name: 'Acme Analytics', shortName: 'Acme', css: '/pentaho/api/helix/brand.css?v=1' }), { status: 200 })));
+    await loadBrand();
+    const at = (t: string) => consoleUrl({ pathname: '/pentaho/x', search: '', hash: '' }, t);
+    expect(at('Sales · Studio Reporting · Acme Analytics')).toBe(`/pentaho/console/content?url=%2Fpentaho%2Fx&title=Sales`);
+    expect(at('Studio Models · Acme Analytics')).toBe(`/pentaho/console/content?url=%2Fpentaho%2Fx&title=${encodeURIComponent('Studio Models')}`);
     resetBrand();
   });
 });

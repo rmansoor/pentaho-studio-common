@@ -1,6 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 CrossWalk Data
  * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
 
+import { studioTitle } from '../lib/brand';
+import { onLanguageChange } from '../lib/i18n';
 import { CalendarClock, FileBarChart, FilePlus2, FileSpreadsheet, FolderOpen, LayoutDashboard, Pencil, Save, SaveAll, Eye } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { studioUrl } from '../lib/route';
@@ -61,8 +63,12 @@ export function AppHeader({
     if (draft.trim() && draft.trim() !== title) onTitle?.(draft.trim());
     else setDraft(title);
   };
+  // CWBA-1491: {document} · {module} · {product}, redrawn when the brand's name arrives
   useEffect(() => {
-    document.title = `${dirty ? '• ' : ''}${title} – ${PRODUCT[kind]}`;
+    const set = () => {
+      document.title = studioTitle(PRODUCT[kind], title, dirty);
+    };
+    return onLanguageChange(set);
   }, [title, dirty, kind]);
 
   return (

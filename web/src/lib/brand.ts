@@ -59,6 +59,15 @@ export function loadBrand(): Promise<void> {
   return loading;
 }
 
+/**
+ * CWBA-1491: a Studio page's title, `{document} · {module} · {product}`, or `{module} · {product}` without a document
+ * (as the console's; people with several tabs need the module). `dirty` puts the unsaved mark first.
+ */
+export function studioTitle(module: string, document?: string | null, dirty = false): string {
+  const doc = document?.trim();
+  return `${dirty ? '• ' : ''}${doc ? `${doc} · ` : ''}${module} · ${brand.name}`;
+}
+
 /** For tests: forget the brand and its style sheet. */
 export function resetBrand() {
   loading = null;

@@ -5,7 +5,7 @@ import { House, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONTEXT } from '../lib/api';
 import { format, languageOf, onLanguageChange, pseudo, PSEUDO, type Language } from '../lib/i18n';
-import { brandShortName, loadBrand } from '../lib/brand';
+import { brandName, brandShortName, loadBrand } from '../lib/brand';
 import { commonTexts } from '../i18n/common';
 
 type BarTexts = { label: string; home: string; open: string };
@@ -22,7 +22,11 @@ const textsIn = (language: Language): BarTexts => {
 
 /** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
 export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = window.location, pageTitle = document.title) {
-  const title = pageTitle.replace(/^• /, '').replace(/ [–·] (Analytics Studio|Studio \w+)$/, '').trim();
+  // CWBA-1491: "{document} · {module} · {product}" (the brand's name last), and the older "{document} – {module}"
+  const bare = pageTitle.replace(/^• /, '').trim();
+  const product = ` · ${brandName()}`;
+  const withoutProduct = bare.endsWith(product) ? bare.slice(0, -product.length) : bare;
+  const title = withoutProduct.replace(/ [–·] (Analytics Studio|Studio \w+)$/, '').trim();
   const qs = `url=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`;
   return `${CONTEXT}/console/content?${qs}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
 }
