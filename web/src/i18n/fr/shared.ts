@@ -29,7 +29,7 @@ export const shared: Shape<typeof en> = {
     saveFailed: 'Échec de l’enregistrement ({status})',
   },
   session: {
-    expired: 'Votre session Helix a expiré. Reconnectez-vous.',
+    expired: 'Votre session {product} a expiré. Reconnectez-vous.',
   },
   schedule: {
     failed: 'Échec de la planification ({status})',

@@ -27,7 +27,7 @@ export const en = {
     view: 'View',
     edit: 'Edit',
   },
-  helixBar: { label: 'Helix console', home: 'Home', open: 'Open in console' },
+  helixBar: { label: '{shortName} console', home: 'Home', open: 'Open in console' },
   ui: {
     close: 'Close',
     sessionEnded: 'Your session has ended',

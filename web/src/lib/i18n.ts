@@ -70,8 +70,22 @@ export function setLanguage(next: string): Language {
   if (language === PSEUDO) resolved = 'en-US';
   locale = resolved.includes('-') ? resolved : (new Intl.Locale(resolved).maximize().toString() || resolved);
   if (typeof document !== 'undefined') document.documentElement.lang = language;
-  for (const fn of listeners) fn();
+  notifyTextChange();
   return language;
+}
+
+/** Redraws what shows texts: the language changed, or the brand's name came (CWBA-1490). */
+export function notifyTextChange() {
+  for (const fn of listeners) fn();
+}
+
+/**
+ * CWBA-1490: the names every text may use without its caller passing them, {product} and {shortName}: the brand's
+ * (lib/brand.ts sets them), Helix until then. A caller's own value for the same name wins.
+ */
+let productValues: () => Values = () => ({ product: 'Helix', shortName: 'Helix' });
+export function setProductValues(fn: () => Values) {
+  productValues = fn;
 }
 
 const listeners = new Set<() => void>();
@@ -172,7 +186,8 @@ export function format(text: string, values: Values = {}, forLocale = locale): s
  * `others` holds one object per language ({de: …}), each with the English one's shape.
  */
 export function texts<T extends Catalog>(en: T, others: { readonly [language: string]: Shape<T> }) {
-  const t = (key: TextKey<T>, values?: Values): string => {
+  const t = (key: TextKey<T>, given?: Values): string => {
+    const values = { ...productValues(), ...given };
     if (language === PSEUDO) return format(pseudo(lookup(en, key) ?? key), values);
     return format(lookup(others[language] as Catalog | undefined, key) ?? lookup(en, key) ?? key, values);
   };

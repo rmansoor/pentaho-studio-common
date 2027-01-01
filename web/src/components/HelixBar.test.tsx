@@ -42,11 +42,14 @@ describe('the way back to the console (CWBA-387)', () => {
     expect(open).toMatchObject({ text: 'Open in console', href: `/pentaho/console/content?url=${PAGE}&title=Sales` });
   });
 
-  it('shows nothing, and asks the server nothing, inside the console', async () => {
+  it('shows nothing inside the console, and asks only for the brand (CWBA-1490: the page still takes its colours)', async () => {
     vi.spyOn(window, 'parent', 'get').mockReturnValue({} as Window);
+    const { resetBrand } = await import('../lib/brand');
+    resetBrand();
     expect(await show()).toEqual([]);
     expect(host.innerHTML).toBe('');
-    expect(locale).not.toHaveBeenCalled();
+    expect(locale.mock.calls.map((c) => String((c as unknown as [string])[0]))).toEqual(['/pentaho/api/helix/brand']);
+    resetBrand();
   });
 
   it('shows the pseudo-locale like every other shared text (CWBA-54)', async () => {
@@ -87,5 +90,26 @@ describe('the way back to the console (CWBA-387)', () => {
 
   it('leaves the title out when the page has none', () => {
     expect(consoleUrl({ pathname: '/pentaho/x', search: '?a=1&b=2', hash: '' }, '')).toBe('/pentaho/console/content?url=%2Fpentaho%2Fx%3Fa%3D1%26b%3D2');
+  });
+});
+
+// CWBA-1490 (BR-12): the bar names the brand: "{shortName} console"
+describe('the bar names the brand (CWBA-1490)', () => {
+  it('is "Helix console" at first and "Acme console" once the brand is read', async () => {
+    const { resetBrand } = await import('../lib/brand');
+    resetBrand();
+    let release!: (r: Response) => void;
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      String(url).endsWith('/api/helix/brand')
+        ? new Promise<Response>((r) => { release = r; })
+        : Promise.resolve(new Response('en_US'))));
+    await show();
+    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Helix console');
+    await act(async () => {
+      release(new Response(JSON.stringify({ schema: 1, tenant: 'default', revision: 3, hash: 'a1b2c3d4e5f60718', isDefault: false, name: 'Acme Analytics', shortName: 'Acme', logos: {}, css: '/pentaho/api/helix/brand.css?v=a1b2c3d4e5f60718' }), { status: 200 }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Acme console');
+    resetBrand();
   });
 });

@@ -32,7 +32,7 @@ export const en = {
     saveFailed: 'Saving failed ({status})',
   },
   session: {
-    expired: 'Your Helix session has expired. Please sign in again.',
+    expired: 'Your {product} session has expired. Please sign in again.',
   },
   schedule: {
     failed: 'Scheduling failed ({status})',

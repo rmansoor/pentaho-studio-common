@@ -4,16 +4,20 @@
 import { House, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONTEXT } from '../lib/api';
-import { languageOf, pseudo, PSEUDO, type Language } from '../lib/i18n';
+import { format, languageOf, onLanguageChange, pseudo, PSEUDO, type Language } from '../lib/i18n';
+import { brandShortName, loadBrand } from '../lib/brand';
 import { commonTexts } from '../i18n/common';
 
 type BarTexts = { label: string; home: string; open: string };
 /** The bar's texts in a language, English when it has none. */
 const textsIn = (language: Language): BarTexts => {
   const en = commonTexts.en.helixBar as BarTexts;
+  // CWBA-1490: "{shortName} console", the brand's name
+  const names = { shortName: brandShortName(), product: brandShortName() };
   // the pseudo-locale (CWBA-54): English made longer and accented, as every other shared text
-  if (language === PSEUDO) return { label: pseudo(en.label), home: pseudo(en.home), open: pseudo(en.open) };
-  return (commonTexts.others[language]?.helixBar ?? en) as BarTexts;
+  if (language === PSEUDO) return { label: format(pseudo(en.label), names), home: pseudo(en.home), open: pseudo(en.open) };
+  const texts = (commonTexts.others[language]?.helixBar ?? en) as BarTexts;
+  return { ...texts, label: format(texts.label, names) };
 };
 
 /** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
@@ -29,11 +33,18 @@ export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> =
  * renders it first.
  */
 export function HelixBar() {
+  // CWBA-1490: every plugin renders this first, so every Studio page takes the brand, also inside the console's frame
+  useEffect(() => {
+    void loadBrand();
+  }, []);
   return window.parent === window ? <Bar /> : null;
 }
 
 function Bar() {
   const [language, setLanguage] = useState<Language>(() => languageOf(navigator.language));
+  // redrawn when the brand's name arrives (CWBA-1490)
+  const [, redraw] = useState(0);
+  useEffect(() => onLanguageChange(() => redraw((n) => n + 1)), []);
   // the user's language on the server, as in the console; the browser's if it can't be read
   useEffect(() => {
     let on = true;

@@ -27,7 +27,7 @@ export const common: Shape<typeof en> = {
     view: '查看',
     edit: '编辑',
   },
-  helixBar: { label: 'Helix 控制台', home: '主页', open: '在控制台中打开' },
+  helixBar: { label: '{shortName} 控制台', home: '主页', open: '在控制台中打开' },
   ui: {
     close: '关闭',
     sessionEnded: '您的会话已结束',
