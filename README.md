@@ -68,6 +68,9 @@ last style sheet, so its `--hx-*` tokens override the ones compiled in from `@he
 every text may use `{product}` (the name) and `{shortName}` without its caller passing them. The page never waits for
 it: it draws with Helix's names and colours and redraws when the brand arrives. The Helix default, a failed call, or a
 `brand.css` on another site change nothing. A test fails when a shared text names Helix again; use `{product}`.
+Page titles (CWBA-1491) are `{document} · {module} · {product}`, or `{module} · {product}` without a document:
+`AppHeader` sets them, and a plugin with its own pages uses `studioTitle(module, document, dirty)` from `lib/brand`
+inside `onLanguageChange`, so the title changes when the brand arrives.
 
 Plugins link it with `"@studio/common": "file:../../pentaho-studio-common/web"`, alias
 `@studio/common` → `node_modules/@studio/common/src` (Vite + tsconfig paths), dedupe React and

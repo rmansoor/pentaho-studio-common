@@ -105,3 +105,15 @@ describe('texts with the brand name (CWBA-1490)', () => {
     expect(e.message).toBe('Your Acme Analytics session has expired. Please sign in again.');
   });
 });
+
+describe('page titles (CWBA-1491)', () => {
+  it('is {document} · {module} · {product}, or {module} · {product}', async () => {
+    const { studioTitle } = await import('./brand');
+    expect(studioTitle('Studio Models')).toBe('Studio Models · Helix');
+    expect(studioTitle('Studio Pipelines', 'Nightly load')).toBe('Nightly load · Studio Pipelines · Helix');
+    expect(studioTitle('Studio Pipelines', 'Nightly load', true)).toBe('• Nightly load · Studio Pipelines · Helix');
+    vi.stubGlobal('fetch', answer(ACME));
+    await loadBrand();
+    expect(studioTitle('Studio Models')).toBe('Studio Models · Acme Analytics');
+  });
+});

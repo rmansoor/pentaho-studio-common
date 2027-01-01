@@ -5,7 +5,7 @@ import { House, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONTEXT } from '../lib/api';
 import { format, languageOf, onLanguageChange, pseudo, PSEUDO, type Language } from '../lib/i18n';
-import { brandShortName, loadBrand } from '../lib/brand';
+import { brandName, brandShortName, loadBrand, studioTitle } from '../lib/brand';
 import { commonTexts } from '../i18n/common';
 
 type BarTexts = { label: string; home: string; open: string };
@@ -20,9 +20,16 @@ const textsIn = (language: Language): BarTexts => {
   return { ...texts, label: format(texts.label, names) };
 };
 
+/** A Studio module's name, as index.html titles the page before anything else sets it. */
+const MODULE = /^(Analytics Studio|Studio \w+)$/;
+
 /** This page in a console tab. The page's title without the unsaved mark and the product name is the tab's name. */
 export function consoleUrl(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = window.location, pageTitle = document.title) {
-  const title = pageTitle.replace(/^• /, '').replace(/ [–·] (Analytics Studio|Studio \w+)$/, '').trim();
+  // CWBA-1491: "{document} · {module} · {product}" (the brand's name last), and the older "{document} – {module}"
+  const bare = pageTitle.replace(/^• /, '').trim();
+  const product = ` · ${brandName()}`;
+  const withoutProduct = bare.endsWith(product) ? bare.slice(0, -product.length) : bare;
+  const title = withoutProduct.replace(/ [–·] (Analytics Studio|Studio \w+)$/, '').trim();
   const qs = `url=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`;
   return `${CONTEXT}/console/content?${qs}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
 }
@@ -37,6 +44,18 @@ export function HelixBar() {
   useEffect(() => {
     void loadBrand();
   }, []);
+  // CWBA-1491: a landing page keeps its module name as the title (index.html); that becomes {module} · {product}. A
+  // page that set its own title (with a document, or already with the product) is left alone.
+  useEffect(
+    () =>
+      onLanguageChange(() => {
+        // "Studio Models" (index.html), or "Studio Models · Helix" set before the brand's name arrived
+        const module = document.title.trim().split(' · ')[0]!;
+        const landing = MODULE.test(module) && document.title.trim().split(' · ').length <= 2;
+        if (landing) document.title = studioTitle(module);
+      }),
+    [],
+  );
   return window.parent === window ? <Bar /> : null;
 }
 

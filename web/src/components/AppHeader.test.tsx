@@ -73,3 +73,21 @@ describe('Save without Create Content (CWBA-783)', () => {
     expect(save.hasAttribute('aria-disabled')).toBe(false);
   });
 });
+
+// CWBA-1491: the tab's title is {document} · {module} · {product}, redrawn when the brand arrives
+describe('the page title (CWBA-1491)', () => {
+  it('names the document, the module and the product', async () => {
+    const { loadBrand, resetBrand } = await import('../lib/brand');
+    resetBrand();
+    await act(async () => root.render(<AppHeader kind="report" title="Sales" path={null} dirty={false} mode="edit" onOpen={() => {}} onSave={() => {}} onSaveAs={() => {}} />));
+    expect(document.title).toBe('Sales · Studio Reporting · Helix');
+    await act(async () => root.render(<AppHeader kind="report" title="Sales" path={null} dirty mode="edit" onOpen={() => {}} onSave={() => {}} onSaveAs={() => {}} />));
+    expect(document.title).toBe('• Sales · Studio Reporting · Helix');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ schema: 1, isDefault: false, name: 'Acme Analytics', shortName: 'Acme', css: '/pentaho/api/helix/brand.css?v=1' }), { status: 200 })));
+    await act(async () => {
+      await loadBrand();
+    });
+    expect(document.title).toBe('• Sales · Studio Reporting · Acme Analytics');
+    resetBrand();
+  });
+});

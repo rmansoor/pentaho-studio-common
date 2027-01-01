@@ -1,6 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 CrossWalk Data
  * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
 
+import { useEffect, useState } from 'react';
+
 import { CONTEXT } from './api';
 
 /*
@@ -72,6 +74,15 @@ export function setLanguage(next: string): Language {
   if (typeof document !== 'undefined') document.documentElement.lang = language;
   notifyTextChange();
   return language;
+}
+
+/**
+ * CWBA-1491: redraws the calling component when the language changes or the brand's name arrives, so texts it shows
+ * with {product} follow. For a page whose texts are not otherwise redrawn (a landing page).
+ */
+export function useTextChange(): void {
+  const [, redraw] = useState(0);
+  useEffect(() => onLanguageChange(() => redraw((n) => n + 1)), []);
 }
 
 /** Redraws what shows texts: the language changed, or the brand's name came (CWBA-1490). */
