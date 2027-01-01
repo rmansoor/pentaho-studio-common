@@ -62,6 +62,13 @@ that more than one plugin needs: `analyzer/` (MDX, pivot, AnalysisView, PivotTab
 `lib/types.ts` maps each document kind to its plugin (`PLUGIN`, `NEW_BEAN`); API calls, exports and
 "new document" URLs are routed through it.
 
+**The server's brand (CWBA-1490, epic CWBA-1477).** `lib/brand.ts` reads `GET /api/helix/brand` once per page (the
+`HelixBar` starts it, also inside the console's frame). For a published brand it adds the server's `brand.css` as the
+last style sheet, so its `--hx-*` tokens override the ones compiled in from `@helix/ui`, and the texts take its names:
+every text may use `{product}` (the name) and `{shortName}` without its caller passing them. The page never waits for
+it: it draws with Helix's names and colours and redraws when the brand arrives. The Helix default, a failed call, or a
+`brand.css` on another site change nothing. A test fails when a shared text names Helix again; use `{product}`.
+
 Plugins link it with `"@studio/common": "file:../../pentaho-studio-common/web"`, alias
 `@studio/common` → `node_modules/@studio/common/src` (Vite + tsconfig paths), dedupe React and
 TanStack Query, and import `@studio/common/index.css`.

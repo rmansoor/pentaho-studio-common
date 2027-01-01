@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 CrossWalk Data
  * SPDX-License-Identifier: LicenseRef-CrossWalk-Proprietary */
 
+// Machine draft, not reviewed yet (CWBA-1458). The person who reviews the language clears it with l10n.mjs import.
 import type { Shape } from '../../lib/i18n';
 import type { en } from '../common';
 
@@ -24,7 +25,7 @@ export const common: Shape<typeof en> = {
     view: 'Ansehen',
     edit: 'Bearbeiten',
   },
-  helixBar: { label: 'Helix-Konsole', home: 'Startseite', open: 'In der Konsole öffnen' },
+  helixBar: { label: '{shortName}-Konsole', home: 'Startseite', open: 'In der Konsole öffnen' },
   ui: {
     close: 'Schließen',
     sessionEnded: 'Ihre Sitzung ist abgelaufen',
@@ -186,3 +187,6 @@ export const common: Shape<typeof en> = {
     },
   },
 };
+
+/** A machine draft, not reviewed yet (CWBA-1458: l10n.mjs import). */
+export const reviewed = false;

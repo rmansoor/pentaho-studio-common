@@ -27,7 +27,7 @@ export const common: Shape<typeof en> = {
     view: 'Ver',
     edit: 'Editar',
   },
-  helixBar: { label: 'Consola Helix', home: 'Inicio', open: 'Abrir en la consola' },
+  helixBar: { label: 'Consola {shortName}', home: 'Inicio', open: 'Abrir en la consola' },
   ui: {
     close: 'Cerrar',
     sessionEnded: 'Su sesión ha finalizado',

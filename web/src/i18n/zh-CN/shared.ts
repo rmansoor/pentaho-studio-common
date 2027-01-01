@@ -29,7 +29,7 @@ export const shared: Shape<typeof en> = {
     saveFailed: '保存失败（{status}）',
   },
   session: {
-    expired: '您的 Helix 会话已过期。请重新登录。',
+    expired: '您的 {product} 会话已过期。请重新登录。',
   },
   schedule: {
     failed: '计划失败（{status}）',
