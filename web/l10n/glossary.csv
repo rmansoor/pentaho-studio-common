@@ -1,0 +1,46 @@
+term,de,es,fr,zh-CN,ja,zh-TW,it,ko,pt-BR,nl,source,note
+dashboard,Dashboard,Panel,Tableau de bord,仪表板,ダッシュボード,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
+report,Bericht,Informe,Rapport,报表,レポート,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
+analysis,Analyse,Análisis,Analyse,分析,アナリシス,,Analisi,,,Analyse,Helix: de es fr zh-CN; Pentaho: ja it nl,
+dataset,Datensatz,Conjunto de datos,Jeu de données,数据集,,,,,,,Helix: de es fr zh-CN,
+data source,Datenquelle,,Source de données,数据源,データソース,,,,,,Pentaho: de fr zh-CN ja,
+schedule,Zeitplan,Programación,Planification,计划,スケジュール,排程,,,,,Helix: de es fr zh-CN; Pentaho: ja zh-TW,
+worker,Worker,worker,worker,工作节点,,,,,,,Helix: de; CWBA-734: es fr zh-CN,stays English in es and fr (CWBA-734)
+lineage,Herkunft,Linaje,Lignage,数据沿袭,,,,,,,Helix: de es fr zh-CN,
+staging table,,,,,,,,,,,,
+measure,Kennzahl,Medida,Mesure,度量,メジャー,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
+dimension,Dimension,Dimensión,Dimension,维度,ディメンション,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
+hierarchy,,,,,,,,,,,,
+level,Ebene,nivel,niveau,级别,,,,,,,Helix: de es fr zh-CN,
+cube,,,,多维数据集,キューブ,,,,,,CWBA-734: zh-CN; Pentaho: ja,zh-CN 多维数据集 (CWBA-734)
+widget,,,,组件,,,,,,,CWBA-734: zh-CN,zh-CN: pick one of 组件 / 小组件; suggested 组件 (CWBA-734)
+total,Gesamt,Total,Total,总计,,,,,,,CWBA-734: de zh-CN; Helix: es fr,
+grand total,Gesamtergebnis,Total general,Total général,总计,,,,,,,CWBA-734: de zh-CN; Helix: es fr,
+sum,Gesamtsumme,Suma,Somme,求和,合計,,,,,,CWBA-734: de; Helix: es fr zh-CN; Pentaho: ja,
+top N,Top {n},{n} superiores,{n} premiers,前 {n},,,,,,,CWBA-734: de es fr zh-CN,"de Top/Obere, es Superiores, fr Premiers, zh-CN 前 N (CWBA-734)"
+bottom N,Bottom {n},{n} inferiores,{n} derniers,后 {n},,,,,,,CWBA-734: de es fr zh-CN,"de Bottom/Untere, es Inferiores, fr Derniers, zh-CN 后 N (CWBA-734)"
+drill-through,Drillthrough,obtener detalles,extraction,钻取,,,,,,,CWBA-734: de es fr zh-CN,
+viewer,Betrachter,lectores,lecteurs,查看者,,,,,,,CWBA-734: de es fr zh-CN,"""Viewers"" and ""Ask viewers"" (CWBA-734)"
+page header,Seitenkopf,,En-tête de page,页眉,ページヘッダー,,,,,,CWBA-734: de zh-CN; Pentaho: fr ja,report bands (CWBA-734)
+page footer,Seitenfuß,,Pied de page,页脚,ページフッター,,,,,,CWBA-734: de zh-CN; Pentaho: fr ja,
+group header,Gruppenkopf,,En-tête du groupe,组头,グループヘッダー,,,,,,CWBA-734: de zh-CN; Pentaho: fr ja,
+group footer,Gruppenfußzeile,,Bas de page du groupe,组尾,グループフッター,,,,,,Pentaho: de fr ja; CWBA-734: zh-CN,
+report header,Berichtskopfzeile,,En-tête du rapport,报表头,レポートヘッダー,,,,,,Pentaho: de fr ja; CWBA-734: zh-CN,
+report footer,Berichtsfußzeile,,Bas de page du rapport,报表尾,レポートフッター,,,,,,Pentaho: de fr ja; CWBA-734: zh-CN,
+claim,,notificación,revendication,声明,,,,,,,CWBA-734: es fr zh-CN,SSO
+scope,Scope,Ámbito,portée,范围,,,,,,,Helix: de es; CWBA-734: fr zh-CN,SSO
+tenant,,inquilino,,,,,,,,,CWBA-734: es,SSO
+issuer,,,,颁发者,,,,,,,CWBA-734: zh-CN,SSO
+upload,Hochladen,,Téléverser,上传,アップロード,,,,,,Pentaho: de zh-CN ja; CWBA-734: fr,
+filter,,,,,,,,,,,,
+parameter,Parameter,,paramètre,参数,パラメーター,,,,,,Pentaho: de fr zh-CN ja,
+prompt,Eingabeaufforderung,Parametro,Invite,提示,フィルタープロパティ,,,,,,Pentaho: de es fr zh-CN ja,
+chart,Diagramm,Grafica,Graphique,图表,チャート,,,,,,Pentaho: de es fr zh-CN ja,
+model,Modell,Modelo,Modèle,模型,モデル,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
+pipeline,,,,,,,,,,,,
+transformation,Transformation,Transformación,Transformation,转换,,,,,,,Helix: de es fr zh-CN,
+job,Job,Trabajo,Job,作业,,,,,,,Helix: de es fr zh-CN,
+permission,,,,,,,,,,,,
+role,Rolle,Rol,Rôle,角色,ロール,角色,,,,,Helix: de es fr zh-CN; Pentaho: ja zh-TW,
+folder,Ordner,Carpeta,Dossier,文件夹,,,,,,,Helix: de es fr zh-CN,
+trash,Papierkorb,Papelera,Corbeille,回收站,ごみ箱,,,,,,Helix: de es fr zh-CN; Pentaho: ja,
