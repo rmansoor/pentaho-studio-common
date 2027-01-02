@@ -26,6 +26,7 @@ scripts/version.sh next minor         # 0.3.0-SNAPSHOT
 |---|---|---|
 | Pull request | each push to a pull request | the build as a workflow artifact, kept 14 days |
 | Snapshot | each push to `main` | the rolling **`snapshot`** pre-release: `studio-common-X.Y.Z-SNAPSHOT.jar` and its `.sha256`, replaced on every push |
+| Snapshot package | each push to `main` | `org.pentaho.studio:studio-common:X.Y.Z-SNAPSHOT` in this repository's GitHub Packages, for Maven consumers ([docs/packages.md](docs/packages.md)) |
 | Release | run by hand (below) | tag `vX.Y.Z` and a GitHub release with `studio-common-X.Y.Z.jar`, its `.sha256` and generated notes |
 
 Every build attaches a short `build-info.md`: the commit and the Pentaho Server jars compiled against.

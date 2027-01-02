@@ -110,6 +110,8 @@ jobs:
           echo "Releasing $version; $DEFAULT_BRANCH goes on with $next"
           if [ "$DRY_RUN" = true ]; then
             { echo "### Dry run"; echo; echo "Would release **$version** (tag \`v$version\`); $DEFAULT_BRANCH would go on with **$next**."
+              echo "It would publish the GitHub release \`v$version\` with studio-common-$version.jar and its .sha256."
+              echo "GitHub Packages: nothing (only -SNAPSHOT builds of $DEFAULT_BRANCH are deployed there, docs/packages.md)."
               echo "Nothing was built, committed, tagged or published."; } >> "$GITHUB_STEP_SUMMARY"
           fi
           { echo "version=$version"; echo "next=$next"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
@@ -118,8 +120,11 @@ jobs:
     needs: prepare
     if: ${{ !inputs.dry-run }}
     uses: ./.github/workflows/studio-common.yml
+    # packages: write only because studio-common.yml's snapshot deploy job (CWBA-1320) asks for it; GitHub refuses to start
+    # a called workflow whose jobs ask for more than the caller grants, even when they are skipped (it runs on push only).
     permissions:
       contents: write
+      packages: write
     with:
       version: ${{ needs.prepare.outputs.version }}
 
