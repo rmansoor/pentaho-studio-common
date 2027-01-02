@@ -84,7 +84,7 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
       expect(missingTexts(commonTexts.en, catalog), language).toEqual([]);
       expect(placeholderMismatches(commonTexts.en, catalog), language).toEqual([]);
     }
-    expect(Object.keys(commonTexts.others).sort()).toEqual(['de', 'es', 'fr', 'zh-CN']);
+    expect(Object.keys(commonTexts.others).sort()).toEqual(['de', 'es', 'fr', 'ja', 'zh-CN', 'zh-TW']);
   });
 
   it('says what is wrong with a schedule in German', () => {
@@ -98,14 +98,15 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
 describe('the languages the user chose (CWBA-54)', () => {
   afterEach(() => resetLanguage('en'));
 
-  it('maps Chinese locales to Simplified Chinese, and Traditional Chinese to English with its own numbers', () => {
+  it('maps Chinese locales to Simplified Chinese, and Traditional Chinese to Traditional Chinese, never Simplified (CWBA-1461)', () => {
     for (const l of ['zh', 'zh_CN', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-CN']) expect(languageOf(l), l).toBe('zh-CN');
-    for (const l of ['zh_TW', 'zh-HK', 'zh-Hant-TW']) expect(languageOf(l), l).toBe('en');
+    for (const l of ['zh_TW', 'zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) expect(languageOf(l), l).toBe('zh-TW');
     expect(languageOf('es_MX')).toBe('es');
     expect(languageOf('fr-CA')).toBe('fr');
     resetLanguage('zh_TW');
-    expect(currentLanguage()).toBe('en');
+    expect(currentLanguage()).toBe('zh-TW');
     expect(currentLocale()).toBe('zh-TW');
+    expect(commonTexts('ui.close')).toBe('關閉');
     resetLanguage('zh_CN');
     expect(commonTexts('ui.close')).toBe('关闭');
     expect(commonTexts('schedule.selected', { count: 3 })).toBe('已选择 3 项');
@@ -120,7 +121,7 @@ describe('the languages the user chose (CWBA-54)', () => {
   });
 
   it('marks every machine translation as not reviewed', async () => {
-    for (const language of ['es', 'fr', 'zh-CN']) {
+    for (const language of ['es', 'fr', 'zh-CN', 'ja', 'zh-TW']) {
       const m = (await import(`../i18n/${language}/common.ts`)) as { reviewed: boolean };
       expect(m.reviewed, language).toBe(false);
     }

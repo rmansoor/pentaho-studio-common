@@ -37,8 +37,7 @@ export const PSEUDO = 'qps';
 
 /**
  * "de-DE", "de_AT", "de" -> "de"; "" or nonsense -> "en". Chinese is Simplified Chinese ("zh-CN") for zh, zh-CN,
- * zh-SG and zh-Hans; Traditional Chinese (zh-TW, zh-HK, zh-Hant) has no texts yet and gets English (its locale still
- * formats numbers). "qps", "qps-ploc" -> the pseudo-locale.
+ * zh-SG and zh-Hans; Traditional Chinese ("zh-TW") for zh-TW, zh-HK, zh-MO and zh-Hant (CWBA-1461), never Simplified. "qps", "qps-ploc" -> the pseudo-locale.
  */
 export function languageOf(locale: string | null | undefined): Language {
   const l = (locale ?? '').trim();
@@ -46,7 +45,7 @@ export function languageOf(locale: string | null | undefined): Language {
   const parts = l.toLowerCase().split(/[-_]/);
   const first = parts[0]!;
   if (first === 'zh') {
-    return parts.some((p) => p === 'tw' || p === 'hk' || p === 'mo' || p === 'hant') ? 'en' : 'zh-CN';
+    return parts.some((p) => p === 'tw' || p === 'hk' || p === 'mo' || p === 'hant') ? 'zh-TW' : 'zh-CN';
   }
   return first;
 }

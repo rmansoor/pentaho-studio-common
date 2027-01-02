@@ -6,6 +6,8 @@ import { shared as de } from './de/shared';
 import { shared as es } from './es/shared';
 import { shared as fr } from './fr/shared';
 import { shared as zhCN } from './zh-CN/shared';
+import { shared as ja } from './ja/shared';
+import { shared as zhTW } from './zh-TW/shared';
 
 /** Texts of the shared chart parts, value formats and file messages (CWBA-54). */
 export const en = {
@@ -40,4 +42,4 @@ export const en = {
   },
 } as const;
 
-export const sharedTexts = texts(en, { de, es, fr, 'zh-CN': zhCN });
+export const sharedTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW });
