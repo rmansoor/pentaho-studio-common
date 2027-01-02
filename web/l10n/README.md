@@ -28,6 +28,25 @@ translator. Each language has its own reviewer, named later.
 The console uses `"english": "src/i18n/en/*.ts"`, `"languageList": "src/i18n/languages.json"` (its one list, with
 the preview flag) and `"messageFormat": "icu"` (an apostrophe quotes `{` there; Studio's `format()` has no quoting).
 
+### .properties bundles (CWBA-1507)
+
+Texts the server shows from Java bundles (a plugin's New menu labels in `plugin/resources/messages*.properties`, the
+console's sign-in page) go through the same check, export, draft and import. List them under `properties`:
+
+```json
+"properties": [
+  { "english": "../plugin/resources/messages.properties",
+    "translations": "../plugin/resources/messages_{locale}.properties" }
+]
+```
+
+`{locale}` is the language with `_` (`zh-CN` → `messages_zh_CN.properties`); `"locales": { "pt-BR": "pt" }` names
+another suffix, and `"keys": ["UI.PUC.LOGIN.*"]` takes only some keys of a stock bundle that has many more. A bundle's
+texts are MessageFormat patterns (`{0}`, an apostrophe quotes `{`). In the CSV files and the state a bundle is named by
+its English path (`../plugin/resources/messages.properties`). Import keeps the file's comments and layout, adds a
+missing key after its English neighbour, writes other than ASCII as `\uXXXX`, and marks a machine draft with a
+`# Machine draft, …` comment line.
+
 Each language folder holds `l10n-state.json`: for every text, a hash of the English it was translated from, and `*`
 when the translation is a machine draft. `l10n.mjs init` writes it for texts that have none.
 
