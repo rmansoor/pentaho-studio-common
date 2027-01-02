@@ -293,6 +293,45 @@ jobs:
           done
           exit 1
 
+  # CWBA-1320: each push to main also deploys the snapshot jar to this repository's GitHub Packages, as
+  # org.pentaho.studio:studio-common:X.Y.Z-SNAPSHOT, for builds that take the jar from Maven instead of building it
+  # (docs/packages.md). The jar is the one the build job tested, with a generated pom (no dependencies). Only -SNAPSHOT
+  # versions; a release deploys nothing here. Not part of the gate: pull requests never run it.
+  packages:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: studio-common-packages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts
+            java/pom.xml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: github   # settings.xml server "github": GITHUB_ACTOR and GITHUB_TOKEN from the environment
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-common-${{ github.sha }}
+          path: out
+      - name: Deploy the snapshot to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in *-SNAPSHOT) ;; *) echo "::error::$VERSION is not a -SNAPSHOT version: nothing deployed"; exit 1 ;; esac
+          .github/scripts/deploy-package.sh "out/studio-common-$VERSION.jar" java/pom.xml
+
   # The one check to require in branch protection: green when the build passed, or was skipped because only
   # documentation changed. Red when the build failed or was cancelled, or when the change detection failed.
   gate:

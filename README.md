@@ -51,6 +51,9 @@ mvn -s ../../maven-config/settings.xml -Dpentaho.lib=<server>/tomcat/webapps/pen
     -Dpentaho.version=11.1.0.0-SNAPSHOT -Djackson.version=<jackson in that lib> install
 ```
 
+Each push to `main` also deploys the snapshot jar to this repository's GitHub Packages; how another repository reads it
+(token, secret, `settings.xml`): [docs/packages.md](docs/packages.md).
+
 ## `web/` — `@studio/common` (TypeScript source)
 
 UI kit (`components/ui`), `HelixBar` (the way back to the console when a Studio page is open on its own; each plugin's
