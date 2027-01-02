@@ -6,6 +6,10 @@ import { labels as de } from './de/labels';
 import { labels as es } from './es/labels';
 import { labels as fr } from './fr/labels';
 import { labels as zhCN } from './zh-CN/labels';
+import { labels as itIT } from './it/labels';
+import { labels as ko } from './ko/labels';
+import { labels as nl } from './nl/labels';
+import { labels as ptBR } from './pt-BR/labels';
 
 /** Display names of chart types, summaries, aggregations and filter operators (CWBA-54). The ids stay the same in every language. */
 export const en = {
@@ -89,4 +93,4 @@ export const en = {
   },
 } as const;
 
-export const labelTexts = texts(en, { de, es, fr, 'zh-CN': zhCN });
+export const labelTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });

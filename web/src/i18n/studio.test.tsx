@@ -67,7 +67,7 @@ const relative = { id: 'f', level: 'L', hierarchy: 'H', caption: 'Month', kind: 
 describe('shared Studio texts in the user’s language (CWBA-54)', () => {
   it('has every text in every language, with the same placeholders, marked as not reviewed', () => {
     for (const [area, t] of Object.entries(areas)) {
-      expect(Object.keys(t.others).sort(), area).toEqual(['de', 'es', 'fr', 'zh-CN']);
+      expect(Object.keys(t.others).sort(), area).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
       for (const [language, other] of Object.entries(t.others)) {
         expect(missingTexts(t.en, other), `${area} ${language}`).toEqual([]);
         expect(placeholderMismatches(t.en, other), `${area} ${language}`).toEqual([]);
@@ -172,7 +172,7 @@ const queryPanel = (more: boolean, count = 1) => (
 
 describe('report editor texts in the user’s language (CWBA-54)', () => {
   it('has every text in every language, with the same placeholders, marked as not reviewed', () => {
-    expect(Object.keys(reportEditorTexts.others).sort()).toEqual(['de', 'es', 'fr', 'zh-CN']);
+    expect(Object.keys(reportEditorTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
     for (const [language, other] of Object.entries(reportEditorTexts.others)) {
       expect(missingTexts(reportEditorTexts.en, other), language).toEqual([]);
       expect(placeholderMismatches(reportEditorTexts.en, other), language).toEqual([]);

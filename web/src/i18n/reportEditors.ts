@@ -6,6 +6,10 @@ import { reportEditors as de } from './de/reportEditors';
 import { reportEditors as es } from './es/reportEditors';
 import { reportEditors as fr } from './fr/reportEditors';
 import { reportEditors as zhCN } from './zh-CN/reportEditors';
+import { reportEditors as itIT } from './it/reportEditors';
+import { reportEditors as ko } from './ko/reportEditors';
+import { reportEditors as nl } from './nl/reportEditors';
+import { reportEditors as ptBR } from './pt-BR/reportEditors';
 
 /**
  * The texts of the editors both report editors share (CWBA-54): the format editor and its presets, parameter settings
@@ -187,4 +191,4 @@ export const en = {
   },
 } as const;
 
-export const reportEditorTexts = texts(en, { de, es, fr, 'zh-CN': zhCN });
+export const reportEditorTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
