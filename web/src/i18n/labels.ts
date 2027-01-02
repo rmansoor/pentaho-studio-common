@@ -6,6 +6,8 @@ import { labels as de } from './de/labels';
 import { labels as es } from './es/labels';
 import { labels as fr } from './fr/labels';
 import { labels as zhCN } from './zh-CN/labels';
+import { labels as ja } from './ja/labels';
+import { labels as zhTW } from './zh-TW/labels';
 import { labels as itIT } from './it/labels';
 import { labels as ko } from './ko/labels';
 import { labels as nl } from './nl/labels';
@@ -93,4 +95,4 @@ export const en = {
   },
 } as const;
 
-export const labelTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const labelTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

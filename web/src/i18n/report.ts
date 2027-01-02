@@ -6,6 +6,8 @@ import { report as de } from './de/report';
 import { report as es } from './es/report';
 import { report as fr } from './fr/report';
 import { report as zhCN } from './zh-CN/report';
+import { report as ja } from './ja/report';
+import { report as zhTW } from './zh-TW/report';
 import { report as itIT } from './it/report';
 import { report as ko } from './ko/report';
 import { report as nl } from './nl/report';
@@ -59,4 +61,4 @@ export const en = {
   },
 } as const;
 
-export const reportTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const reportTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

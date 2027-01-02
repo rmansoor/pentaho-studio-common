@@ -6,6 +6,8 @@ import { shared as de } from './de/shared';
 import { shared as es } from './es/shared';
 import { shared as fr } from './fr/shared';
 import { shared as zhCN } from './zh-CN/shared';
+import { shared as ja } from './ja/shared';
+import { shared as zhTW } from './zh-TW/shared';
 import { shared as itIT } from './it/shared';
 import { shared as ko } from './ko/shared';
 import { shared as nl } from './nl/shared';
@@ -53,4 +55,4 @@ export const en = {
   },
 } as const;
 
-export const sharedTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const sharedTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

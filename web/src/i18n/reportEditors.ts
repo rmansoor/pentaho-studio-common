@@ -6,6 +6,8 @@ import { reportEditors as de } from './de/reportEditors';
 import { reportEditors as es } from './es/reportEditors';
 import { reportEditors as fr } from './fr/reportEditors';
 import { reportEditors as zhCN } from './zh-CN/reportEditors';
+import { reportEditors as ja } from './ja/reportEditors';
+import { reportEditors as zhTW } from './zh-TW/reportEditors';
 import { reportEditors as itIT } from './it/reportEditors';
 import { reportEditors as ko } from './ko/reportEditors';
 import { reportEditors as nl } from './nl/reportEditors';
@@ -191,4 +193,4 @@ export const en = {
   },
 } as const;
 
-export const reportEditorTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const reportEditorTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

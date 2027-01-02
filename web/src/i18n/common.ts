@@ -6,6 +6,8 @@ import { common as de } from './de/common';
 import { common as es } from './es/common';
 import { common as fr } from './fr/common';
 import { common as zhCN } from './zh-CN/common';
+import { common as ja } from './ja/common';
+import { common as zhTW } from './zh-TW/common';
 import { common as itIT } from './it/common';
 import { common as ko } from './ko/common';
 import { common as nl } from './nl/common';
@@ -193,4 +195,4 @@ export const en = {
   },
 } as const;
 
-export const commonTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const commonTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

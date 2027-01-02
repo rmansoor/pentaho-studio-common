@@ -6,6 +6,8 @@ import { analysis as de } from './de/analysis';
 import { analysis as es } from './es/analysis';
 import { analysis as fr } from './fr/analysis';
 import { analysis as zhCN } from './zh-CN/analysis';
+import { analysis as ja } from './ja/analysis';
+import { analysis as zhTW } from './zh-TW/analysis';
 import { analysis as itIT } from './it/analysis';
 import { analysis as ko } from './ko/analysis';
 import { analysis as nl } from './nl/analysis';
@@ -133,4 +135,4 @@ export const en = {
   },
 } as const;
 
-export const analysisTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
+export const analysisTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });

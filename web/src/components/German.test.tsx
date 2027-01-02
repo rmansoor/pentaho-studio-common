@@ -41,7 +41,7 @@ describe('shared Studio components in German (CWBA-451)', () => {
   });
 
   it('stays English for English and for languages without texts', async () => {
-    resetLanguage('ja');
+    resetLanguage('sv');
     await act(async () => root.render(header()));
     expect(host.textContent).toContain('Unsaved report');
     expect(labels()).toContain('Save as…');

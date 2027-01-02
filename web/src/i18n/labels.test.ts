@@ -8,18 +8,18 @@ import { AGG_LABEL, OP_LABEL, SUMMARY_LABEL, describeReportFilter } from '../rep
 import type { ReportFilter } from '../lib/types';
 import { labelTexts } from './labels';
 
-const files = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN}/labels.ts'], { eager: true });
+const files = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN,ja,zh-TW}/labels.ts'], { eager: true });
 
 describe('chart, summary, aggregation and operator names in the user’s language (CWBA-54)', () => {
   afterEach(() => resetLanguage('en'));
 
   it('has every name in every language, with the same placeholders, marked as not reviewed', () => {
-    expect(Object.keys(labelTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
+    expect(Object.keys(labelTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-BR', 'zh-CN', 'zh-TW']);
     for (const [language, other] of Object.entries(labelTexts.others)) {
       expect(missingTexts(labelTexts.en, other), language).toEqual([]);
       expect(placeholderMismatches(labelTexts.en, other), language).toEqual([]);
     }
-    expect(Object.keys(files)).toHaveLength(4);
+    expect(Object.keys(files)).toHaveLength(6);
     for (const [file, m] of Object.entries(files)) expect(m.reviewed, file).toBe(false);
   });
 

@@ -32,8 +32,8 @@ import { sharedTexts } from './shared';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const areas = { analysis: analysisTexts, report: reportTexts, shared: sharedTexts };
-const files = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN}/{analysis,report,shared}.ts'], { eager: true });
-const headers = import.meta.glob<string>(['./{de,es,fr,zh-CN}/{analysis,report,shared}.ts'], { eager: true, query: '?raw', import: 'default' });
+const files = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN,ja,zh-TW}/{analysis,report,shared}.ts'], { eager: true });
+const headers = import.meta.glob<string>(['./{de,es,fr,zh-CN,ja,zh-TW}/{analysis,report,shared}.ts'], { eager: true, query: '?raw', import: 'default' });
 
 let host: HTMLDivElement;
 let root: Root;
@@ -67,15 +67,15 @@ const relative = { id: 'f', level: 'L', hierarchy: 'H', caption: 'Month', kind: 
 describe('shared Studio texts in the user’s language (CWBA-54)', () => {
   it('has every text in every language, with the same placeholders, marked as not reviewed', () => {
     for (const [area, t] of Object.entries(areas)) {
-      expect(Object.keys(t.others).sort(), area).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
+      expect(Object.keys(t.others).sort(), area).toEqual(['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-BR', 'zh-CN', 'zh-TW']);
       for (const [language, other] of Object.entries(t.others)) {
         expect(missingTexts(t.en, other), `${area} ${language}`).toEqual([]);
         expect(placeholderMismatches(t.en, other), `${area} ${language}`).toEqual([]);
       }
     }
-    expect(Object.keys(files)).toHaveLength(12);
+    expect(Object.keys(files)).toHaveLength(18);
     for (const [file, m] of Object.entries(files)) expect(m.reviewed, file).toBe(false);
-    for (const [file, text] of Object.entries(headers)) expect(text.split('\n')[0], file).toBe('// Machine translation, 2026-12-22. Not reviewed (CWBA-54).');
+    for (const [file, text] of Object.entries(headers)) expect(text, file).toMatch(/^\/\/ Machine (translation, 2026-12-22\. Not reviewed \(CWBA-54\)|draft, not reviewed yet \(CWBA-1458\))/m);
   });
 
   it('keeps English exactly as before', () => {
@@ -152,8 +152,8 @@ describe('shared Studio texts in the user’s language (CWBA-54)', () => {
 
 /* CWBA-54 step D, last part: the report editors' texts (format editor, parameters, prompts, queries, rules). */
 
-const editorFiles = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN}/reportEditors.ts'], { eager: true });
-const editorHeaders = import.meta.glob<string>(['./{de,es,fr,zh-CN}/reportEditors.ts'], { eager: true, query: '?raw', import: 'default' });
+const editorFiles = import.meta.glob<{ reviewed?: boolean }>(['./{de,es,fr,zh-CN,ja,zh-TW}/reportEditors.ts'], { eager: true });
+const editorHeaders = import.meta.glob<string>(['./{de,es,fr,zh-CN,ja,zh-TW}/reportEditors.ts'], { eager: true, query: '?raw', import: 'default' });
 const twoRules: CondRule[] = [
   { id: 'a', kind: 'value', op: 'LT', values: [0.28] },
   { id: 'b', kind: 'rank', rank: { dir: 'top', n: 3, percent: true } },
@@ -172,15 +172,15 @@ const queryPanel = (more: boolean, count = 1) => (
 
 describe('report editor texts in the user’s language (CWBA-54)', () => {
   it('has every text in every language, with the same placeholders, marked as not reviewed', () => {
-    expect(Object.keys(reportEditorTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
+    expect(Object.keys(reportEditorTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-BR', 'zh-CN', 'zh-TW']);
     for (const [language, other] of Object.entries(reportEditorTexts.others)) {
       expect(missingTexts(reportEditorTexts.en, other), language).toEqual([]);
       expect(placeholderMismatches(reportEditorTexts.en, other), language).toEqual([]);
     }
-    expect(Object.keys(editorFiles)).toHaveLength(4);
+    expect(Object.keys(editorFiles)).toHaveLength(6);
     for (const [file, m] of Object.entries(editorFiles)) expect(m.reviewed, file).toBe(false);
     for (const [file, text] of Object.entries(editorHeaders)) {
-      expect(text.split('\n')[0], file).toBe('// Machine translation, 2026-12-22. Not reviewed (CWBA-54).');
+      expect(text, file).toMatch(/^\/\/ Machine (translation, 2026-12-22\. Not reviewed \(CWBA-54\)|draft, not reviewed yet \(CWBA-1458\))/m);
       expect(text.trimEnd().split('\n').pop(), file).toBe('export const reviewed = false;');
     }
   });
