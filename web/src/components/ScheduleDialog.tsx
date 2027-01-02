@@ -26,6 +26,7 @@ import {
 import type { ParamValue, ScheduleFormat } from '../lib/types';
 import { Button, Field, Modal, Select, Spinner, Toggle, cx, inputCls, toast } from './ui';
 import { commonTexts as tx } from '../i18n/common';
+import { DateInput } from './DateInput';
 
 const DAYS = [
   { v: 2, l: 'mon' },
@@ -163,7 +164,7 @@ export function ScheduleDialog({
         <Field label={tx('schedule.repeat')}>
           <Select value={f.repeat} onChange={(repeat: Repeat) => set({ repeat })} options={[{ value: 'once', label: tx('schedule.once') }, { value: 'daily', label: tx('schedule.daily') }, { value: 'weekly', label: tx('schedule.weekly') }, { value: 'monthly', label: tx('schedule.monthly') }]} />
         </Field>
-        <Field label={f.repeat === 'once' ? tx('schedule.date') : tx('schedule.starting')}><input className={inputCls} type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
+        <Field label={f.repeat === 'once' ? tx('schedule.date') : tx('schedule.starting')}><DateInput value={f.startDate} onChange={(startDate) => set({ startDate })} label={f.repeat === 'once' ? tx('schedule.date') : tx('schedule.starting')} /></Field>
         <Field label={tx('schedule.time')}><input className={inputCls} type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></Field>
       </div>
       {f.repeat === 'weekly' && (
@@ -256,8 +257,12 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
     return (
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-ink">{def.label}</span>
-        <input className={inputCls} type={def.control === 'datetime' ? 'datetime-local' : 'date'} aria-invalid={!!message} value={value[0]?.u ?? ''}
-          onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
+        {def.control === 'date' ? (
+          <DateInput value={value[0]?.u ?? ''} label={def.label} onChange={(d) => onChange(d ? [{ u: d, c: d }] : [])} />
+        ) : (
+          <input className={inputCls} type="datetime-local" aria-invalid={!!message} value={value[0]?.u ?? ''}
+            onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
+        )}
         {message ? <span className="mt-1 block text-xs text-danger">{message}</span> : formulaNote}
       </label>
     );

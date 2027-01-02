@@ -35,6 +35,15 @@ export const shared: Shape<typeof en> = {
     failed: 'Planen fehlgeschlagen ({status})',
     exportFailed: 'Export fehlgeschlagen ({status})',
   },
+  date: {
+    choose: 'Datum auswählen',
+    previousMonth: 'Vorheriger Monat',
+    nextMonth: 'Nächster Monat',
+    month: 'Monat',
+    year: 'Jahr',
+    clear: 'Löschen',
+    today: 'Heute',
+  },
 };
 
 export const reviewed = false;

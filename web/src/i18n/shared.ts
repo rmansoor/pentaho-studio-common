@@ -42,6 +42,15 @@ export const en = {
     failed: 'Scheduling failed ({status})',
     exportFailed: 'Export failed ({status})',
   },
+  date: {
+    choose: 'Choose a date',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    month: 'Month',
+    year: 'Year',
+    clear: 'Clear',
+    today: 'Today',
+  },
 } as const;
 
 export const sharedTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
