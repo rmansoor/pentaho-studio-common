@@ -31,7 +31,17 @@ export const shared: Shape<typeof en> = { chart: {
 }, schedule: {
   failed: 'Pianificazione non riuscita ({status})',
   exportFailed: 'Esportazione non riuscita ({status})',
-} };
+}, 
+  date: {
+    choose: 'Scegli una data',
+    previousMonth: 'Mese precedente',
+    nextMonth: 'Mese successivo',
+    month: 'Mese',
+    year: 'Anno',
+    clear: 'Cancella',
+    today: 'Oggi',
+  },
+};
 
 /** A machine draft, not reviewed yet (CWBA-1458: l10n.mjs import). */
 export const reviewed = false;

@@ -31,7 +31,17 @@ export const shared: Shape<typeof en> = { chart: {
 }, schedule: {
   failed: '예약 실패({status})',
   exportFailed: '내보내기 실패({status})',
-} };
+}, 
+  date: {
+    choose: '날짜 선택',
+    previousMonth: '이전 달',
+    nextMonth: '다음 달',
+    month: '월',
+    year: '연도',
+    clear: '지우기',
+    today: '오늘',
+  },
+};
 
 /** A machine draft, not reviewed yet (CWBA-1458: l10n.mjs import). */
 export const reviewed = false;

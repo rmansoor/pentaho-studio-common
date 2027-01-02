@@ -31,7 +31,17 @@ export const shared: Shape<typeof en> = { chart: {
 }, schedule: {
   failed: 'スケジュールの設定に失敗しました({status})',
   exportFailed: 'エクスポートに失敗しました({status})',
-} };
+}, 
+  date: {
+    choose: '日付を選択',
+    previousMonth: '前の月',
+    nextMonth: '次の月',
+    month: '月',
+    year: '年',
+    clear: 'クリア',
+    today: '今日',
+  },
+};
 
 /** A machine draft, not reviewed yet (CWBA-1458: l10n.mjs import). */
 export const reviewed = false;
