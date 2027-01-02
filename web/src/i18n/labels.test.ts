@@ -14,7 +14,7 @@ describe('chart, summary, aggregation and operator names in the user’s languag
   afterEach(() => resetLanguage('en'));
 
   it('has every name in every language, with the same placeholders, marked as not reviewed', () => {
-    expect(Object.keys(labelTexts.others).sort()).toEqual(['de', 'es', 'fr', 'zh-CN']);
+    expect(Object.keys(labelTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ko', 'nl', 'pt-BR', 'zh-CN']);
     for (const [language, other] of Object.entries(labelTexts.others)) {
       expect(missingTexts(labelTexts.en, other), language).toEqual([]);
       expect(placeholderMismatches(labelTexts.en, other), language).toEqual([]);

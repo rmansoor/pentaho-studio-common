@@ -6,6 +6,10 @@ import { common as de } from './de/common';
 import { common as es } from './es/common';
 import { common as fr } from './fr/common';
 import { common as zhCN } from './zh-CN/common';
+import { common as itIT } from './it/common';
+import { common as ko } from './ko/common';
+import { common as nl } from './nl/common';
+import { common as ptBR } from './pt-BR/common';
 
 /** The texts of the components every Studio page shares (CWBA-451). */
 export const en = {
@@ -189,4 +193,4 @@ export const en = {
   },
 } as const;
 
-export const commonTexts = texts(en, { de, es, fr, 'zh-CN': zhCN });
+export const commonTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });

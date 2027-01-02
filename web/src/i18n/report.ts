@@ -6,6 +6,10 @@ import { report as de } from './de/report';
 import { report as es } from './es/report';
 import { report as fr } from './fr/report';
 import { report as zhCN } from './zh-CN/report';
+import { report as itIT } from './it/report';
+import { report as ko } from './ko/report';
+import { report as nl } from './nl/report';
+import { report as ptBR } from './pt-BR/report';
 
 /** The texts of the shared report parts (CWBA-54): the report table, the formula panel and the report model's lines. */
 export const en = {
@@ -55,4 +59,4 @@ export const en = {
   },
 } as const;
 
-export const reportTexts = texts(en, { de, es, fr, 'zh-CN': zhCN });
+export const reportTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, it: itIT, ko, nl, 'pt-BR': ptBR });
