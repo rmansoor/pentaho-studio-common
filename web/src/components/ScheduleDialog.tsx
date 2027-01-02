@@ -257,8 +257,12 @@ function ParamPicker({ def, value, onChange, where }: { def: ScheduleParamDef; v
     return (
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-ink">{def.label}</span>
-        <input className={inputCls} type={def.control === 'datetime' ? 'datetime-local' : 'date'} aria-invalid={!!message} value={value[0]?.u ?? ''}
-          onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
+        {def.control === 'date' ? (
+          <DateInput value={value[0]?.u ?? ''} label={def.label} onChange={(d) => onChange(d ? [{ u: d, c: d }] : [])} />
+        ) : (
+          <input className={inputCls} type="datetime-local" aria-invalid={!!message} value={value[0]?.u ?? ''}
+            onChange={(e) => onChange(e.target.value ? [{ u: e.target.value, c: e.target.value }] : [])} />
+        )}
         {message ? <span className="mt-1 block text-xs text-danger">{message}</span> : formulaNote}
       </label>
     );
