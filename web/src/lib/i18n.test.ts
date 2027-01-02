@@ -84,7 +84,7 @@ describe('the Studio pages in the user’s language (CWBA-451)', () => {
       expect(missingTexts(commonTexts.en, catalog), language).toEqual([]);
       expect(placeholderMismatches(commonTexts.en, catalog), language).toEqual([]);
     }
-    expect(Object.keys(commonTexts.others).sort()).toEqual(['de', 'es', 'fr', 'ja', 'zh-CN', 'zh-TW']);
+    expect(Object.keys(commonTexts.others).sort()).toEqual(['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-BR', 'zh-CN', 'zh-TW']);
   });
 
   it('says what is wrong with a schedule in German', () => {
@@ -103,6 +103,7 @@ describe('the languages the user chose (CWBA-54)', () => {
     for (const l of ['zh_TW', 'zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) expect(languageOf(l), l).toBe('zh-TW');
     expect(languageOf('es_MX')).toBe('es');
     expect(languageOf('fr-CA')).toBe('fr');
+    for (const l of ['pt', 'pt_BR', 'pt-PT']) expect(languageOf(l), l).toBe('pt-BR');
     resetLanguage('zh_TW');
     expect(currentLanguage()).toBe('zh-TW');
     expect(currentLocale()).toBe('zh-TW');
@@ -121,7 +122,7 @@ describe('the languages the user chose (CWBA-54)', () => {
   });
 
   it('marks every machine translation as not reviewed', async () => {
-    for (const language of ['es', 'fr', 'zh-CN', 'ja', 'zh-TW']) {
+    for (const language of ['es', 'fr', 'zh-CN', 'ja', 'zh-TW', 'it', 'ko', 'nl', 'pt-BR']) {
       const m = (await import(`../i18n/${language}/common.ts`)) as { reviewed: boolean };
       expect(m.reviewed, language).toBe(false);
     }

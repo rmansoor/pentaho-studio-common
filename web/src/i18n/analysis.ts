@@ -8,6 +8,10 @@ import { analysis as fr } from './fr/analysis';
 import { analysis as zhCN } from './zh-CN/analysis';
 import { analysis as ja } from './ja/analysis';
 import { analysis as zhTW } from './zh-TW/analysis';
+import { analysis as itIT } from './it/analysis';
+import { analysis as ko } from './ko/analysis';
+import { analysis as nl } from './nl/analysis';
+import { analysis as ptBR } from './pt-BR/analysis';
 
 /**
  * The texts of the cube analysis parts (CWBA-54): field list, layout zones, pivot and chart, totals, filter
@@ -131,4 +135,4 @@ export const en = {
   },
 } as const;
 
-export const analysisTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW });
+export const analysisTexts = texts(en, { de, es, fr, 'zh-CN': zhCN, ja, 'zh-TW': zhTW, it: itIT, ko, nl, 'pt-BR': ptBR });
