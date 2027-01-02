@@ -272,6 +272,10 @@ describe('.properties bundles (CWBA-1507)', () => {
     expect(draft).toBe('# licence\r\n# Machine draft, not reviewed yet\r\na=A\r\nc=C\r\n');
     expect(readBundle(draft).reviewed).toBe(false);
     expect(setBundleReviewed(draft, true)).toBe(src);
+    // an older note in the middle of a stock bundle counts too (CWBA-1457's sign-in texts)
+    const older = '# stock\nx=X\n# [helix] sign-in page (CWBA-1457): machine draft, to be reviewed (CWBA-734)\ny=Y\n';
+    expect(readBundle(older).reviewed).toBe(false);
+    expect(setBundleReviewed(older, true)).toBe('# stock\nx=X\ny=Y\n');
   });
 
   it('are checked with the catalogs: a missing key fails a complete language, MessageFormat placeholders must match', () => {

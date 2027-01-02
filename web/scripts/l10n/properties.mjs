@@ -14,6 +14,9 @@
 const unescape = (s) =>
   s.replace(/\\u([0-9a-fA-F]{4})|\\(.)/g, (_, u, c) => (u ? String.fromCharCode(parseInt(u, 16)) : ({ n: '\n', t: '\t', r: '\r', f: '\f' })[c] ?? c));
 
+/** A comment line saying the file (or its newer part) is a machine draft: ours, or CWBA-1457's "…: machine draft, …". */
+const DRAFT_NOTE = /^[#!][^\n]*\bmachine draft\b[^\n]*\r?\n/im;
+
 /** key -> {value, start, end}: end is the offset after the entry's last line (and its line end). */
 export function readBundle(src) {
   const texts = new Map();
@@ -39,7 +42,7 @@ export function readBundle(src) {
     if (e) texts.set(unescape(e[1]), { value: unescape(e[2]), start: pending.start, end });
     pending = null;
   }
-  const reviewed = /^#\s*Machine draft/m.test(src) ? false : null;
+  const reviewed = DRAFT_NOTE.test(src) ? false : null;
   return { texts, objects: new Map(), other: [], reviewed };
 }
 
@@ -100,9 +103,8 @@ export function writeBundle(src, changes, order = [...changes.keys()]) {
 
 /** The machine-draft comment set (after the leading comment block: the licence) or removed. */
 export function setBundleReviewed(src, reviewed, header) {
-  const note = /^#\s*Machine draft[^\n]*\n/m;
-  if (reviewed) return src.replace(note, '');
-  if (note.test(src)) return src;
+  if (reviewed) return src.replace(new RegExp(DRAFT_NOTE.source, 'gim'), '');
+  if (DRAFT_NOTE.test(src)) return src;
   const eol = src.includes('\r\n') ? '\r\n' : '\n';
   const m = /^(?:[#!][^\n]*\n)*/.exec(src);
   const at = m[0].length;
