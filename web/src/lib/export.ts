@@ -4,6 +4,7 @@
 import { formatNumber } from './format';
 import type { PivotModel } from './pivot';
 import { columnName, isTotal } from './pivotLayout';
+import { csvStyle, PLAIN_CSV, type CsvStyle } from './localeFormats';
 
 /** Triggers a browser download of text content. */
 export function download(name: string, content: string | Blob, type = 'text/plain') {
@@ -27,14 +28,18 @@ export function downloadDataUrl(name: string, dataUrl: string) {
   a.remove();
 }
 
-const csvCell = (v: unknown) => {
+const csvCell = (v: unknown, style: CsvStyle) => {
   if (v === null || v === undefined) return '';
-  const s = String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = typeof v === 'number' && style.decimal !== '.' ? String(v).replace('.', style.decimal) : String(v);
+  return /["\n\r]/.test(s) || s.includes(style.delimiter) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function toCsv(header: string[], rows: unknown[][]): string {
-  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+/**
+ * A CSV file. CWBA-1463: by default in the viewer's locale's style (de: ";" between values, "1234,5"), so it opens
+ * right in their spreadsheet; PLAIN_CSV for a file meant for another program.
+ */
+export function toCsv(header: string[], rows: unknown[][], style: CsvStyle = csvStyle()): string {
+  return [header, ...rows].map((r) => r.map((v) => csvCell(v, style)).join(style.delimiter)).join('\r\n');
 }
 
 /** Flattens a pivot into a rectangular CSV (row headers + one column per data column). */
@@ -57,7 +62,7 @@ export function pivotToPlainCsv(model: PivotModel): string {
   const rows = model.rows
     .filter((r) => r.kind === 'data')
     .map((r) => [...r.headers.map((h) => h.caption), ...r.values.filter((_, i) => keep[i]).map((v) => (v === null ? '' : v))]);
-  return toCsv(header, rows);
+  return toCsv(header, rows, PLAIN_CSV);
 }
 
 /** Spreadsheet-compatible HTML table (opens in Excel as .xls, keeps formatting). */

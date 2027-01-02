@@ -35,6 +35,15 @@ export const shared: Shape<typeof en> = {
     failed: 'Échec de la planification ({status})',
     exportFailed: 'Échec de l’export ({status})',
   },
+  date: {
+    choose: 'Choisir une date',
+    previousMonth: 'Mois précédent',
+    nextMonth: 'Mois suivant',
+    month: 'Mois',
+    year: 'Année',
+    clear: 'Effacer',
+    today: 'Aujourd’hui',
+  },
 };
 
 export const reviewed = false;

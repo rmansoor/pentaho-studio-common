@@ -35,6 +35,15 @@ export const shared: Shape<typeof en> = {
     failed: '计划失败（{status}）',
     exportFailed: '导出失败（{status}）',
   },
+  date: {
+    choose: '选择日期',
+    previousMonth: '上个月',
+    nextMonth: '下个月',
+    month: '月',
+    year: '年',
+    clear: '清除',
+    today: '今天',
+  },
 };
 
 export const reviewed = false;

@@ -4,6 +4,7 @@
 import type { CondFormat, MetaModel, NumberFormat, ReportSpec } from './types';
 import { analysisTexts } from '../i18n/analysis';
 import { sharedTexts } from '../i18n/shared';
+import { currentLocale } from './i18n';
 
 const SCALE: Record<string, [number, string]> = { none: [1, ''], K: [1e3, 'K'], M: [1e6, 'M'], B: [1e9, 'B'] };
 
@@ -11,18 +12,19 @@ export function formatNumber(v: number | null | undefined, f?: NumberFormat, fal
   if (v === null || v === undefined || Number.isNaN(v)) return '';
   if (!f || f.category === 'default') {
     if (fallback) return fallback;
+    // CWBA-1463: the language the person chose (its locale), not the browser's
     return Number.isInteger(v)
-      ? v.toLocaleString()
-      : v.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+      ? v.toLocaleString(currentLocale())
+      : v.toLocaleString(currentLocale(), { maximumFractionDigits: 2, minimumFractionDigits: 0 });
   }
   const [div, suffix] = SCALE[f.scale ?? 'none'] ?? SCALE.none;
   const d = Math.min(10, Math.max(0, f.decimals ?? 0));
   const most = Math.min(10, Math.max(d, f.maxDecimals ?? d));
   const useGrouping = f.grouping !== false;
   if (f.category === 'percent') {
-    return (v * 100).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + '%';
+    return (v * 100).toLocaleString(currentLocale(), { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + '%';
   }
-  const s = (v / div).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + suffix;
+  const s = (v / div).toLocaleString(currentLocale(), { minimumFractionDigits: d, maximumFractionDigits: most, useGrouping }) + suffix;
   if (f.category === 'currency') {
     const sym = f.currencySymbol ?? '$';
     return v < 0 ? `-${sym}${s.replace('-', '')}` : `${sym}${s}`;
@@ -93,8 +95,10 @@ export function formatValue(v: unknown, dataType?: string, f?: NumberFormat & { 
     const d = new Date(s);
     if (!Number.isNaN(d.getTime())) {
       if (f?.date === 'iso') return s.substring(0, 10);
-      if (f?.date === 'long') return d.toLocaleDateString(undefined, { dateStyle: 'long' });
-      return d.toLocaleDateString();
+      // a date alone ("2026-03-05") is read as UTC midnight: shown in UTC so it stays that day everywhere
+      const zone = s.length === 10 ? { timeZone: 'UTC' } : {};
+      if (f?.date === 'long') return d.toLocaleDateString(currentLocale(), { dateStyle: 'long', ...zone });
+      return d.toLocaleDateString(currentLocale(), zone);
     }
   }
   return s;

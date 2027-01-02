@@ -35,6 +35,15 @@ export const shared: Shape<typeof en> = {
     failed: 'Error al programar ({status})',
     exportFailed: 'Error al exportar ({status})',
   },
+  date: {
+    choose: 'Elegir una fecha',
+    previousMonth: 'Mes anterior',
+    nextMonth: 'Mes siguiente',
+    month: 'Mes',
+    year: 'Año',
+    clear: 'Borrar',
+    today: 'Hoy',
+  },
 };
 
 export const reviewed = false;
