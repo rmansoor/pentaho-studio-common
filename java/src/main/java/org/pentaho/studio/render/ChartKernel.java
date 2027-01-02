@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.render;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.mozilla.javascript.Callable;
@@ -11,7 +12,6 @@ import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.Script;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -75,7 +75,7 @@ public final class ChartKernel {
 
     private static long setting( String file, String key, long fallback ) {
       try {
-        return Long.parseLong( PentahoSystem.getSystemSetting( file, key, String.valueOf( fallback ) ).trim() );
+        return Long.parseLong( PlatformAccess.systemSetting( file, key, String.valueOf( fallback ) ).trim() );
       } catch ( RuntimeException | LinkageError e ) { // (no platform: tests)
         return fallback;
       }

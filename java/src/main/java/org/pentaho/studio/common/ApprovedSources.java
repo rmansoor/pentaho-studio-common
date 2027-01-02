@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,7 +20,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.studio.util.Json;
 
 /**
@@ -123,10 +123,10 @@ public final class ApprovedSources {
   /** The repository's connections, read as the system (any user may run a report or use a model), or null. */
   private static Map<String, String> serverConnections() {
     try {
-      return org.pentaho.platform.engine.security.SecurityHelper.getInstance().runAsSystem( () -> {
-        org.pentaho.platform.api.repository.datasource.IDatasourceMgmtService ds = PentahoSystem.get(
+      return PlatformAccess.security().runAsSystem( () -> {
+        org.pentaho.platform.api.repository.datasource.IDatasourceMgmtService ds = PlatformAccess.get(
           org.pentaho.platform.api.repository.datasource.IDatasourceMgmtService.class,
-          org.pentaho.platform.engine.core.system.PentahoSessionHolder.getSession() );
+          PlatformAccess.session() );
         if ( ds == null ) {
           return null;
         }
@@ -141,7 +141,7 @@ public final class ApprovedSources {
 
   /** The list's file on this server; it may not exist yet. */
   public static Path file() {
-    return Path.of( PentahoSystem.getApplicationContext().getSolutionPath( PATH ) );
+    return Path.of( PlatformAccess.applicationContext().getSolutionPath( PATH ) );
   }
 
   /**

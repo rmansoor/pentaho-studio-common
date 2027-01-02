@@ -3,8 +3,8 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.pentaho.platform.api.engine.IPluginManager;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.studio.render.StudioParams;
 import org.pentaho.studio.render.TableData;
 import org.pentaho.studio.util.Json;
@@ -29,7 +29,7 @@ public final class PluginTables {
   /** Runs {@code file} through the plugin that owns {@code extension}. */
   @SuppressWarnings( "unchecked" )
   public static TableData run( String extension, String fileJson, StudioParams params ) throws Exception {
-    IPluginManager pm = PentahoSystem.get( IPluginManager.class );
+    IPluginManager pm = PlatformAccess.get( IPluginManager.class );
     String bean = extension + BEAN_SUFFIX;
     if ( pm == null || !pm.isBeanRegistered( bean ) ) {
       throw new Json.BadRequest( "No installed plugin can run ." + extension + " files (bean " + bean + " not found)" );

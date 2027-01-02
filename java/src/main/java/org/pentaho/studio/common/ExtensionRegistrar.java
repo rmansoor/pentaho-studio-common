@@ -3,6 +3,7 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.mimetype.IMimeType;
@@ -10,7 +11,6 @@ import org.pentaho.platform.api.mimetype.IPlatformMimeResolver;
 import org.pentaho.platform.api.repository2.unified.Converter;
 import org.pentaho.platform.api.repository2.unified.IRepositoryContentConverterHandler;
 import org.pentaho.platform.core.mimetype.MimeType;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 
 import java.util.Collections;
 import java.util.List;
@@ -45,7 +45,7 @@ public final class ExtensionRegistrar {
   /** Idempotent. Returns a one-line status, also served by the plugin's GET /system/status. */
   public synchronized String ensureRegistered() {
     try {
-      IRepositoryContentConverterHandler converters = PentahoSystem.get( IRepositoryContentConverterHandler.class );
+      IRepositoryContentConverterHandler converters = PlatformAccess.get( IRepositoryContentConverterHandler.class );
       if ( converters != null && extensions.stream().allMatch( e -> converters.getConverter( e ) != null ) ) {
         return "extensions registered " + extensions;
       }
@@ -65,8 +65,8 @@ public final class ExtensionRegistrar {
   }
 
   private void register() {
-    IPlatformMimeResolver resolver = PentahoSystem.get( IPlatformMimeResolver.class );
-    IRepositoryContentConverterHandler converters = PentahoSystem.get( IRepositoryContentConverterHandler.class );
+    IPlatformMimeResolver resolver = PlatformAccess.get( IPlatformMimeResolver.class );
+    IRepositoryContentConverterHandler converters = PlatformAccess.get( IRepositoryContentConverterHandler.class );
     if ( resolver == null || converters == null ) {
       LOG.warn( label + ": mime resolver / converter handler unavailable; extensions not registered" );
       return;
@@ -78,7 +78,7 @@ public final class ExtensionRegistrar {
     }
     if ( converter == null ) {
       // The importer adds its converters lazily; the platform's stream converter is always published.
-      converter = PentahoSystem.get( Converter.class, null, Collections.singletonMap( "name", "streamConverter" ) );
+      converter = PlatformAccess.get( Converter.class, null, Collections.singletonMap( "name", "streamConverter" ) );
     }
     if ( converter == null ) {
       LOG.warn( label + ": no converter registered for .json; extensions not registered" );

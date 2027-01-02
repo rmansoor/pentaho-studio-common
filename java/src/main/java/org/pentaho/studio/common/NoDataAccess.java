@@ -3,8 +3,8 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import org.pentaho.platform.api.engine.IPentahoSession;
-import org.pentaho.platform.engine.core.system.PentahoSessionHolder;
 import org.pentaho.platform.util.messages.LocaleHelper;
 
 import java.util.Locale;
@@ -43,7 +43,7 @@ public final class NoDataAccess extends SecurityException implements ForPeople {
    * on threads that have the session but not the request's language. A schedule's thread has its owner's language.
    */
   static Locale language() {
-    IPentahoSession session = PentahoSessionHolder.getSession();
+    IPentahoSession session = PlatformAccess.session();
     Object chosen = session == null ? null : session.getAttribute( IPentahoSession.ATTRIBUTE_LOCALE_OVERRIDE );
     if ( chosen != null && !chosen.toString().isBlank() ) {
       return Locale.forLanguageTag( chosen.toString().trim().replace( '_', '-' ) );

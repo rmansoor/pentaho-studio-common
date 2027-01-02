@@ -3,10 +3,10 @@
 
 package org.pentaho.studio.common;
 
+import com.crosswalkdata.platform.access.PlatformAccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.commons.logging.LogFactory;
 import org.pentaho.platform.api.engine.IPluginManager;
-import org.pentaho.platform.engine.core.system.PentahoSystem;
 import org.pentaho.studio.util.Json;
 
 import java.util.function.Function;
@@ -45,13 +45,13 @@ public final class PluginQueries {
 
   /** Whether an installed plugin answers queries for {@code extension}. */
   public static boolean available( String extension ) {
-    IPluginManager pm = PentahoSystem.get( IPluginManager.class );
+    IPluginManager pm = PlatformAccess.get( IPluginManager.class );
     return pm != null && pm.isBeanRegistered( extension + BEAN_SUFFIX );
   }
 
   /** Runs one query through the plugin that owns {@code extension}. */
   public static String run( String extension, String requestJson ) throws Failure {
-    IPluginManager pm = PentahoSystem.get( IPluginManager.class );
+    IPluginManager pm = PlatformAccess.get( IPluginManager.class );
     String bean = extension + BEAN_SUFFIX;
     Object o;
     try {
