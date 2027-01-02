@@ -31,8 +31,9 @@ import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, mkd
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashText, placeholders, readCatalog, setReviewed, writeTexts } from './catalog.mjs';
+import { newBundleSource, readBundle, setBundleReviewed, writeBundle } from './properties.mjs';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The shared glossary: studio-common web/l10n/glossary.csv. */
 export const GLOSSARY = resolve(HERE, '../../l10n/glossary.csv');
@@ -49,7 +50,15 @@ const HEADER = 'Machine draft, not reviewed yet (CWBA-1458). The person who revi
  *   "languageList": "src/i18n/languages.json"  the console's list (preview flag), English left out
  *   "state": "src/i18n/{lang}/l10n-state.json" (default: the translations folder)
  *   "messageFormat": "icu"                      the console's messages (an apostrophe quotes {); default: Studio's format()
+ *   "properties": [                             CWBA-1507: Java .properties bundles, checked and translated the same way
+ *     { "english": "../plugin/resources/messages.properties",
+ *       "translations": "../plugin/resources/messages_{locale}.properties",   {locale}: zh-CN -> zh_CN
+ *       "locales": { "zh-TW": "zh_TW" },        optional: a language's bundle suffix when it isn't the default
+ *       "keys": ["UI.PUC.LOGIN.*"] }            optional: only these keys (a stock bundle with other texts)
+ *   ]
  * }
+ * A bundle's texts are MessageFormat patterns (an apostrophe quotes {). In the state, the CSV files and messages, a
+ * bundle is named by its English file's path from the config's folder.
  */
 export function loadConfig(path = 'l10n.config.json') {
   const file = resolve(path);
@@ -68,25 +77,49 @@ export function loadConfig(path = 'l10n.config.json') {
     languages,
     icu: raw.messageFormat === 'icu',
     state: raw.state ?? `${dirname(raw.translations)}/l10n-state.json`,
+    properties: (raw.properties ?? []).map((p) => ({ english: p.english, translations: p.translations, locales: p.locales ?? {}, keys: p.keys ?? null })),
   };
 }
 
 const globRe = (g) => new RegExp(`^${g.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
 
-/** The English catalog files: [{file: "common.ts", path}], those with texts. */
+/**
+ * The English files: [{file: "common.ts", path}] for the catalogs with texts, then the .properties bundles
+ * ({file: "../plugin/resources/messages.properties", path, bundle}).
+ */
 export function englishFiles(config) {
   const dir = resolve(config.root, dirname(config.english));
   const pattern = globRe(basename(config.english));
   const excluded = config.exclude.map(globRe);
-  return readdirSync(dir)
+  const catalogs = readdirSync(dir)
     .filter((f) => pattern.test(f) && !excluded.some((x) => x.test(f)))
     .sort()
-    .map((f) => ({ file: f, path: join(dir, f) }))
+    .map((f) => ({ file: f, path: join(dir, f), bundle: null }))
     .filter((f) => readCatalog(readFileSync(f.path, 'utf8')).texts.size > 0);
+  const bundles = (config.properties ?? []).map((b) => ({ file: b.english.replace(/\\/g, '/'), path: resolve(config.root, b.english), bundle: b }));
+  return [...catalogs, ...bundles];
 }
 
 const fill = (pattern, lang, file = '') => pattern.replace('{lang}', lang).replace('{file}', file);
 export const languageFile = (config, lang, file) => resolve(config.root, fill(config.translations, lang, file));
+/** A language's bundle: messages_{locale}.properties, the locale zh_CN for zh-CN unless the set names another. */
+export const bundleFile = (config, bundle, lang) =>
+  resolve(config.root, bundle.translations.replace('{locale}', bundle.locales[lang] ?? lang.replace('-', '_')).replace('{lang}', lang));
+const targetOf = (config, lang, f) => (f.bundle ? bundleFile(config, f.bundle, lang) : languageFile(config, lang, f.file));
+
+/** The file's texts (key -> {value, start, end}), its other entries and its marker, whichever kind of file it is. */
+function readAny(src, bundle, prefer) {
+  if (!bundle) return readCatalog(src, prefer);
+  const cat = readBundle(src);
+  if (bundle.keys) {
+    const wanted = bundle.keys.map(globRe);
+    cat.texts = new Map([...cat.texts].filter(([k]) => wanted.some((w) => w.test(k))));
+  }
+  return cat;
+}
+
+/** Placeholder options for a file: a bundle's texts are MessageFormat patterns. */
+const formatOf = (config, f) => (f.bundle ? { icu: true } : config);
 const statePath = (config, lang) => resolve(config.root, fill(config.state, lang));
 
 // ---------------------------------------------------------------- state
@@ -118,13 +151,14 @@ const hashOf = (entry) => (typeof entry === 'string' ? entry.replace(/\*$/, '') 
 
 /** English and one language, file by file: [{file, english: Map, theirs: Map|null, source, path, reviewed}]. */
 export function readLanguage(config, lang) {
-  return englishFiles(config).map(({ file, path }) => {
-    const english = new Map([...readCatalog(readFileSync(path, 'utf8')).texts].map(([k, v]) => [k, v.value]));
-    const target = languageFile(config, lang, file);
-    if (!existsSync(target)) return { file, english, theirs: null, source: null, path: target, reviewed: null };
+  return englishFiles(config).map(({ file, path, bundle }) => {
+    const english = new Map([...readAny(readFileSync(path, 'utf8'), bundle, 'en').texts].map(([k, v]) => [k, v.value]));
+    const target = targetOf(config, lang, { file, bundle });
+    if (!existsSync(target)) return { file, bundle, english, englishPath: path, theirs: null, source: null, path: target, reviewed: null };
+    // a bundle is ASCII with \u escapes, or UTF-8 (Java 9+); latin1 would break the latter
     const source = readFileSync(target, 'utf8');
-    const cat = readCatalog(source, null);
-    return { file, english, theirs: new Map([...cat.texts].map(([k, v]) => [k, v.value])), other: cat.other, source, path: target, reviewed: cat.reviewed };
+    const cat = readAny(source, bundle, null);
+    return { file, bundle, english, englishPath: path, theirs: new Map([...cat.texts].map(([k, v]) => [k, v.value])), other: cat.other, source, path: target, reviewed: cat.reviewed };
   });
 }
 
@@ -165,8 +199,8 @@ export function check(config) {
       for (const [key, text] of theirs) {
         const en = f.english.get(key);
         if (en === undefined) continue;
-        const a = placeholders(en, config).join(', ');
-        const b = placeholders(text, config).join(', ');
+        const a = placeholders(en, formatOf(config, f)).join(', ');
+        const b = placeholders(text, formatOf(config, f)).join(', ');
         if (a !== b) problem(errors, `${key}: placeholders {${a}} in English, {${b}} here`);
         const entry = fileState[key];
         if (isDraft(entry)) drafts++;
@@ -178,7 +212,7 @@ export function check(config) {
       if (f.theirs) {
         const anyDraft = [...theirs.keys()].some((k) => isDraft(fileState[k]));
         if (f.reviewed === false && !anyDraft && Object.keys(fileState).length) problem(warnings, 'marked a machine draft, but every text is reviewed');
-        if (f.reviewed !== false && anyDraft) problem(warnings, 'has machine-draft texts but is not marked (export const reviewed = false)');
+        if (f.reviewed !== false && anyDraft) problem(warnings, `has machine-draft texts but is not marked (${f.bundle ? '# Machine draft' : 'export const reviewed = false'})`);
       }
     }
     summary.push({ lang, level: complete ? 'complete' : 'preview', total, missing, changed, drafts });
@@ -210,7 +244,7 @@ export function exportRows(config, lang, what = 'new', { tm = null, glossary = n
       const wanted = what === 'all' || (what === 'new' && (status === 'new' || status === 'changed')) || (what === 'review' && (status === 'draft' || status === 'changed'));
       if (!wanted) continue;
       const notes = [];
-      const args = placeholders(english, config);
+      const args = placeholders(english, formatOf(config, f));
       if (args.length) notes.push(`keep {${args.join('}, {')}}`);
       let text = translation ?? '';
       if (!text && tm?.[english]?.[lang]) {
@@ -250,8 +284,8 @@ export function importRows(config, lang, rows, { draft = false } = {}) {
       rejected.push({ ...row, why: 'the English changed since the export' });
       continue;
     }
-    if (placeholders(english, config).join() !== placeholders(text, config).join()) {
-      rejected.push({ ...row, why: `placeholders {${placeholders(english, config).join(', ')}} expected` });
+    if (placeholders(english, formatOf(config, f)).join() !== placeholders(text, formatOf(config, f)).join()) {
+      rejected.push({ ...row, why: `placeholders {${placeholders(english, formatOf(config, f)).join(', ')}} expected` });
       continue;
     }
     if (!changes.has(row.file)) changes.set(row.file, new Map());
@@ -262,12 +296,12 @@ export function importRows(config, lang, rows, { draft = false } = {}) {
   const written = [];
   for (const [file, list] of changes) {
     const f = byFile.get(file);
-    let source = f.source ?? newFileSource(config, lang, file);
-    const out = writeTexts(source, list, [...f.english.keys()]);
+    let source = f.source ?? (f.bundle ? newBundleSource(readFileSync(f.englishPath, 'utf8')) : newFileSource(config, lang, file));
+    const out = (f.bundle ? writeBundle : writeTexts)(source, list, [...f.english.keys()]);
     for (const key of out.skipped) rejected.push({ file, key, why: 'the file has no place for it (not an object literal)' });
     source = out.source;
     const anyDraft = Object.values(state[file] ?? {}).some(isDraft);
-    source = setReviewed(source, !anyDraft, HEADER);
+    source = (f.bundle ? setBundleReviewed : setReviewed)(source, !anyDraft, HEADER);
     mkdirSync(dirname(f.path), { recursive: true });
     writeFileSync(f.path, source);
     written.push(relative(config.root, f.path));
